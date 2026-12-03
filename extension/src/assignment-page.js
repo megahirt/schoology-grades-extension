@@ -17,7 +17,11 @@
 //   tests (/assignment/<id>/assessment, /course/<c>/assessments/<id>): a
 //       status reads aria-label='Submissions Disabled This assessment is
 //       not currently accepting submissions' (or 'Submissions Enabled').
-//       Attempts are drawn by script, so whether it was taken isn't known.
+//       The page's own data lists the student's attempts
+//       ("initialization":{…"submissions":[{…"completed":true…}]}); a
+//       completed attempt is one that was turned in ("Submitted" on the
+//       page). Checked live 2026-12-02, after a finished quiz showed as
+//       Overdue.
 //   /external_tool/<id>/launch  where an outside tool's assignment (DeltaMath,
 //       say) leads. Parents get a 403 there, and the page never names the
 //       tool, but the address alone says it's done online. Its title can
@@ -69,7 +73,8 @@ export function readAssignmentPage(html, url) {
     const m = html.match(/class="assessment-status-wrapper"[\s\S]{0,600}?aria-label=['"]Submissions (Disabled|Enabled)\b/);
     if (!m) return none;
     const takes = m[1] === 'Enabled';
-    return { page: 'test', takesSubmissions: takes, submitted: false, via: takes ? 'schoology' : null };
+    const submitted = testAttempts(html).some((a) => a && a.completed === true);
+    return { page: 'test', takesSubmissions: takes, submitted, via: takes ? 'schoology' : null };
   }
   if (/^\/assignment\/\d+\/info\b/.test(path) && /class="assignment-details"/.test(html)) {
     const box = /class="[^"]*\bdrop-item-display-own\b/.test(html);
@@ -77,6 +82,37 @@ export function readAssignmentPage(html, url) {
     return { page: 'classic', takesSubmissions: box, submitted, via: box ? 'schoology' : null };
   }
   return none;
+}
+
+// The attempts in a test page's data: the JSON array after "submissions":,
+// cut out by matching brackets (outside strings) and parsed. [] when the
+// page has none or the data can't be read.
+function testAttempts(html) {
+  const start = html.search(/"submissions"\s*:\s*\[/);
+  if (start < 0) return [];
+  const open = html.indexOf('[', start);
+  let depth = 0;
+  let inString = false;
+  for (let i = open; i < html.length; i++) {
+    const ch = html[i];
+    if (inString) {
+      if (ch === '\\') i += 1;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === '[' || ch === '{') depth += 1;
+    else if (ch === ']' || ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          const list = JSON.parse(html.slice(open, i + 1));
+          return Array.isArray(list) ? list : [];
+        } catch {
+          return [];
+        }
+      }
+    }
+  }
+  return [];
 }
 
 // An outside tool named in the assignment's title: "DM: Roots are Factors"
