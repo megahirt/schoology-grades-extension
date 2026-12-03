@@ -5,7 +5,7 @@
 // "NO-GO — Missing work + Low grades", otherwise "GO".
 
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_SETTINGS, computeVerdict, summarizeStudent, hasGradeData, assignmentPercent, isExtraCredit, isBonus, extraCreditPercent, extraCreditPoints } from '../../extension/src/rules.js';
+import { DEFAULT_SETTINGS, computeVerdict, summarizeStudent, hasGradeData, assignmentPercent, isExtraCredit, isBonus, extraCreditPercent, extraCreditPoints, recentGradesFrom } from '../../extension/src/rules.js';
 
 describe('DEFAULT_SETTINGS', () => {
   it('uses the shipped defaults (75 / 2)', () => {
@@ -512,5 +512,51 @@ describe('Overdue limit setting', () => {
   it('names every reason when several apply', () => {
     expect(computeVerdict({ missingCount: 2, overdueCount: 4, lowestClassGrade: 60, settings: DEFAULT_SETTINGS }).reasons)
       .toEqual(['NO-GO — Missing work + Overdue work + Low grades']);
+  });
+});
+
+describe('Hot off the press skips school breaks', () => {
+  const day = (m, d, h = 12) => new Date(2026, m, d, h, 0);
+  const ymd = (d) => [d.getMonth(), d.getDate()];
+  // Something due every weekday from Oct 1, except the given days.
+  function school(until, off = []) {
+    const out = [];
+    for (let d = new Date(2026, 9, 1); d <= until; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+      const wd = d.getDay();
+      if (wd === 0 || wd === 6) continue;
+      if (off.some(([m, n]) => d.getMonth() === m && d.getDate() === n)) continue;
+      out.push(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59).toISOString());
+    }
+    return out;
+  }
+  const NOW = day(11, 2); // Wed Dec 2, 2026
+  it('a normal week: 7 days back', () => {
+    expect(ymd(recentGradesFrom(NOW, school(NOW)))).toEqual([10, 25]);
+  });
+  it('Thanksgiving break (Wed to Sun off): starts the Friday before it', () => {
+    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 25], [10, 26], [10, 27]])))).toEqual([10, 20]);
+  });
+  it('one quiet weekday is not a break', () => {
+    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 30]])))).toEqual([10, 25]);
+  });
+  it('a long weekend (Friday and Monday off) is skipped whole', () => {
+    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 27], [10, 30]])))).toEqual([10, 21]);
+  });
+  it('during a break, shows the week before it', () => {
+    const now = day(11, 23); // Wed Dec 23, winter break from Mon Dec 21
+    expect(ymd(recentGradesFrom(now, school(day(11, 18))))).toEqual([11, 12]); // the 7 days before the break: Dec 12 to 18
+  });
+  it('never more than 28 days back: nothing from before summer', () => {
+    expect(ymd(recentGradesFrom(NOW, []))).toEqual([10, 4]);
+  });
+  it('summarizeStudent uses the family\'s due dates to find the break', () => {
+    const courses = [{ id: 'c', name: 'Government', grade: 90, assignments: [
+      { id: 'q', title: 'Quiz on US Constitution', status: 'graded', score: 46, maxPoints: 47, due: day(10, 24, 23).toISOString() },
+    ] }];
+    const off = [[10, 25], [10, 26], [10, 27]];
+    const plain = summarizeStudent(courses, { now: NOW.toISOString(), schoolDueDates: school(NOW) });
+    expect(plain.recentGrades).toEqual([]);
+    const brk = summarizeStudent(courses, { now: NOW.toISOString(), schoolDueDates: school(NOW, off) });
+    expect(brk.recentGrades.map((a) => a.title)).toEqual(['Quiz on US Constitution']);
   });
 });

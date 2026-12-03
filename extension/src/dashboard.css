@@ -141,6 +141,13 @@
 .sgd .tc-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 .sgd .row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f1f3f5; }
+/* Due soon: one line per item; the class is cut short before the title. */
+.sgd .due-row { padding: 4px 0; min-height: 34px; gap: 8px; }
+.sgd .due-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.sgd .due-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.sgd .due-class { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
+.sgd .due-row .check-btn { width: 26px; height: 26px; }
+.sgd .chip.soon { background: #fde2d6; color: #9a3412; }
 .sgd .chip { flex: 0 0 auto; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 3px 8px; }
 .sgd .chip.today { background: var(--unknown-bg); color: #7a4b00; }
 .sgd .chip.tomorrow { background: #e8eefc; color: #1e3a8a; }
@@ -184,6 +191,15 @@
 .sgd .row.compact { padding: 5px 0; }
 .sgd .compact-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .sgd .compact-course { color: var(--muted); font-size: 13px; }
+/* Hot off the press: one line per grade. The title and the class share the
+   line evenly when both are long; a short one leaves the rest to the other. */
+.sgd .hot-row { padding: 4px 0; gap: 6px; font-size: 13px; }
+.sgd .hot-line { display: grid; grid-template-columns: minmax(0, auto) minmax(0, auto); justify-content: start; column-gap: 8px; align-items: baseline; }
+.sgd .hot-title, .sgd .hot-class { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.sgd .hot-class { color: var(--muted); }
+/* Doing well (at or above the Doing well percent): the title in green. */
+.sgd .hot-title.good, .sgd a.hot-title.good { color: var(--go); }
+.sgd .hot-grade { flex: 0 0 auto; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .sgd .class { display: flex; flex-direction: column; gap: 5px; }
 .sgd .class-head { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
@@ -310,7 +326,7 @@
 /* Touch screens (iPhone, iPad): 44 px tap targets. */
 @media (pointer: coarse) {
   .sgd .icon-btn, .sgd .check-btn { width: 44px; height: 44px; }
-  .sgd .overdue-row .check-btn { width: 36px; height: 36px; }
+  .sgd .overdue-row .check-btn, .sgd .due-row .check-btn { width: 36px; height: 36px; }
   .sgd .close-pin + .head .head-row { padding-right: 54px; }
   .sgd .tab { height: 44px; font-size: 14px; }
   .sgd .btn { height: 40px; }
@@ -339,10 +355,15 @@
 .sgd .wk-rocket { position: absolute; top: 50%; left: calc((100% - 28px) * var(--done, 0)); width: 28px; height: 28px; margin-top: -14px; display: flex; align-items: center; justify-content: center; font-size: 24px; line-height: 1; transform: rotate(45deg); pointer-events: none; z-index: 1; }
 /* The done count went up: the rocket flies from where it was to where it
    is now, with a small hop on landing. Plays once. */
-.sgd .wk-rocket.fly { animation: sgd-rocket-fly 2s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both; }
+.sgd .wk-rocket.fly { animation: sgd-rocket-fly 5s ease-out 0.15s both; }
+/* 5 s in all, so it's noticed: about 2 s of flight, then it hops on the spot. */
 @keyframes sgd-rocket-fly {
-  0% { left: calc((100% - 28px) * var(--from, 0)); transform: rotate(45deg) scale(1); }
-  70% { left: calc((100% - 28px) * var(--done, 0)); transform: rotate(45deg) scale(1.35); }
+  0% { left: calc((100% - 28px) * var(--from, 0)); transform: rotate(45deg) scale(1); animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
+  40% { left: calc((100% - 28px) * var(--done, 0)); transform: rotate(45deg) scale(1.35); }
+  50% { left: calc((100% - 28px) * var(--done, 0)); transform: rotate(45deg) scale(1); }
+  62% { left: calc((100% - 28px) * var(--done, 0)); transform: rotate(45deg) scale(1.25); }
+  74% { left: calc((100% - 28px) * var(--done, 0)); transform: rotate(45deg) scale(1); }
+  86% { left: calc((100% - 28px) * var(--done, 0)); transform: rotate(45deg) scale(1.15); }
   100% { left: calc((100% - 28px) * var(--done, 0)); transform: rotate(45deg) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) { .sgd .wk-rocket.fly { animation: none; } }
@@ -373,24 +394,33 @@
 /* New since you last looked (dashboard-view.js showNew). Anything new fades
    in once as it scrolls into view. Good news gets one small celebration: a
    soft green flash and an emoji that pops beside it (star: a good new grade,
-   tada: a new record, rocket: a class up on last quarter). */
-.sgd .new-in { animation: sgd-new-in 2s ease-out; }
+   tada: a new record, rocket: a class up on last quarter). Each plays for
+   5 s so it's noticed: in quickly, held, then gone. */
+.sgd .new-in { animation: sgd-new-in-hold 5s ease-out; }
+/* A plain new item: faded in over the first second (not washed out for 5 s). */
+@keyframes sgd-new-in-hold { 0% { opacity: 0.1; } 20% { opacity: 1; } }
 @keyframes sgd-new-in { from { opacity: 0.1; } }
 /* Good news: the item itself fades in quickly (0.5 s) while its celebration
-   (the flash and the emoji) runs the full 2 s. */
-.sgd .new-cue { position: relative; animation: sgd-new-in 0.5s ease-out, sgd-new-flash 2s ease-out; }
+   (the flash and the emoji) runs the full 5 s. */
+.sgd .new-cue { position: relative; animation: sgd-new-in 0.5s ease-out, sgd-new-flash 5s ease-out; }
 @keyframes sgd-new-flash {
   0% { box-shadow: 0 0 0 0 rgba(27, 122, 62, 0); }
-  35% { box-shadow: 0 0 0 6px rgba(27, 122, 62, 0.16); background-color: var(--go-bg); }
+  12% { box-shadow: 0 0 0 6px rgba(27, 122, 62, 0.16); background-color: var(--go-bg); }
+  45% { box-shadow: 0 0 0 3px rgba(27, 122, 62, 0.1); background-color: var(--go-bg); }
+  80% { box-shadow: 0 0 0 5px rgba(27, 122, 62, 0.14); background-color: var(--go-bg); }
   100% { box-shadow: 0 0 0 0 rgba(27, 122, 62, 0); }
 }
-.sgd .new-cue::after { content: '⭐'; position: absolute; right: 6px; top: 50%; margin-top: -12px; font-size: 20px; line-height: 24px; pointer-events: none; opacity: 0; animation: sgd-new-pop 2s ease-out both; animation-delay: inherit; }
+.sgd .new-cue::after { content: '⭐'; position: absolute; right: 6px; top: 50%; margin-top: -12px; font-size: 20px; line-height: 24px; pointer-events: none; opacity: 0; animation: sgd-new-pop 5s ease-out both; animation-delay: inherit; }
 .sgd .new-cue.cue-tada::after { content: '🎉'; }
 .sgd .new-cue.cue-rocket::after { content: '🚀'; right: -4px; top: -6px; margin-top: 0; font-size: 16px; }
 @keyframes sgd-new-pop {
   0% { opacity: 0; transform: translateY(6px) scale(0.4) rotate(-20deg); }
-  35% { opacity: 1; transform: translateY(-6px) scale(1.25) rotate(8deg); }
-  70% { opacity: 1; transform: translateY(-10px) scale(1) rotate(0deg); }
+  14% { opacity: 1; transform: translateY(-6px) scale(1.25) rotate(8deg); }
+  28% { opacity: 1; transform: translateY(-8px) scale(1) rotate(0deg); }
+  44% { opacity: 1; transform: translateY(-4px) scale(1.12) rotate(-6deg); }
+  60% { opacity: 1; transform: translateY(-8px) scale(1) rotate(0deg); }
+  76% { opacity: 1; transform: translateY(-4px) scale(1.1) rotate(6deg); }
+  88% { opacity: 1; transform: translateY(-10px) scale(1) rotate(0deg); }
   100% { opacity: 0; transform: translateY(-18px) scale(0.9); }
 }
 @media (prefers-reduced-motion: reduce) {

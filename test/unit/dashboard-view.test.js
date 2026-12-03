@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { renderStudentBody, signedOutHtml, isSignedOutError } from '../../extension/src/dashboard-view.js';
+import { renderStudentBody, signedOutHtml, isSignedOutError, dueSoonWhen, tickDueSoon, letterFor, gradeTier, fullGradeText } from '../../extension/src/dashboard-view.js';
 import { DEFAULT_SETTINGS } from '../../extension/src/rules.js';
 
 // Made-up data only.
@@ -25,11 +25,11 @@ function body() {
 }
 
 describe('assignment point values', () => {
-  it('shows what graded work is worth, not what was earned', () => {
+  it('Hot off the press shows a grade in full: points, letter and percent', () => {
     const html = body();
-    expect(html).toContain('Great Quiz');
-    expect(html).toMatch(/American Literature · 10 pts/);
-    expect(html).not.toMatch(/9\/10/);
+    const hot = html.slice(html.indexOf('Hot off the press'));
+    expect(hot).toContain('title="Great Quiz · 10 pts · Due');
+    expect(hot).toContain('<span class="hot-grade">9/10 A- 90%</span>'); // no 🔥 for an A-
   });
   it('sorts Missing by point value, largest first, unknown last', () => {
     const html = body();
@@ -83,9 +83,9 @@ describe('extra credit', () => {
   const records = { extraCredit: { value: 17, key: 'ec:2', info: { classes: 3, items: 2 }, newAt: null } };
   const out = (over = {}) => renderStudentBody({ studentName: 'Sam Rivera', courses: list }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: true, records, ...over }).html;
 
-  it('shows in Doing well with a rocket', () => {
+  it('shows in Hot off the press with a rocket', () => {
     const html = out();
-    const well = html.slice(html.indexOf('Doing well'));
+    const well = html.slice(html.indexOf('Hot off the press'));
     expect(well).toMatch(/Bonus Lab[\s\S]*?class="bonus"[\s\S]*?\+2 pts/);
     expect(well).toMatch(/Unit Test[\s\S]*?class="bonus"[\s\S]*?106%/);
     expect(well).not.toMatch(/Plain Quiz[^\n]*?class="bonus"[^\n]*?90%/);
@@ -270,11 +270,11 @@ describe('classes: this week\'s work', () => {
   it('items that can be new carry a key; good news also names its celebration', () => {
     const html = render();
     expect(html).toContain('data-aid="w3" data-new="missing:w3">');
-    // A good grade in Doing well: the star. (Its own item, due two days
+    // A good grade in Hot off the press: the star. (Its own item, due two days
     // before now, so the test doesn't depend on the day or time zone it runs in.)
     const good = renderStudentBody({ studentName: 'Sam Rivera', courses: [{ id: 'g', name: 'Art', grade: 95, assignments: [{ id: 'g1', title: 'Sketch', status: 'graded', score: 10, maxPoints: 10, due: new Date(NOW - 2 * DAY).toISOString() }] }] }, 'u1',
       { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: false, now: NOW }).html;
-    expect(good).toContain('<div class="row compact" data-new="grade:g1:10" data-cue="star">');
+    expect(good).toContain('<div class="row hot-row" data-new="grade:g1:10" data-cue="star"');
   });
   it('Submitted, not graded yet keeps only earlier work that was never Missing', () => {
     const html = render();
@@ -437,8 +437,8 @@ describe('work with nothing to turn in online, and where work is turned in', () 
     expect(due).toContain('<span class="via via-schoology" role="img" aria-label="Schoology assignment" title="Schoology assignment">S</span>');
     expect(due).toContain('title="Google assignment">G</span>');
     expect(due).toContain('title="DeltaMath assignment">Δ</span>');
-    const map = due.slice(due.indexOf('Map Quiz'), due.indexOf('</div></div>', due.indexOf('Map Quiz')));
-    expect(map).not.toContain('class="via');
+    const map = due.slice(due.indexOf('Map Quiz'), due.indexOf('</button></div>', due.indexOf('Map Quiz')));
+    expect(map).not.toContain('class="via ');
     expect(html).toMatch(/Reading[\s\S]*?title="Online assignment"><svg/);
   });
   it('Due soon: by day, online work first within a day, then by points', () => {
@@ -451,3 +451,158 @@ describe('work with nothing to turn in online, and where work is turned in', () 
   });
 });
 
+
+describe('Due soon rows', () => {
+  const NOW = new Date(2026, 11, 2, 9, 0).getTime(); // Wed Dec 2, 9:00 am
+  const at = (h, m = 0, day = 2) => new Date(2026, 11, day, h, m).toISOString();
+  it('says minutes within the hour, hours within 6 hours, else Today or Tomorrow', () => {
+    expect(dueSoonWhen({ due: at(9, 45) }, 'today', NOW)).toBe('45 min');
+    expect(dueSoonWhen({ due: at(9, 0, 2).replace(/\.000Z$/, '.020Z') }, 'today', NOW)).toBe('1 min');
+    expect(dueSoonWhen({ due: at(10, 0) }, 'today', NOW)).toBe('1 hour');
+    expect(dueSoonWhen({ due: at(12, 30) }, 'today', NOW)).toBe('3 hours');
+    expect(dueSoonWhen({ due: at(14, 59) }, 'today', NOW)).toBe('5 hours');
+    expect(dueSoonWhen({ due: at(15, 0) }, 'today', NOW)).toBe('Today');
+    expect(dueSoonWhen({ due: at(23, 59) }, 'today', NOW)).toBe('Today');
+    expect(dueSoonWhen({ due: at(8, 0, 3) }, 'tomorrow', NOW)).toBe('Tomorrow');
+  });
+  it('keeps the day for work with only a due date, or none', () => {
+    expect(dueSoonWhen({ due: '2026-12-02' }, 'today', NOW)).toBe('Today');
+    expect(dueSoonWhen({}, 'tomorrow', NOW)).toBe('Tomorrow');
+  });
+  it('a hours-away item near midnight still within 6 hours says hours, even when due tomorrow', () => {
+    const late = new Date(2026, 11, 2, 22, 0).getTime();
+    expect(dueSoonWhen({ due: at(1, 30, 3) }, 'tomorrow', late)).toBe('3 hours');
+  });
+  it('one line each: title, then class, then when; points in the tooltip', () => {
+    const cs = [{
+      id: 'c9', name: 'World History Honors', grade: 90,
+      assignments: [
+        { id: 'x1', title: 'Map of Europe', status: 'pending', due: at(11, 30), maxPoints: 20 },
+        { id: 'x2', title: 'Reading Notes', status: 'pending', due: at(20, 0, 3) },
+      ],
+    }];
+    const { html } = renderStudentBody({ studentName: 'Sam Rivera', courses: cs }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: false, now: NOW });
+    const due = html.slice(html.indexOf('Due soon ·'), html.indexOf('</section>', html.indexOf('Due soon ·')));
+    expect(due).toContain('title="Map of Europe · 20 pts"');
+    expect(due).toMatch(/class="grow due-line"><span class="row-title due-title">Map of Europe<\/span><span class="due-class">World History Honors<\/span><\/div>/);
+    expect(due).toMatch(/<span class="chip today soon" data-due="[^"]+" data-day="today">2 hours<\/span>/);
+    expect(due).toMatch(/<span class="chip tomorrow"[^>]*>Tomorrow<\/span>/);
+    expect(due).not.toContain('class="sub"');
+  });
+});
+
+describe('Due soon labels follow the clock', () => {
+  // A stand-in for the chips in the page (unit tests run without a DOM).
+  function chip(due, day, text) {
+    const cls = new Set(['chip', day]);
+    return { dataset: { due, day }, textContent: text, classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), contains: (c) => cls.has(c) } };
+  }
+  const root = (chips) => ({ querySelectorAll: () => chips });
+  const at = (h, m = 0, day = 2) => new Date(2026, 11, day, h, m).toISOString();
+  it('counts down: Today, then hours, then minutes', () => {
+    const c = chip(at(15, 0), 'today', 'Today');
+    expect(tickDueSoon(root([c]), new Date(2026, 11, 2, 8, 30).getTime())).toBe(false);
+    expect(c.textContent).toBe('Today');
+    expect(c.classList.contains('soon')).toBe(false);
+    tickDueSoon(root([c]), new Date(2026, 11, 2, 9, 30).getTime());
+    expect(c.textContent).toBe('5 hours');
+    expect(c.classList.contains('soon')).toBe(true);
+    tickDueSoon(root([c]), new Date(2026, 11, 2, 14, 20).getTime());
+    expect(c.textContent).toBe('40 min');
+  });
+  it('says when something has come due, so the dashboard redraws', () => {
+    const c = chip(at(15, 0), 'today', '1 min');
+    expect(tickDueSoon(root([c]), new Date(2026, 11, 2, 15, 0, 30).getTime())).toBe(true);
+  });
+  it('only timed work carries a due time on its chip', () => {
+    const NOW = new Date(2026, 11, 2, 9, 0).getTime();
+    const cs = [{ id: 'c9', name: 'Art', grade: 90, assignments: [
+      { id: 'y1', title: 'Sketch', status: 'pending', due: at(11, 30) },
+    ] }];
+    const { html } = renderStudentBody({ studentName: 'Sam Rivera', courses: cs }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: true, now: NOW });
+    expect(html).toContain(`<span class="chip today soon" data-due="${at(11, 30)}" data-day="today">2 hours</span>`);
+  });
+});
+
+describe('Hot off the press', () => {
+  const NOW = new Date(2026, 11, 2, 12, 0).getTime(); // Wed Dec 2, noon
+  const ago = (days) => new Date(NOW - days * 86400000).toISOString();
+  const g = (id, title, score, max, days, extra = {}) => ({ id, title, status: 'graded', score, maxPoints: max, due: ago(days), ...extra });
+  // A normal school month: something due every day (so no break).
+  const schoolDueDates = Array.from({ length: 40 }, (_, i) => ago(i));
+  function hot(assignments, settings = { schoolDueDates }) {
+    const cs = [{ id: 'c1', name: 'United States History', grade: 85, assignments }];
+    const { html } = renderStudentBody({ studentName: 'Sam Rivera', courses: cs }, 'u1', { ...DEFAULT_SETTINGS, ...settings }, { turnedIn: [], done: [] }, { isParentView: true, now: NOW });
+    const at = html.indexOf('Hot off the press');
+    return at < 0 ? '' : html.slice(at, html.indexOf('</section>', at));
+  }
+  it('letters by the usual scale', () => {
+    expect([100, 97, 96.9, 93, 90, 87, 83, 80, 77, 73, 70, 67, 63, 60, 59.9].map(letterFor))
+      .toEqual(['A+', 'A+', 'A', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F']);
+  });
+  it('every grade from the past 7 days, newest first, with nothing older or not yet due', () => {
+    const html = hot([
+      g('a', 'Old Quiz', 10, 10, 8),
+      g('b', 'Middle Essay', 38, 50, 3),
+      g('c', 'Fresh Test', 33, 34, 1),
+      g('d', 'Low Worksheet', 5, 10, 6),
+    ]);
+    expect(html).not.toContain('Old Quiz');
+    const order = ['Fresh Test', 'Middle Essay', 'Low Worksheet'].map((t) => html.indexOf(t));
+    expect(order.every((i) => i > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+  });
+  it('green at the Doing well percent, 🔥 after an A or A+, 😮 below the passing grade', () => {
+    const html = hot([
+      g('a', 'Fresh Test', 33, 34, 1),
+      g('a2', 'Close Call', 45, 50, 1),
+      g('b', 'Good Essay', 42, 50, 2),
+      g('c', 'Middle Essay', 38, 50, 3),
+      g('d', 'Low Worksheet', 5, 10, 4),
+    ]);
+    const row = (t) => html.split('<div class="row hot-row"').find((r) => r.includes(`>${t}<`)) || '';
+    expect(row('Fresh Test')).toContain('<span class="row-title hot-title good">Fresh Test</span>');
+    expect(row('Fresh Test')).toContain('<span class="hot-grade">33/34 A+ 🔥 97%</span>');
+    expect(row('Close Call')).toContain('<span class="hot-grade">45/50 A- 90%</span>');
+    expect(row('Good Essay')).toContain('<span class="row-title hot-title good">Good Essay</span>');
+    expect(row('Good Essay')).toContain('42/50 B 84%');
+    expect(row('Middle Essay')).toContain('<span class="row-title hot-title">Middle Essay</span>');
+    expect(row('Middle Essay')).toContain('38/50 C 76%');
+    expect(row('Low Worksheet')).toContain('<span class="row-title hot-title">Low Worksheet</span>');
+    expect(row('Low Worksheet')).toContain('<span class="hot-grade low">5/10 F 😮 50%</span>');
+    expect(html).not.toContain('hot-icon');
+    expect(html).not.toContain('✨');
+  });
+  it('follows the family rules; letter-only grades and extra credit too', () => {
+    expect(gradeTier({ status: 'graded', score: 82, maxPoints: 100 }, { ...DEFAULT_SETTINGS, doingWellPercent: 85 })).toBe('');
+    expect(gradeTier({ status: 'graded', score: 77, maxPoints: 100 }, { ...DEFAULT_SETTINGS, gradeThreshold: 80, doingWellPercent: 75 })).toBe('low');
+    expect(gradeTier({ status: 'graded', letterGrade: 'A-' }, DEFAULT_SETTINGS)).toBe('good');
+    expect(gradeTier({ status: 'graded', letterGrade: 'B+' }, DEFAULT_SETTINGS)).toBe('good');
+    expect(gradeTier({ status: 'graded', letterGrade: 'D' }, DEFAULT_SETTINGS)).toBe('low');
+    expect(fullGradeText({ status: 'graded', letterGrade: 'A+' })).toBe('A+ 🔥');
+    expect(fullGradeText({ status: 'graded', letterGrade: 'A-' })).toBe('A-');
+    expect(fullGradeText({ status: 'graded', letterGrade: 'D' }, { low: true })).toBe('D 😮');
+  });
+  it('replaces Doing well and Not so good', () => {
+    const cs = [{ id: 'c1', name: 'Art', grade: 85, assignments: [g('a', 'Sketch', 10, 10, 1), g('b', 'Collage', 3, 10, 1)] }];
+    const { html } = renderStudentBody({ studentName: 'Sam Rivera', courses: cs }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: true, now: NOW });
+    expect(html).not.toContain('Doing well</h2>');
+    expect(html).not.toContain('Not so good');
+    expect(html).toContain('🌶️🏋️</span>Hot off the press</h2>');
+  });
+});
+
+describe('section order', () => {
+  it('Hot off the press comes right before Classes', () => {
+    const NOW = new Date(2026, 11, 2, 12, 0).getTime();
+    const ago = (d) => new Date(NOW - d * 86400000).toISOString();
+    const cs = [{ id: 'c1', name: 'Art', grade: 90, assignments: [
+      { id: 'a', title: 'Sketch', status: 'graded', score: 10, maxPoints: 10, due: ago(1) },
+      { id: 'b', title: 'Collage', status: 'pending', due: new Date(NOW + 3 * 3600000).toISOString() },
+    ] }];
+    const { html } = renderStudentBody({ studentName: 'Sam Rivera', courses: cs }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: true, now: NOW });
+    const at = ['Due soon ·', 'Hot off the press', '</span>Classes</h2>'].map((t) => html.indexOf(t));
+    expect(at.every((i) => i > 0)).toBe(true);
+    expect(at).toEqual([...at].sort((x, y) => x - y));
+  });
+});

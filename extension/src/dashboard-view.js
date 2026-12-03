@@ -16,7 +16,7 @@
 // open popup and panel stays in sync. It only uses APIs that also work in
 // content scripts: browser.storage and browser.runtime.sendMessage/getURL.
 
-import { summarizeStudent, DEFAULT_SETTINGS, assignmentPercent, isExtraCredit, isBonus, hasGradeData, effectiveSettings, isStudentAccount } from './rules.js';
+import { summarizeStudent, familyDueDates, DEFAULT_SETTINGS, assignmentPercent, isExtraCredit, isBonus, hasGradeData, effectiveSettings, isStudentAccount } from './rules.js';
 import {
   getSettings,
   setSettings,
@@ -250,6 +250,7 @@ export const SECTION_EMOJI = {
   classes: '🏛️',
   notSoGood: '📉',
   doingWell: '🎉',
+  hot: '🌶️🏋️',
   waiting: '📬',
   records: '🏆',
 };
@@ -341,19 +342,62 @@ function renderOverdue(full, uid, { marked = new Set(), now = Date.now() } = {})
   return section(`Overdue · ${left}`, `<div class="overdue-list">${rows.join('')}</div>`, SECTION_EMOJI.overdue);
 }
 
-function renderDue(full, uid, { isParentView = false, marked = new Set() } = {}) {
+// Due soon's label: "45 min" when it's due within the hour, "3 hours"
+// within 6 hours, else "Today" or "Tomorrow". Hours and minutes need a due
+// time; work with only a due date keeps the day.
+export function dueSoonWhen(a, day, now = Date.now()) {
+  const fallback = day === 'today' ? 'Today' : 'Tomorrow';
+  if (!a || !a.due || !/T/.test(String(a.due))) return fallback;
+  const left = Date.parse(a.due) - now;
+  if (Number.isNaN(left) || left <= 0) return fallback;
+  const HOUR = 60 * 60 * 1000;
+  if (left < HOUR) return `${Math.max(1, Math.ceil(left / 60000))} min`;
+  if (left < 6 * HOUR) {
+    const h = Math.floor(left / HOUR);
+    return h === 1 ? '1 hour' : `${h} hours`;
+  }
+  return fallback;
+}
+
+const timed = (a) => Boolean(a && a.due && /T/.test(String(a.due)));
+
+// Keep Due soon's labels in step with the clock: each chip with a due time
+// carries data-due and data-day, and this rewrites its label ("45 min",
+// "3 hours", "Today"). Returns true when something's due time has passed,
+// so the caller can redraw (it moves to Overdue).
+export function tickDueSoon(root, now = Date.now()) {
+  let passed = false;
+  for (const chip of root.querySelectorAll('.chip[data-due]')) {
+    const a = { due: chip.dataset.due };
+    if (Date.parse(a.due) <= now) passed = true;
+    const when = dueSoonWhen(a, chip.dataset.day, now);
+    if (chip.textContent !== when) chip.textContent = when;
+    chip.classList.toggle('soon', /min|hour/.test(when));
+  }
+  return passed;
+}
+
+// Due soon: one tight line each, like Overdue: the title, the class in
+// small muted text (cut short with … first, then the title), then when it's
+// due. The points move to the title's tooltip.
+function renderDue(full, uid, { isParentView = false, marked = new Set(), now = Date.now() } = {}) {
   const items = [
     // Within a day: online work first, then largest point value first.
-    ...dueSoonOrder(full.dueToday).map((a) => ({ a, when: 'Today', cls: 'today' })),
-    ...dueSoonOrder(full.dueTomorrow).map((a) => ({ a, when: 'Tomorrow', cls: 'tomorrow' })),
+    ...dueSoonOrder(full.dueToday).map((a) => ({ a, cls: 'today' })),
+    ...dueSoonOrder(full.dueTomorrow).map((a) => ({ a, cls: 'tomorrow' })),
   ];
   if (!items.length) return '';
   let left = 0;
-  const rows = items.map(({ a, when, cls }) => {
+  const rows = items.map(({ a, cls }) => {
     const isMarked = !isParentView && marked.has(String(a.id));
     if (!isMarked) left += 1;
-    return `<div class="row${isMarked ? ' marked' : ''}"${newAttr('due', [a.id ?? a.title])}><div class="grow">${titleLink(a, 'row-title')}<div class="sub">${[a.courseName, ptsText(a)].filter(Boolean).map(escapeHtml).join(' · ')}</div></div>` +
-      viaSlot(a) + `<span class="chip ${cls}">${when}</span>` +
+    const when = dueSoonWhen(a, cls, now);
+    const soon = /min|hour/.test(when) ? ' soon' : '';
+    const tip = [a.title, ptsText(a)].filter(Boolean).join(' · ');
+    return `<div class="row due-row${isMarked ? ' marked' : ''}"${newAttr('due', [a.id ?? a.title])} title="${escapeHtml(tip)}">` +
+      `<div class="grow due-line">${titleLink(a, 'row-title due-title')}` +
+      (a.courseName ? `<span class="due-class">${escapeHtml(a.courseName)}</span>` : '') + '</div>' +
+      viaSlot(a) + `<span class="chip ${cls}${soon}"${timed(a) ? ` data-due="${escapeHtml(a.due)}" data-day="${cls}"` : ''}>${escapeHtml(when)}</span>` +
       (isParentView ? '' : markButton(a, uid, { marked: isMarked, act: 'done', verb: 'done' })) + '</div>';
   });
   return section(`Due soon · ${left}`, rows.join(''), SECTION_EMOJI.due);
@@ -599,19 +643,6 @@ function renderClasses(courses, settings, showGrades, uid, openClass = null, { m
   return `<section class="sec">${head}${rows.join('')}${dates ? `<p class="legend">${escapeHtml(dates)}</p>` : ''}</section>`;
 }
 
-// A list of graded work under a heading with its count ("Not so good · 2").
-function renderGradedList(title, items, settings, showGrades, emoji) {
-  if (!items.length) return '';
-  const rows = items.map((a) => {
-    const g = showGrades ? gradeText(a, settings) : '';
-    const pct = assignmentPercent(a);
-    const low = pct !== null && pct < settings.gradeThreshold;
-    return `<div class="row"${newAttr('grade', [a.id ?? a.title, a.score])}><div class="grow">${titleLink(a, 'row-title')}<div class="sub">${[a.courseName, ptsText(a)].filter(Boolean).map(escapeHtml).join(' · ')}</div></div>` +
-      (g ? `<span class="row-grade${low ? ' low' : ''}">${escapeHtml(g)}</span>` : '') + '</div>';
-  });
-  return section(`${title} · ${items.length}`, rows.join(''), emoji);
-}
-
 // The class's highest score so far, under its grade chart:
 // "⭐ Highest score · Unit 1 Test · Sep 22        100%".
 function classBestHtml(course, settings) {
@@ -624,25 +655,77 @@ function classBestHtml(course, settings) {
     `<span class="row-grade">${escapeHtml(gradeText(a, settings))}</span></div>`;
 }
 
-// Doing well: compact one-line rows, most recent first, at most 7:
-// "Short Story Draft (American Literature)        84%".
-const DOING_WELL_MAX = 7;
-function renderDoingWell(items, settings, showGrades) {
+// Letter grades by the usual US scale, for work Schoology grades in points.
+const LETTERS = [[97, 'A+'], [93, 'A'], [90, 'A-'], [87, 'B+'], [83, 'B'], [80, 'B-'], [77, 'C+'], [73, 'C'], [70, 'C-'], [67, 'D+'], [63, 'D'], [60, 'D-']];
+export function letterFor(pct) {
+  if (typeof pct !== 'number' || Number.isNaN(pct)) return '';
+  const hit = LETTERS.find(([min]) => pct >= min);
+  return hit ? hit[1] : 'F';
+}
+
+// An A or A+ (not an A-): from the percent, or Schoology's own letter.
+function isTopA(a) {
+  const pct = assignmentPercent(a);
+  if (pct !== null) return pct >= 93;
+  return a.status === 'graded' && /^A\+?$/i.test(String(a.letterGrade || '').trim());
+}
+
+// A recent grade in full: "33/34 A+ 🔥 97%", with 🔥 after an A or A+ and
+// 😮 after a grade below the family's passing grade ("7/10 C- 😮 70%";
+// low: gradeTier(a, settings) === 'low'). Points only when the assignment
+// has a value; a letter-only grade is just its letter; extra credit with
+// nothing to score against is "+2 pts".
+export function fullGradeText(a, { low = false } = {}) {
+  const pct = assignmentPercent(a);
+  if (pct === null && isExtraCredit(a)) return `+${Math.round(a.score * 100) / 100} pts`;
+  const fire = low ? ` ${LOW_ICON.icon}` : isTopA(a) ? ' 🔥' : '';
+  if (pct === null) return a.status === 'graded' && a.letterGrade ? `${a.letterGrade}${fire}` : '';
+  const r = (n) => Math.round(n * 100) / 100;
+  const pts = typeof a.score === 'number' && typeof a.maxPoints === 'number' && a.maxPoints > 0 ? `${r(a.score)}/${r(a.maxPoints)}` : '';
+  return [pts, letterFor(pct) + fire, `${Math.round(pct)}%`].filter(Boolean).join(' ');
+}
+
+// How a recent grade is shown: 'good' at or above the Doing well percent
+// (its title in green), 'low' below the family's passing grade (😮 after
+// the letter, the grade in red), '' in between.
+export function gradeTier(a, settings) {
+  const pct = assignmentPercent(a);
+  if (pct !== null) {
+    if (pct < settings.gradeThreshold) return 'low';
+    if (pct >= settings.doingWellPercent) return 'good';
+    return '';
+  }
+  if (isExtraCredit(a)) return 'good';
+  const letter = a.status === 'graded' && a.letterGrade ? String(a.letterGrade) : '';
+  if (/^[AB]/i.test(letter)) return 'good';
+  if (/^[DF]/i.test(letter)) return 'low';
+  return '';
+}
+export const LOW_ICON = { icon: '😮', label: 'Below the passing grade' };
+
+// Hot off the press: every grade from the past week (rules.js recentGrades),
+// most recent first, one line each: the title (green when doing well) and
+// the class (each cut short as needed, sharing the space evenly), then
+// "33/34 A+ 🔥 97%" (or "7/10 C- 😮 70%" in red for a low grade).
+function renderHot(items, settings, showGrades) {
   if (!items.length) return '';
   const when = (a) => {
     const t = Date.parse(a.due || '');
-    return Number.isNaN(t) ? 0 : t;
+    return Number.isNaN(t) ? -Infinity : t;
   };
-  const recent = [...items].sort((a, b) => when(b) - when(a)).slice(0, DOING_WELL_MAX);
+  const recent = [...items].sort((a, b) => when(b) - when(a));
   const rows = recent.map((a) => {
-    const g = showGrades ? gradeText(a, settings) : '';
-    const meta = [a.courseName, ptsText(a)].filter(Boolean).map(escapeHtml).join(' · ');
-    const course = meta ? ` <span class="compact-course">(${meta})</span>` : '';
+    const tier = showGrades ? gradeTier(a, settings) : '';
+    const g = showGrades ? fullGradeText(a, { low: tier === 'low' }) : '';
     const rocket = isBonus(a) ? '<span class="bonus" title="Extra credit" aria-label="Extra credit">🚀</span>' : '';
-    return `<div class="row compact"${newAttr('grade', [a.id ?? a.title, a.score], 'star')}><div class="grow compact-line">${titleLink(a, 'row-title')}${course}</div>` +
-      rocket + (g ? `<span class="row-grade">${escapeHtml(g)}</span>` : '') + '</div>';
+    const tip = [a.title, ptsText(a), dueLabel(a)].filter(Boolean).join(' · ');
+    // A new good grade still gets its small celebration (the star).
+    return `<div class="row hot-row"${newAttr('grade', [a.id ?? a.title, a.score], tier === 'good' ? 'star' : '')} title="${escapeHtml(tip)}">` +
+      `<div class="grow hot-line">${titleLink(a, `row-title hot-title${tier === 'good' ? ' good' : ''}`)}` +
+      (a.courseName ? `<span class="hot-class">${escapeHtml(a.courseName)}</span>` : '<span></span>') + '</div>' +
+      rocket + (g ? `<span class="hot-grade${tier === 'low' ? ' low' : ''}">${escapeHtml(g)}</span>` : '') + '</div>';
   });
-  return section('Doing well', rows.join(''), SECTION_EMOJI.doingWell);
+  return section('Hot off the press', rows.join(''), SECTION_EMOJI.hot);
 }
 
 // The section title says "Submitted, not graded yet", so Schoology-reported
@@ -888,10 +971,9 @@ export function renderStudentBody(d, uid, settings, marks, { isParentView, openC
   if (!failed) {
     html += renderMissing(full, uid, { isParentView, marked });
     html += renderOverdue(full, uid, { marked, now });
-    html += renderDue(full, uid, { isParentView, marked });
+    html += renderDue(full, uid, { isParentView, marked, now });
+    html += renderHot(summary.recentGrades, settings, showGrades);
     html += renderClasses(courses, settings, showGrades, uid, openClass, { marks: own, summary, full, now, canMark });
-    html += renderGradedList('Not so good', summary.notSoGood, settings, showGrades, SECTION_EMOJI.notSoGood);
-    html += renderDoingWell(summary.doingWell, settings, showGrades);
     html += renderRecords(records, showGrades, now);
     html += renderWaiting(summary, uid, visibleCourses(courses), now);
   }
@@ -1052,7 +1134,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
   // repeated, nothing under "reduce motion", and the first time a person's
   // dashboard is shown everything counts as already seen.
   // Kept on this device: seenItems = { [uid]: [keys] }.
-  const CUE_MS = 2000; // the longest cue animation (dashboard.css)
+  const CUE_MS = 5000; // the longest cue animation (dashboard.css)
   const CUE_RANK = { tada: 0, star: 1, rocket: 2 };
   let seenItems = null;
   let seenSave = 0;
@@ -1127,7 +1209,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
   // seen is kept on this device: weekSeen = { [uid]: { week, n, frac } }.
   let weekSeen = null;
   let flying = null; // { uid, n, from, start } while a flight is playing
-  const FLY_MS = 2150; // the animation's delay plus its length (dashboard.css)
+  const FLY_MS = 5150; // the animation's delay plus its length (dashboard.css)
   async function flyRocket(uid) {
     const rocket = root.querySelector('.wk-rocket');
     if (!rocket || !uid) return;
@@ -1331,7 +1413,9 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     } else {
       const marks = { turnedIn: turnedIn[pickedUid], done: done[pickedUid] };
       drawnCharts.clear();
-      body = renderStudentBody(current, pickedUid, settings, marks, { isParentView, openClass, records: records[pickedUid] }).html;
+      // School breaks are found from every child's due dates (rules.js).
+      const withBreaks = { ...settings, schoolDueDates: familyDueDates(dashboards) };
+      body = renderStudentBody(current, pickedUid, withBreaks, marks, { isParentView, openClass, records: records[pickedUid] }).html;
     }
     if (signedOut && current) body = signedOutHtml(latest, settings.schoologyBase) + body;
     else if (stale && !running) body = '<p class="stale">These grades are more than a day old. Press Refresh.</p>' + body;
@@ -1755,9 +1839,16 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       root.querySelector('.wn-box .btn')?.focus();
     }).catch(() => {});
   }
+  // Due soon's "45 min" and "3 hours" follow the clock (tickDueSoon); when
+  // something comes due, redraw so it moves to Overdue.
+  const clockWin = container.ownerDocument.defaultView;
+  const clock = clockWin.setInterval(() => {
+    if (root.isConnected && tickDueSoon(root, Date.now())) render().catch(() => {});
+  }, 15000);
   return {
     render,
     destroy() {
+      clockWin.clearInterval(clock);
       browser.storage.onChanged.removeListener(onStorageChanged);
       root.removeEventListener('click', onClick);
       root.removeEventListener('auxclick', onClick);
