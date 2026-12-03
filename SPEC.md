@@ -143,7 +143,7 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   with a progress bar and a greyed-out refresh button.
 - Auto-refresh: each Schoology page load (top frame) sends
   `schoology-page-loaded`. The background refreshes when the stored data is
-  older than 5 minutes and the page is on the configured Schoology site.
+  older than 60 minutes and the page is on the configured Schoology site.
   A parent refresh briefly switches Schoology's "viewing as" child, so a
   Schoology page that loads during one gets a "Reload page" notice.
 - Partial data: when some grade rows could not be read, the verdict shows
@@ -254,11 +254,30 @@ requests `{ credentials: 'include' }`; endpoints verified live 2026-11-06):
   session: { view_mode, view_child }, children: { "<uid>": { uid, username,
   profile_tiny } } } }`. Children present => parent; else a logged-in `/home`
   => student; a login page => loggedOut.
-- Parent flow, per child: `GET /parent/home?child_uid=<uid>` (switches the
-  session's viewed child), confirm `view_child` via `/iapi/parent/info`,
-  `GET /parent/grades_attendance/grades` (all of that child's courses), confirm
-  `view_child` again. Any mismatch => verdict UNKNOWN, never another child's
-  grades. The originally viewed child is restored afterwards.
+- Parent flow (`fetchParentDashboards({ courseIds, first, onChild, … })`):
+  1. Every child's whole report at once (`REPORT_PREVIEW_CONCURRENCY`, 3, at
+     a time), for each child with a class id from the last refresh
+     (`courseIdsOf(saved dashboards)`):
+     `GET /course/<class id>/preview/<child uid>/parent?url=parent/grades_attendance/grades`.
+     Verified live 2026-12-03: one 200 page, not redirected, showing that
+     child even while the session views another. It is believed only if it
+     is a signed-in 200 page at the same address, the page settings name the
+     child (`"uid":<child>,"name":"…"`), it parses into classes, and no
+     assignment link names another child (`source.attribution`
+     `preview-page-confirmed`). A class that isn't the child's answers 403.
+  2. Then one child at a time, the child on screen (`first`) first: a child
+     whose preview failed any check is read the old way —
+     `GET /parent/home?child_uid=<uid>` (switches the session's viewed
+     child), confirm `view_child` via `/iapi/parent/info`,
+     `GET /parent/grades_attendance/grades`, confirm `view_child` again
+     (`view-child-confirmed`; any mismatch => verdict UNKNOWN, never another
+     child's grades) — and that child's assignment pages are checked
+     (`checkOverdueWork`, two at a time, every page must name the child).
+     Assignment pages are never read for two children at once: their links
+     redirect, and the page shows whichever child the session is on by then.
+     `onChild` saves each child as soon as they're done.
+  The originally viewed child is restored afterwards. See
+  `docs/refresh-speed-experiment.md` for the live measurements.
 - Student flow (NOT verified live — no student account was available):
   `GET /grades/grades`, falling back to `/course/<id>/student_grades` for the
   courses linked from `/home`.

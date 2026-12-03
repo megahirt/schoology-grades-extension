@@ -24,6 +24,8 @@
 //   GET  /iapi/parent/info                   parent: { response_code, body: { session, children: {uid: {...}} } }
 //   GET  /parent/home?child_uid=<uid>        parent: switch the viewed child (cookie mock-view-child)
 //   GET  /parent/grades_attendance/grades    parent: every course of the viewed child
+//   GET  /course/<id>/preview/<uid>/parent?url=parent/grades_attendance/grades
+//                                            parent: that child's report (403 if not their class)
 //
 // MOCK_WEB_EXT=1 (or createServer({ webExt: <abs path of dist-web> })) also
 // serves that web build at /__ext/ and adds its background.js and content.js
@@ -200,6 +202,9 @@ const sendHtml = (res, status, html, headers) => {
   let body = res.mockUserUid
     ? String(html).replace('</body>', `<script>jQuery.extend(Drupal.settings, {"s_common":{"user":{"uid":"${res.mockUserUid}","school_nid":"1"}}});</script></body>`)
     : html;
+  // A parent's page names the child being viewed, as Schoology's page
+  // settings do: …"uid":<child>,"name":"<name>"… (what the extension checks).
+  if (res.mockViewChild) body = String(body).replace('</body>', `<script>jQuery.extend(Drupal.settings, {"s_tracking":{"uid":${Number(res.mockViewChild.uid)},"name":${JSON.stringify(res.mockViewChild.name)}}});</script></body>`);
   if (res.mockWebExt) body = String(body).replace('</body>', `${res.mockWebExt === 'content' ? WEB_EXT_CONTENT_ONLY : WEB_EXT_TAGS}</body>`);
   send(res, status, 'text/html', body, headers);
 };
@@ -407,6 +412,18 @@ export function createServer({ delayMs = 0, dataset = 'test', now = Date.now(), 
           res.end();
           return;
         }
+        // A preview link to the whole grade report shows that child's report
+        // in place, if the class is one of theirs; otherwise 403, and the
+        // viewed child stays as it was (both as on Schoology, 2026-12-03).
+        if (previewChild && reqUrl.searchParams.get('url') === 'parent/grades_attendance/grades') {
+          if (!previewChild.courses.some((c) => String(c.id) === coursePage[1])) {
+            sendHtml(res, 403, renderPage('Access denied', '<p>Access denied</p>'));
+            return;
+          }
+          res.mockViewChild = previewChild;
+          sendHtml(res, 200, renderPage('Grades', previewChild.courses.map((c) => renderCourse(c, { href: parentHref(previewChild, c) })).join('')), courseHeaders);
+          return;
+        }
         // ...and, as on Schoology, the page then names that child as the user.
         if (previewChild) res.mockUserUid = previewChild.uid;
         sendHtml(res, 200, renderPage('Course', `<h3><a href="/course/${coursePage[1]}/members" class="view-members">${admins.length} Admin${admins.length > 1 ? 's' : ''}</a> &sdot; <a href="${compose}" class="enrollment-members-message"><span class="message-icon"></span></a></h3><div class='picture_block clearfix'>${pictures}</div>`), courseHeaders);
@@ -454,6 +471,7 @@ export function createServer({ delayMs = 0, dataset = 'test', now = Date.now(), 
 
       if (persona === 'parent' && pathname === '/parent/grades_attendance/grades') {
         const child = viewChild(cookies, PARENT_DATA);
+        res.mockViewChild = child;
         sendHtml(res, 200, renderPage('Grades', child.courses.map((c) => renderCourse(c, { href: parentHref(child, c) })).join('')));
         return;
       }

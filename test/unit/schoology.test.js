@@ -4,7 +4,7 @@
 // mock login and child switching work like a browser session.
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { createClient, normalizeParentInfo, extractUserUid } from '../../extension/src/schoology.js';
+import { createClient, normalizeParentInfo, extractUserUid, courseIdsOf } from '../../extension/src/schoology.js';
 import { startServer } from '../mock-server/server.js';
 
 let mock;
@@ -194,6 +194,104 @@ describe('fetchParentDashboards', () => {
     expect(jamie.error).toBe('NO_CHILD_ATTRIBUTION');
     expect(jamie.courses).toEqual([]);
     expect(jamie.summary.verdict.verdict).toBe('UNKNOWN');
+  });
+});
+
+describe('fetchParentDashboards: every child\'s report at once (preview links)', () => {
+  const SAM = '2000001';
+  const JAMIE = '2000002';
+  // Courses without the per-assignment sourceUrl (it is the page read from).
+  const plain = (d) => JSON.stringify(d.courses.map((c) => ({ ...c, assignments: (c.assignments || []).map(({ sourceUrl, ...a }) => a) })));
+  const logged = (fetchImpl, log) => (url, init) => { log.push(String(url)); return fetchImpl(url, init); };
+  const isReportPreview = (u) => /\/preview\/\d+\/parent\?url=parent\/grades_attendance\/grades$/.test(u);
+
+  it('reads every child through their preview link, with the same answers as switching child', async () => {
+    const { fetchImpl, jar } = await loginAs('parent');
+    await fetchImpl(`${baseUrl}/parent/home?child_uid=${JAMIE}`);
+    const old = await createClient({ baseUrl, fetchImpl }).fetchParentDashboards();
+    const log = [];
+    const fast = await createClient({ baseUrl, fetchImpl: logged(fetchImpl, log) }).fetchParentDashboards({ courseIds: courseIdsOf({ [SAM]: old[0], [JAMIE]: old[1] }) });
+    expect(fast.map((d) => d.source.attribution)).toEqual(['preview-page-confirmed', 'preview-page-confirmed']);
+    expect(fast.map((d) => d.error)).toEqual([null, null]);
+    expect(fast.map(plain)).toEqual(old.map(plain));
+    expect(fast.map((d) => d.summary.verdict.verdict)).toEqual(old.map((d) => d.summary.verdict.verdict));
+    // Both reports were read before anything else, and no child was switched
+    // to except to restore the one the parent was viewing.
+    expect(log.slice(1, 3).every(isReportPreview)).toBe(true);
+    expect(log.filter((u) => u.includes('/parent/home?child_uid='))).toEqual([`${baseUrl}/parent/home?child_uid=${JAMIE}`]);
+    expect(log.some((u) => u.endsWith('/parent/grades_attendance/grades') && !isReportPreview(u))).toBe(false);
+    expect(jar['mock-view-child']).toBe(JAMIE);
+  });
+
+  it('a class that is not the child\'s (403) falls back to switching child for that child only', async () => {
+    const { fetchImpl } = await loginAs('parent');
+    const dashboards = await createClient({ baseUrl, fetchImpl }).fetchParentDashboards({ courseIds: { [SAM]: '3101', [JAMIE]: '3101' } });
+    expect(dashboards.map((d) => d.source.attribution)).toEqual(['view-child-confirmed', 'preview-page-confirmed']);
+    expect(dashboards[0].courses.map((c) => c.name)).toEqual(['American Literature', 'United States History', 'House Group 1']);
+    expect(dashboards[1].courses.map((c) => c.name)).toEqual(['07 English', '07 Math']);
+  });
+
+  // Each way a preview page can be wrong: it is never believed, and that
+  // child is read the old way, with the right answer.
+  const tamper = {
+    'names another child': (html) => html.replace(`"uid":${SAM},"name":"Sam Rivera"`, `"uid":${JAMIE},"name":"Jamie Rivera"`),
+    'names no child': (html) => html.replace(`"uid":${SAM},"name":"Sam Rivera"`, ''),
+    'has a link naming another child': (html) => html.replace(`/preview/${SAM}/parent?url=assignment/6003`, `/preview/${JAMIE}/parent?url=assignment/6003`),
+    'does not parse': () => '<html><body><p>Something else</p><script>{"uid":2000001,"name":"Sam Rivera"}</script></body></html>',
+  };
+  for (const [what, change] of Object.entries(tamper)) {
+    it(`a preview page that ${what} is not believed`, async () => {
+      const { fetchImpl } = await loginAs('parent');
+      const f = async (url, init) => {
+        const res = await fetchImpl(url, init);
+        if (!(isReportPreview(String(url)) && String(url).includes(`/preview/${SAM}/`))) return res;
+        return new Response(change(await res.text()), { status: res.status, headers: res.headers });
+      };
+      const dashboards = await createClient({ baseUrl, fetchImpl: f }).fetchParentDashboards({ courseIds: { [SAM]: '3001', [JAMIE]: '3101' } });
+      expect(dashboards.map((d) => d.source.attribution)).toEqual(['view-child-confirmed', 'preview-page-confirmed']);
+      expect(dashboards[0].error).toBeNull();
+      expect(dashboards[0].courses.map((c) => c.name)).toEqual(['American Literature', 'United States History', 'House Group 1']);
+    });
+  }
+
+  it('a 429, a redirect, a sign-in page or a failed request falls back too', async () => {
+    const { fetchImpl } = await loginAs('parent');
+    const answers = [
+      () => new Response('Too Many Requests', { status: 429, headers: { 'Retry-After': '10' } }),
+      () => { const r = new Response('<p>x</p>', { status: 200 }); Object.defineProperty(r, 'url', { value: `${baseUrl}/parent/home` }); return r; },
+      () => new Response('<title>Log in to Schoology</title><form id="login-form"></form>', { status: 200 }),
+      () => { throw new Error('offline'); },
+    ];
+    for (const answer of answers) {
+      const f = (url, init) => (isReportPreview(String(url)) && String(url).includes(`/preview/${SAM}/`) ? Promise.resolve().then(answer) : fetchImpl(url, init));
+      const dashboards = await createClient({ baseUrl, fetchImpl: f }).fetchParentDashboards({ courseIds: { [SAM]: '3001', [JAMIE]: '3101' } });
+      expect(dashboards.map((d) => d.source.attribution)).toEqual(['view-child-confirmed', 'preview-page-confirmed']);
+      expect(dashboards.map((d) => d.error)).toEqual([null, null]);
+    }
+  });
+
+  it('another tab switching child during the refresh never mixes children up', async () => {
+    const { fetchImpl } = await loginAs('parent');
+    // Before every request, the session is switched to the other child.
+    let flip = 0;
+    const f = async (url, init) => {
+      await fetchImpl(`${baseUrl}/parent/home?child_uid=${flip++ % 2 ? SAM : JAMIE}`);
+      return fetchImpl(url, init);
+    };
+    const dashboards = await createClient({ baseUrl, fetchImpl: f }).fetchParentDashboards({ courseIds: { [SAM]: '3001', [JAMIE]: '3101' } });
+    expect(dashboards.map((d) => d.source.attribution)).toEqual(['preview-page-confirmed', 'preview-page-confirmed']);
+    expect(dashboards[0].courses.map((c) => c.name)).toEqual(['American Literature', 'United States History', 'House Group 1']);
+    expect(dashboards[1].courses.map((c) => c.name)).toEqual(['07 English', '07 Math']);
+  });
+
+  it('courseIdsOf takes one class id per child from saved dashboards', () => {
+    expect(courseIdsOf({
+      a: { courses: [{ id: null }, { id: '3001' }, { id: '3002' }] },
+      b: { courses: [{ id: 'x' }] },
+      c: { courses: [] },
+      d: null,
+    })).toEqual({ a: '3001' });
+    expect(courseIdsOf(null)).toEqual({});
   });
 });
 
