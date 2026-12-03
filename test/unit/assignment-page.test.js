@@ -218,6 +218,32 @@ describe('checkOverdueWork', () => {
     expect(pageChildUid('<html></html>')).toBeNull();
   });
 
+  it('a 403 from a page read alongside another is read again on its own (regression: two at a time tripped each other live)', async () => {
+    const open = new Set();
+    const order = [];
+    const tripping = async (url) => {
+      const me = { together: open.size > 0 };
+      for (const o of open) o.together = true;
+      open.add(me);
+      await new Promise((r) => setTimeout(r, 5));
+      open.delete(me);
+      const together = me.together;
+      order.push(together ? 'together' : 'alone');
+      const id = url.match(/assignment\/(\d+)/)[1];
+      if (together && id === '1') return { status: 403, loggedIn: true, finalUrl: `${SITE}/course/5/assessments/1`, html: '' };
+      return fetchPage(url);
+    };
+    const c = [{ assignments: [item(1), item(2)] }];
+    expect(await checkOverdueWork(c, { fetchPage: tripping, now: NOW })).toBe(2);
+    expect(order).toEqual(['together', 'together', 'alone']);
+    expect(c[0].assignments[0].noSubmissions).toBe('page'); // read on its own, believed
+    // One at a time, a 403 is Schoology's answer: not read again.
+    let calls = 0;
+    const no = async (url) => { calls += 1; return { status: 403, loggedIn: true, finalUrl: url, html: '' }; };
+    await checkOverdueWork([{ assignments: [item(1)] }], { fetchPage: no, now: NOW, concurrency: 1 });
+    expect(calls).toBe(1);
+  });
+
   it('waits out a 429 Too Many Requests and reads the page again; a long Retry-After leaves it unread', async () => {
     const waits = [];
     const wait = async (ms) => { waits.push(ms); };

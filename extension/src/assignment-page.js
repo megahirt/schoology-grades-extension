@@ -264,23 +264,47 @@ export async function checkOverdueWork(courses, { fetchPage, known = {}, now = D
     }
   }
 
-  await eachLimited(jobs.filter((j) => j.read), Math.max(1, concurrency), async (job) => {
-    try {
-      const wrongChild = (r) => childUid && r && r.status < 400 && (() => { const uid = pageChildUid(r.html); return uid !== null && uid !== String(childUid); })();
-      let res = await readWithRetry(fetchPage, job.a.url, { wait });
-      if (wrongChild(res)) res = await readWithRetry(fetchPage, job.a.url, { wait });
-      if (wrongChild(res)) return;
-      const tool = res && /\/external_tool\/\d+\/launch\b/.test(res.finalUrl || '');
-      if (res && res.loggedIn && (res.status < 400 || tool)) {
-        const info = readAssignmentPage(res.html, res.finalUrl);
-        job.info = info;
-        if (info.takesSubmissions === false) known[job.id] = { at: new Date(now).toISOString(), page: info.page };
-        else if (info.takesSubmissions === true) known[job.id] = { at: new Date(now).toISOString(), page: info.page, via: info.via };
-      }
-    } catch {
-      // A page that can't be read changes nothing.
+  // A page read alongside another can come back for the wrong course or
+  // child: Schoology's preview link remembers one course and child per
+  // session, so two read at once can trip each other (403 on a course page,
+  // seen live 2026-12-03 two at a time and never one at a time). Such a page
+  // isn't believed; it's read again afterwards, one at a time.
+  const wrongChild = (r) => {
+    if (!childUid || !r || r.status >= 400) return false;
+    const uid = pageChildUid(r.html);
+    return uid !== null && uid !== String(childUid);
+  };
+  const isTool = (r) => Boolean(r && /\/external_tool\/\d+\/launch\b/.test(r.finalUrl || ''));
+  const apply = (job, res) => {
+    const tool = isTool(res);
+    if (res && res.loggedIn && (res.status < 400 || tool)) {
+      const info = readAssignmentPage(res.html, res.finalUrl);
+      job.info = info;
+      if (info.takesSubmissions === false) known[job.id] = { at: new Date(now).toISOString(), page: info.page };
+      else if (info.takesSubmissions === true) known[job.id] = { at: new Date(now).toISOString(), page: info.page, via: info.via };
     }
+  };
+  const read = async (job) => {
+    try {
+      return await readWithRetry(fetchPage, job.a.url, { wait });
+    } catch {
+      return null; // A page that can't be read changes nothing.
+    }
+  };
+  const toRead = jobs.filter((j) => j.read);
+  const again = [];
+  await eachLimited(toRead, Math.max(1, concurrency), async (job) => {
+    const res = await read(job);
+    if (wrongChild(res) || (concurrency > 1 && res && res.status === 403 && !isTool(res))) again.push(job);
+    else apply(job, res);
   });
+  // One at a time: a page naming another child is read once more (another
+  // tab may have switched child), and still wrong, counts as unread.
+  for (const job of again) {
+    let res = await read(job);
+    if (wrongChild(res)) res = await read(job);
+    if (!wrongChild(res)) apply(job, res);
+  }
 
   for (const job of jobs) {
     const { a, rarely } = job;
