@@ -9,6 +9,12 @@ const SITE = 'https://app.schoology.com';
 const classic = (box) => `<html><body><div class="assignment-details"><p>Due Friday</p></div>${box}</body></html>`;
 const EMPTY_BOX = '<div class="drop-items"><div class="right-block-big-wrapper drop-item-display-own"><h3 class="h3-med-flat">Submissions</h3><div class="right-block-big"><form action="/assignment/11/info" method="post"></form></div></div></div>';
 const TURNED_IN = '<div class="drop-items"><div class="right-block-big-wrapper drop-item-display-own"><h3 class="h3-med-flat">Submissions</h3><div class="right-block-big"><div id="dropbox-revisions" class="dropbox-revisions"><div class="item-list"><ul><li class="first last"><a href="/assignment/11/dropbox/view/2001?revision=1" class="dropbox-view-link">Assignment submitted</a></li></ul></div></div></div></div></div>';
+// A Schoology test page (live, 2026-12-02, names and ids changed): the
+// status box, then the page's own data with the student's attempts.
+// "completed": true is an attempt that was turned in ("Submitted").
+const testPage = (submissions) => '<div class="assessment-status-wrapper"><span role="button" tabindex="0" class="infotip" aria-label=\'Submissions Enabled This assessment is currently accepting submissions\'><span class=\'assessment-status\'>Submissions Enabled</span></span></div>' +
+  `<script>new AssessmentDeliveryLanding.App("en",{"ca-delivery.start_new_attempt":"Start New Attempt"},true,{"initialization":{"availableFrom":0,"availableTo":0,"title":"Book Report Quiz","availability":1,"gradebookPointsTotal":10,"submissions":${JSON.stringify(submissions)},"attemptsAllowed":1}})</script>`;
+const ATTEMPT = { can_student_resume: false, can_student_submit: false, completed: true, id: 2001, last_modified_date: 'Dec 1, 2026', last_modified_time: '8:31 pm', minutes_elapsed: 4, minutes_max: null, points_total: 8, resumable: true, status: '6', submission_type: 0, can_delete: false, can_unsubmit: false, tags: [] };
 const newPage = (on) => `<html><script>window.siteNavigationUiProps={"props":{"hasSubmissionsEnabled":${on},"type":"lti"}}</script></html>`;
 
 describe('readAssignmentPage', () => {
@@ -28,6 +34,20 @@ describe('readAssignmentPage', () => {
     // The words alone (Schoology's list of UI strings is on every page) say nothing.
     expect(readAssignmentPage('"assessments.submissions_disabled":"Submissions Disabled"', `${SITE}/assignment/11/assessment`).page).toBe(null);
   });
+  // Regression (2026-12-02): a finished Schoology quiz, past due and not
+  // graded yet, showed as Overdue: the reader never looked at the attempts
+  // the test page carries, so a test was never "turned in".
+  it('test pages: a finished attempt is turned in; an unfinished one or none is not', () => {
+    const url = `${SITE}/course/5/assessments/11`;
+    expect(readAssignmentPage(testPage([ATTEMPT]), url)).toEqual({ page: 'test', takesSubmissions: true, submitted: true, via: 'schoology' });
+    expect(readAssignmentPage(testPage([]), url)).toEqual({ page: 'test', takesSubmissions: true, submitted: false, via: 'schoology' });
+    expect(readAssignmentPage(testPage([{ ...ATTEMPT, completed: false, status: '1' }]), url).submitted).toBe(false);
+    // Any finished attempt counts, after an unfinished one too.
+    expect(readAssignmentPage(testPage([{ ...ATTEMPT, id: 1, completed: false }, ATTEMPT]), url).submitted).toBe(true);
+    // Broken page data says nothing about a submission.
+    expect(readAssignmentPage(testPage([ATTEMPT]).replace('"submissions":[{', '"submissions":[{{'), url).submitted).toBe(false);
+  });
+
   it('where work is turned in: Schoology, Google, or another tool online', () => {
     const google = `<html><script>{"hasSubmissionsEnabled":true,"launchUrl":"https:\\/\\/lti-submission-google.app.schoology.com\\/lti\\/assignment"}</script></html>`;
     expect(readAssignmentPage(google, `${SITE}/assignments/11/info`).via).toBe('google');
@@ -82,10 +102,22 @@ describe('checkOverdueWork', () => {
     expect(known[4]).toBeUndefined();
 
     // The rules: only items 2 and 4 are Overdue; 3 waits on the teacher.
-    const s = summarizeStudent(courses, DEFAULT_SETTINGS, [], []);
+    // (On the test's own date: item 5 isn't due yet.)
+    const s = summarizeStudent(courses, { ...DEFAULT_SETTINGS, now: new Date(NOW).toISOString() }, [], []);
     expect(s.overdueItems.map((a) => a.id)).toEqual([2, 4]);
     expect(weekState(a1, {}, NOW)).toBe('passed');
     expect(weekState(a3, {}, NOW)).toBe('submitted');
+  });
+
+  it('a finished quiz past due and not graded yet waits on the teacher, not Overdue (regression)', async () => {
+    const quiz = { id: 9, title: 'Book Report Quiz', status: 'overdue', due: past, url: `${SITE}/course/5/assessments/9`, submitted: null };
+    const courses = [{ id: 'c', name: 'Reading', assignments: [quiz] }];
+    const page = async (url) => ({ status: 200, loggedIn: true, finalUrl: url, html: testPage([ATTEMPT]) });
+    await checkOverdueWork(courses, { fetchPage: page, known: {}, now: NOW });
+    expect(quiz.submitted).toBe(true);
+    const s = summarizeStudent(courses, { ...DEFAULT_SETTINGS, now: new Date(NOW).toISOString() }, [], []);
+    expect(s.overdueItems).toEqual([]);
+    expect(s.waiting.map((a) => [a.title, a.waitingReason])).toEqual([['Book Report Quiz', 'submitted']]);
   });
 
   it('trusts a known "no submissions" for a week, then reads the page again', async () => {
