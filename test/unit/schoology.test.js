@@ -162,6 +162,21 @@ describe('fetchParentDashboards', () => {
     expect(sam.error).toBeNull();
   });
 
+  it('reads the child on screen first and hands each child over as soon as they are done', async () => {
+    const { fetchImpl } = await loginAs('parent');
+    const seen = [];
+    const dashboards = await createClient({ baseUrl, fetchImpl }).fetchParentDashboards({
+      first: '2000002',
+      onChild: async (d) => { seen.push([d.studentName, d.courses.length > 0]); },
+    });
+    expect(seen).toEqual([['Jamie Rivera', true], ['Sam Rivera', true]]);
+    // The returned list keeps Schoology's order.
+    expect(dashboards.map((d) => d.studentName)).toEqual(['Sam Rivera', 'Jamie Rivera']);
+    // A failing onChild never breaks the refresh; an unknown first is ignored.
+    const again = await createClient({ baseUrl, fetchImpl }).fetchParentDashboards({ first: 'nobody', onChild: async () => { throw new Error('x'); } });
+    expect(again.map((d) => d.error)).toEqual([null, null]);
+  });
+
   it('restores the child the parent was viewing before the refresh', async () => {
     const { fetchImpl, jar } = await loginAs('parent');
     await fetchImpl(`${baseUrl}/parent/home?child_uid=2000002`);

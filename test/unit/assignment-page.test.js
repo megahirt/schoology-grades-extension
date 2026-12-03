@@ -1,6 +1,6 @@
 // assignment-page.js: what an assignment's own page says about handing it in.
 import { describe, it, expect } from 'vitest';
-import { readAssignmentPage, needsPageCheck, dueSoonCheck, viaFor, checkOverdueWork, rarelyOnline, NO_SUBMISSIONS_KEEP_MS } from '../../extension/src/assignment-page.js';
+import { readAssignmentPage, needsPageCheck, dueSoonCheck, viaFor, checkOverdueWork, rarelyOnline, retryAfterMs, NO_SUBMISSIONS_KEEP_MS, PAGE_CHECK_CONCURRENCY } from '../../extension/src/assignment-page.js';
 import { summarizeStudent, DEFAULT_SETTINGS } from '../../extension/src/rules.js';
 import { weekState } from '../../extension/src/rewards.js';
 
@@ -144,10 +144,10 @@ describe('checkOverdueWork', () => {
       await checkOverdueWork(c, { fetchPage: f, now: NOW });
       expect(c[0].assignments[0].noSubmissions).toBeUndefined();
     }
-    // At most `max` pages; a page already known to take none isn't read.
-    const many = [{ assignments: [item(2), item(2), item(2), item(1), item(1)] }];
+    // At most `max` pages, each page read once (copies share its answer).
+    const many = [{ assignments: [item(2), item(2), item(3), item(1), item(1)] }];
     expect(await checkOverdueWork(many, { fetchPage, now: NOW, max: 2 })).toBe(2);
-    expect(many[0].assignments.map((a) => Boolean(a.noSubmissions))).toEqual([false, false, false, false, false]);
+    expect(many[0].assignments.map((a) => Boolean(a.noSubmissions || a.submitted))).toEqual([false, false, true, false, false]);
     const known = {};
     const few = [{ assignments: [item(1), item(1)] }];
     expect(await checkOverdueWork(few, { fetchPage, known, now: NOW })).toBe(1);
@@ -170,7 +170,7 @@ describe('checkOverdueWork', () => {
       { id: 'm', name: 'Math', assignments: [...graded(10, 0), item(1), item(2), item(3), item(4), soon(2), soon(3)] },
       { id: 's', name: 'Spanish', assignments: [...graded(10, 4), item(2)] },
     ];
-    expect(await checkOverdueWork(courses, { fetchPage: f, now: NOW })).toBe(5); // every page is read once (the due-soon copies reuse the answers)
+    expect(await checkOverdueWork(courses, { fetchPage: f, now: NOW })).toBe(4); // every page is read once (the copies share the answers)
     const [p1, p2, p3, p4, s2, s3] = courses[0].assignments.slice(-6);
     expect(p1.noSubmissions).toBe('page'); // no Submissions box
     expect(p2.noSubmissions).toBe('paper'); // a box nobody uses
@@ -184,6 +184,37 @@ describe('checkOverdueWork', () => {
     const s = summarizeStudent(courses, { ...DEFAULT_SETTINGS, now: NOW }, [], []);
     expect(s.overdueItems.map((a) => `${a.courseName} ${a.id}`)).toEqual(['Math 3', 'Math 4', 'Spanish 2']);
   });
+  it('reads pages two at a time, and the answers are the same as one at a time', async () => {
+    let open = 0, most = 0;
+    const slow = async (url) => { open += 1; most = Math.max(most, open); await new Promise((r) => setTimeout(r, 5)); open -= 1; return fetchPage(url); };
+    const make = () => [{ id: 'c', name: 'Science', assignments: [item(1), item(2), item(3), item(4), item(1)] }];
+    const two = make();
+    expect(await checkOverdueWork(two, { fetchPage: slow, now: NOW })).toBe(4);
+    expect(most).toBe(PAGE_CHECK_CONCURRENCY);
+    const one = make();
+    await checkOverdueWork(one, { fetchPage, now: NOW, concurrency: 1 });
+    expect(JSON.stringify(two)).toBe(JSON.stringify(one));
+  });
+
+  it('waits out a 429 Too Many Requests and reads the page again; a long Retry-After leaves it unread', async () => {
+    const waits = [];
+    const wait = async (ms) => { waits.push(ms); };
+    let calls = 0;
+    const busyOnce = async (url) => (calls++ === 0 ? { status: 429, retryAfter: '10', loggedIn: true, finalUrl: url, html: '' } : fetchPage(url));
+    const c = [{ assignments: [item(1)] }];
+    await checkOverdueWork(c, { fetchPage: busyOnce, now: NOW, wait });
+    expect(waits).toEqual([10000]);
+    expect(c[0].assignments[0].noSubmissions).toBe('page');
+    const busy = async (url) => ({ status: 429, retryAfter: '120', loggedIn: true, finalUrl: url, html: '' });
+    const c2 = [{ assignments: [item(1)] }];
+    await checkOverdueWork(c2, { fetchPage: busy, now: NOW, wait });
+    expect(waits).toEqual([10000]); // not waited out
+    expect(c2[0].assignments[0].noSubmissions).toBeUndefined(); // stays as it was
+    expect(retryAfterMs(null)).toBe(2000);
+    expect(retryAfterMs('3')).toBe(3000);
+    expect(retryAfterMs(new Date(NOW + 4000).toUTCString(), NOW)).toBe(4000);
+  });
+
   it('work due soon: its page says where it goes, and whether it can be turned in at all', async () => {
     const soon = (id, extra = {}) => item(id, { status: 'pending', due: '2026-11-22T20:00:00Z', ...extra });
     const tool = { 7: true };

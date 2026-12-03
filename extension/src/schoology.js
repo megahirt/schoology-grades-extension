@@ -148,7 +148,9 @@ export function createClient({ baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch } =
     const res = await doFetch(url, { headers: { Accept: 'text/html' } });
     const html = await readText(res);
     const finalUrl = getFinalUrl(res, url);
-    return { status: res.status, finalUrl, html, loggedIn: !isLoginPage(html, finalUrl) };
+    // Retry-After comes with a 429 Too Many Requests (assignment-page.js).
+    const retryAfter = res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : null;
+    return { status: res.status, finalUrl, html, loggedIn: !isLoginPage(html, finalUrl), retryAfter };
   }
   // Kept under its old name for callers (probe, hidden-tab fallback).
   const fetchGradesPage = fetchPage;
@@ -304,11 +306,19 @@ export function createClient({ baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch } =
   // child is restored at the end.
   // onProgress({ done, total, label }) is called before each child and once
   // at the end (done === total), so the UI can show a progress bar.
-  async function fetchParentDashboards({ turnedInIdsByStudent, onProgress, noSubmissions } = {}) {
+  // first: the uid of the child to read first (the one on screen).
+  // onChild(dashboard) is awaited as each child is done, so that child can
+  // be saved and shown before the others are read. The returned list keeps
+  // Schoology's order of the children.
+  async function fetchParentDashboards({ turnedInIdsByStudent, onProgress, noSubmissions, first = null, onChild = null } = {}) {
     const updatedAt = new Date().toISOString();
     const info = await getParentInfo();
     if (info.children.length === 0) return [];
     const originalChild = info.viewChild;
+    const order = info.children.map((c) => c.uid);
+    const children = first && order.includes(String(first))
+      ? [...info.children.filter((c) => c.uid === String(first)), ...info.children.filter((c) => c.uid !== String(first))]
+      : info.children;
     const dashboards = [];
     const total = info.children.length + 1;
     const progress = (done, label) => {
@@ -319,7 +329,7 @@ export function createClient({ baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch } =
       }
     };
 
-    for (const [index, child] of info.children.entries()) {
+    for (const [index, child] of children.entries()) {
       progress(index, `Reading ${child.name.split(' ')[0]}’s grades`);
       const parseWarnings = [];
       let courses = [];
@@ -376,7 +386,7 @@ export function createClient({ baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch } =
         // Empty courses would recompute to a false GO — mark it UNKNOWN.
         summary = { ...summary, verdict: { verdict: 'UNKNOWN', reasons: ['Could not read this child’s grades.'] } };
       }
-      dashboards.push({
+      const dashboard = {
         studentUid: child.uid,
         studentName: child.name,
         pictureUrl: child.pictureUrl,
@@ -386,8 +396,17 @@ export function createClient({ baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch } =
         source,
         parseWarnings,
         error,
-      });
+      };
+      dashboards.push(dashboard);
+      if (onChild) {
+        try {
+          await onChild(dashboard);
+        } catch {
+          // Saving early is a nicety; the full set is returned below anyway.
+        }
+      }
     }
+    dashboards.sort((x, y) => order.indexOf(x.studentUid) - order.indexOf(y.studentUid));
 
     progress(info.children.length, 'Finishing up');
     if (originalChild) {

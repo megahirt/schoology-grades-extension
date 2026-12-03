@@ -149,24 +149,33 @@ async function refreshGrades(site, progress = () => {}) {
   if (account.type === 'parent') {
     // Assignments found to take no submissions (assignment-page.js).
     const noSubmissions = (await storageGet('noSubmissions', {}, scope)) || {};
-    const dashboards = await client.fetchParentDashboards({
-      turnedInIdsByStudent: turnedIn,
-      noSubmissions,
-      // +1: the account check above counts as the first step.
-      onProgress: ({ done, total, label }) => progress({ done: done + 1, total: total + 1, label }),
-    });
-    const byUid = {};
-    for (const d of dashboards) {
-      // Re-summarize with the family's settings (fetch layer used defaults).
-      // Marks are a student's own: a parent's view never uses them.
+    // Re-summarize with the family's settings (fetch layer used defaults).
+    // Marks are a student's own: a parent's view never uses them.
+    const withSummary = (d) => {
       const own = d.studentUid === 'self';
       let summary = summarizeStudent(d.courses, settings, own ? turnedIn.self : [], own ? markedDone.self : []);
       if (d.error) {
         // Keep the UNKNOWN verdict — empty courses would recompute to a false GO.
         summary = { ...summary, verdict: { verdict: 'UNKNOWN', reasons: ['Could not read this child’s grades.'] } };
       }
-      byUid[d.studentUid] = { ...d, summary, updatedAt: new Date().toISOString() };
-    }
+      return { ...d, summary, updatedAt: new Date().toISOString() };
+    };
+    const dashboards = await client.fetchParentDashboards({
+      turnedInIdsByStudent: turnedIn,
+      noSubmissions,
+      // The child on screen is read first, and each child is saved (and so
+      // shown) as soon as they're done; the others keep their last data
+      // until their turn.
+      first: await storageGet('dashboardChild', null, scope),
+      onChild: async (d) => {
+        const saved = (await getDashboards(scope)) || {};
+        await setDashboards({ ...saved, [d.studentUid]: withSummary(d) }, scope);
+      },
+      // +1: the account check above counts as the first step.
+      onProgress: ({ done, total, label }) => progress({ done: done + 1, total: total + 1, label }),
+    });
+    const byUid = {};
+    for (const d of dashboards) byUid[d.studentUid] = withSummary(d);
     await storageSet('noSubmissions', noSubmissions, scope);
     if (Object.keys(byUid).length > 0) await setDashboards(byUid, scope);
     return { ok: true, accountType: 'parent', students: Object.keys(byUid) };
