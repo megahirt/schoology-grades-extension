@@ -61,7 +61,7 @@ function hasBrowserStorage() {
 // Keys about one person's account on one site, and about the site itself
 // (see PER SITE AND PER USER above).
 export const USER_KEYS = ['dashboards', 'account', 'records', 'dailyLog', 'turnedIn', 'markedDone', 'classAdmins', 'classTeacher', 'dashboardChild', 'noSubmissions'];
-export const ORIGIN_KEYS = ['refreshState', 'user'];
+export const ORIGIN_KEYS = ['refreshState', 'user', 'loginUrl'];
 export const SITE_KEYS = [...USER_KEYS, ...ORIGIN_KEYS];
 
 let currentSite = null;
@@ -202,3 +202,21 @@ export const setMarkedDone = (v, site = currentSite) => storageSet('markedDone',
 // Who is signed in on a site (see PER SITE AND PER USER above).
 export const getUser = (site = currentSite) => storageGet('user', null, originOf(site));
 export const setUser = (v, site = currentSite) => storageSet('user', v, originOf(site));
+// The site's own sign-in page, as last seen in a tab (content.js): a school
+// that signs in through Microsoft or Google starts somewhere other than
+// /login. Kept per site, not per person.
+export const getLoginUrl = (site = currentSite) => storageGet('loginUrl', null, originOf(site));
+export const setLoginUrl = (v, site = currentSite) => storageSet('loginUrl', v, originOf(site));
+// Where to send someone to sign in to `site`: the sign-in page seen there,
+// else the site's /login.
+export function loginUrlFor(site, saved) {
+  const origin = originOf(site);
+  if (!origin) return '';
+  try {
+    const u = new URL(saved);
+    if (u.origin === origin) return u.href.replace(/#.*$/, '');
+  } catch {
+    // nothing saved, or not an address
+  }
+  return `${origin}/login`;
+}

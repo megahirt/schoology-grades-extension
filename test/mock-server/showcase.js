@@ -112,7 +112,7 @@ export function buildShowcase(now = Date.now()) {
         ...graded(['Cell Structure Lab', 'Mitosis Quiz', 'Microscope Drawings', 'Genetics Worksheet', 'Punnett Square Quiz'], [88, 92, 95, 90, 93]),
         at(-1, { title: 'DNA Model', score: 19, max: 20 }),
         at(-2, { title: 'Microscope Lab Practical', kind: 'assessment', page: 'none' }),
-        at(0, { title: 'Lab Report: Osmosis', page: 'google' }),
+        at(0, { title: 'Lab Report: Osmosis', page: 'google', due: due(today, '8:00pm') }), // a few hours left
       ]),
       course('4002', 'Geometry: Section 4', { q2: 86, q1: 79, sem: 82 }, [
         ...graded(['Proofs Practice', 'Triangle Congruence Quiz', 'Similarity Worksheet', 'Unit 3 Test', 'Area Problems'], [80, 84, 88, 86, 90]),
@@ -167,6 +167,7 @@ export function buildShowcase(now = Date.now()) {
       course('5002', '07 Math: Section 5', { q2: 71, q1: 78, sem: 75 }, [
         ...graded(['Ratios Practice', 'Proportions Quiz', 'Percent Worksheet', 'Unit 3 Test', 'Equations Practice'], [80, 68, 74, 65, 72]),
         at(-3, { title: 'Integers Homework', exception: 'missing', max: 10 }),
+        at(-2, { title: 'Two-Step Equations Quiz', kind: 'assessment', score: 6, max: 10 }), // a low grade this week
         at(1, { title: 'Unit 4 Quiz', kind: 'assessment' }),
       ]),
       course('5003', '07 Science: Section 2', { q2: 85, q1: 82, sem: 83 }, [

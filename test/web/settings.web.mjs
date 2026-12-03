@@ -159,7 +159,7 @@ async function autoSavingStudentPage({ browser, base }) {
       await see(exactTextCount, 0, `no "${gone}"`, gone);
     }
     await see(count, 0, 'no #doing-well-days', '#doing-well-days');
-    await see(visible, true, 'Doing well help text shown', 'Graded work from the past 10 days at or above this.');
+    await see(visible, true, 'Doing well help text shown', 'Grades at or above this show in green in Hot off the press.');
     await see(attr, 'range', '#doing-well-percent type', '#doing-well-percent', 'type');
     await see(text, '80%', '#doing-well-percent-out', '#doing-well-percent-out');
     await see(visible, true, 'privacy note shown', 'Nothing is sent, and marking work turned in or done does not notify anyone.');

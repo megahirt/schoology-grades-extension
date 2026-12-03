@@ -89,7 +89,7 @@ browser.runtime.onMessage.addListener((message) => {
 });
 
 // Who is signed in on this page: { uid } from Schoology's page settings, or
-// { signedOut } on the sign-in page. Data is kept per signed-in person
+// { signedOut, loginUrl } on the sign-in page. Data is kept per signed-in person
 // (storage.js), so the background must know before the panel shows any.
 function pageUser() {
   const scripts = [...document.scripts].map((s) => s.textContent || '').join('\n');
@@ -97,7 +97,8 @@ function pageUser() {
   if (uid) return { uid };
   const login = /\/login(\b|\?|#|$)/i.test(window.location.pathname) ||
     document.querySelector('form[id*="login" i], form[class*="login" i]') !== null;
-  return login ? { signedOut: true } : {};
+  // The sign-in page's address too: where the dashboard sends people to sign in.
+  return login ? { signedOut: true, loginUrl: window.location.href } : {};
 }
 
 // Dashboard panel on the right edge of the page (top frame only). Whether it

@@ -29,6 +29,7 @@ import {
   setSettings,
   getDashboards,
   setDashboards,
+  setLoginUrl,
   setLiveTest,
   setAccount,
   getAccount,
@@ -148,24 +149,33 @@ async function refreshGrades(site, progress = () => {}) {
   if (account.type === 'parent') {
     // Assignments found to take no submissions (assignment-page.js).
     const noSubmissions = (await storageGet('noSubmissions', {}, scope)) || {};
-    const dashboards = await client.fetchParentDashboards({
-      turnedInIdsByStudent: turnedIn,
-      noSubmissions,
-      // +1: the account check above counts as the first step.
-      onProgress: ({ done, total, label }) => progress({ done: done + 1, total: total + 1, label }),
-    });
-    const byUid = {};
-    for (const d of dashboards) {
-      // Re-summarize with the family's settings (fetch layer used defaults).
-      // Marks are a student's own: a parent's view never uses them.
+    // Re-summarize with the family's settings (fetch layer used defaults).
+    // Marks are a student's own: a parent's view never uses them.
+    const withSummary = (d) => {
       const own = d.studentUid === 'self';
       let summary = summarizeStudent(d.courses, settings, own ? turnedIn.self : [], own ? markedDone.self : []);
       if (d.error) {
         // Keep the UNKNOWN verdict — empty courses would recompute to a false GO.
         summary = { ...summary, verdict: { verdict: 'UNKNOWN', reasons: ['Could not read this child’s grades.'] } };
       }
-      byUid[d.studentUid] = { ...d, summary, updatedAt: new Date().toISOString() };
-    }
+      return { ...d, summary, updatedAt: new Date().toISOString() };
+    };
+    const dashboards = await client.fetchParentDashboards({
+      turnedInIdsByStudent: turnedIn,
+      noSubmissions,
+      // The child on screen is read first, and each child is saved (and so
+      // shown) as soon as they're done; the others keep their last data
+      // until their turn.
+      first: await storageGet('dashboardChild', null, scope),
+      onChild: async (d) => {
+        const saved = (await getDashboards(scope)) || {};
+        await setDashboards({ ...saved, [d.studentUid]: withSummary(d) }, scope);
+      },
+      // +1: the account check above counts as the first step.
+      onProgress: ({ done, total, label }) => progress({ done: done + 1, total: total + 1, label }),
+    });
+    const byUid = {};
+    for (const d of dashboards) byUid[d.studentUid] = withSummary(d);
     await storageSet('noSubmissions', noSubmissions, scope);
     if (Object.keys(byUid).length > 0) await setDashboards(byUid, scope);
     return { ok: true, accountType: 'parent', students: Object.keys(byUid) };
@@ -215,10 +225,11 @@ async function refreshGrades(site, progress = () => {}) {
 // ---------------------------------------------------------------------------
 const running = new Map(); // site -> refresh promise
 const REFRESH_TIMEOUT_MS = 2 * 60 * 1000;
-// Auto-refresh on a Schoology page load only when the data is older than this.
-// Each click in Schoology loads a new page, and a parent refresh briefly
-// switches Schoology's "viewing as" child, so it must not run on every click.
-const AUTO_REFRESH_MIN_AGE_MS = 5 * 60 * 1000;
+// Auto-refresh on a Schoology page load only when the data is older than this
+// (an hour, the same as the background refresh). Each click in Schoology
+// loads a new page, a refresh takes a while, and a parent refresh briefly
+// switches Schoology's "viewing as" child, so it must not run often.
+const AUTO_REFRESH_MIN_AGE_MS = 60 * 60 * 1000;
 
 async function setRefreshState(state, site) {
   await storageSet('refreshState', state, site);
@@ -309,8 +320,8 @@ async function maybeAutoRefresh(pageUrl) {
 // sign-in page. Someone else signed in (or the same person back after
 // signing out): switch the site to their data now, so the panel never shows
 // one person's data on another person's page, and refresh it. On the
-// sign-in page, mark the site signed out: the last person's data stays
-// visible, shown as old.
+// sign-in page, mark the site signed out (the dashboard then shows only a
+// "Log in" link, to that sign-in page) and remember the page's address.
 async function handlePageUser(message, sender) {
   const url = message.url || (sender && sender.tab && sender.tab.url) || '';
   const site = originOf(url);
@@ -319,6 +330,8 @@ async function handlePageUser(message, sender) {
   const before = await getUser(site);
   const now = new Date().toISOString();
   if (message.signedOut) {
+    // This site's own sign-in page, for the dashboard's "Log in" link.
+    if (message.loginUrl && originOf(message.loginUrl) === site) await setLoginUrl(String(message.loginUrl), site);
     if (!before || !before.signedOut) await setUser({ ...(before || { uid: null, name: null }), signedOut: true, checkedAt: now }, site);
     return { ok: true, signedOut: true };
   }

@@ -7,7 +7,7 @@
 //   - Missing, Overdue and Due soon, leaving out what the student marked,
 //     each with an empty box to tick off with a pencil;
 //   - Classes, with grades only where the dashboard shows grades
-//     (Settings → who sees grades); Recent low grades; Doing well;
+//     (Settings → who sees grades); Hot off the press (the past week's grades);
 //   - the GO/NO-GO verdict only for a parent with the badge turned on.
 
 import { summarizeStudent } from './rules.js';
@@ -47,7 +47,6 @@ body { font: 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
 .p-stat.missing { background: #fdf6f5; border-color: #f1d4cf; }
 .p-stat.overdue { background: #fdf8ec; border-color: #f3dfb4; }
 .p-stat.due { background: #f3f6fe; border-color: #c7d4f5; }
-.p-stat.well { background: #eef7f1; border-color: #b9dcc5; }
 .p-stat.bad b { color: #b42318; }
 .p-stat .e { font-size: 12px; }
 .missing-icon { width: 14px; height: 12px; vertical-align: -1px; }
@@ -96,7 +95,7 @@ function pct(n) {
 // .p-sec.<key>) and the heading's emoji/icon; `check` puts an empty box in
 // front of each item to tick off with a pencil; an item's `grade` shows at
 // the right.
-const EMOJI = { missing: SECTION_EMOJI.missing, overdue: SECTION_EMOJI.overdue, due: SECTION_EMOJI.due, well: SECTION_EMOJI.doingWell, hot: SECTION_EMOJI.hot, classes: SECTION_EMOJI.classes };
+const EMOJI = { missing: SECTION_EMOJI.missing, overdue: SECTION_EMOJI.overdue, due: SECTION_EMOJI.due, hot: SECTION_EMOJI.hot, classes: SECTION_EMOJI.classes };
 
 function heading(title, key) {
   // EMOJI holds trusted markup (an emoji, or the Missing icon <img>).
@@ -149,8 +148,7 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
   html += '<div class="p-stats">' +
     stat('missing', s.missingCount, 'Missing', s.missingCount >= settings.missingThreshold) +
     stat('overdue', overdueCount, 'Overdue', overdueCount >= settings.overdueThreshold) +
-    stat('due', s.dueToday.length + s.dueTomorrow.length, 'Due today or tomorrow', false) +
-    stat('well', s.doingWell.length, 'Doing well', false) + '</div>';
+    stat('due', s.dueToday.length + s.dueTomorrow.length, 'Due today or tomorrow', false) + '</div>';
 
   const missing = byPointsDesc(s.missingItems).map((a) => ({ title: a.title, sub: [a.courseName, dueLabel(a), ptsText(a)].filter(Boolean).join(' · ') }));
   const dueT = (a) => { const t = Date.parse(a.due || ''); return Number.isNaN(t) ? Infinity : t; };

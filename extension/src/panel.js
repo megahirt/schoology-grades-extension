@@ -25,7 +25,8 @@
 
 import { mountDashboard, DASHBOARD_CSS, escapeHtml, initials, isPartial, refreshRunning, MISSING_IMG, noGoCircle } from './dashboard-view.js';
 import { summarizeStudent, effectiveSettings, isStudentAccount } from './rules.js';
-import { getSettings, getDashboards, getTurnedIn, getMarkedDone, storageGet, changedFor } from './storage.js';
+import { getSettings, getDashboards, getTurnedIn, getMarkedDone, getUser, storageGet, changedFor } from './storage.js';
+import { isDemoMode } from './demo-mode.js';
 
 export const PANEL_HOST_ID = 'sgd-panel-host';
 
@@ -176,6 +177,10 @@ const CHEVRON_RIGHT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="non
 // Missing and Overdue counts always show (when non-zero). NO-GO (or "?" for
 // UNKNOWN) shows only for parents with the badge turned on; GO shows nothing.
 export async function tabSummaries() {
+  // Signed out of Schoology: no counts from the saved grades (as on the
+  // dashboard, which then shows only a "Log in" link). Demo mode aside.
+  const user = await getUser();
+  if (user && user.signedOut && !(await isDemoMode().catch(() => false))) return [];
   const dashboards = (await getDashboards()) || {};
   const settings = effectiveSettings(await getSettings(), { isStudent: isStudentAccount(await storageGet('account', null), dashboards) });
   const uids = Object.keys(dashboards);

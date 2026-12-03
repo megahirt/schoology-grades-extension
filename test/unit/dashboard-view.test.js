@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { renderStudentBody, signedOutHtml, isSignedOutError, dueSoonWhen, tickDueSoon, letterFor, gradeTier, fullGradeText } from '../../extension/src/dashboard-view.js';
+import { renderStudentBody, signedOutHtml, isSignedOutError, dueSoonWhen, tickDueSoon, letterFor, gradeTier, fullGradeText, daysAgoLabel } from '../../extension/src/dashboard-view.js';
 import { DEFAULT_SETTINGS } from '../../extension/src/rules.js';
 
 // Made-up data only.
@@ -28,7 +28,7 @@ describe('assignment point values', () => {
   it('Hot off the press shows a grade in full: points, letter and percent', () => {
     const html = body();
     const hot = html.slice(html.indexOf('Hot off the press'));
-    expect(hot).toContain('title="Great Quiz · 10 pts · Due');
+    expect(hot).toContain('data-tip-title="Great Quiz" data-tip="10 pts · Due');
     expect(hot).toContain('<span class="hot-grade">9/10 A- 90%</span>'); // no 🔥 for an A-
   });
   it('sorts Missing by point value, largest first, unknown last', () => {
@@ -135,12 +135,11 @@ describe('the student view looks like the parent view', () => {
 });
 
 describe('signed out of Schoology', () => {
-  it('says the data is old, from when, and links to Schoology', () => {
-    const html = signedOutHtml(new Date().toISOString(), 'https://app.schoology.com');
-    expect(html).toMatch(/Please <a [^>]+>log in to Schoology<\/a> to see the latest\./);
-    expect(html).toContain('href="https://app.schoology.com/"');
-    expect(html).toMatch(/This is old data \(from today, [^)]+\)\./);
-    expect(signedOutHtml(null, 'https://app.schoology.com')).toMatch(/This is old data\.<\/div>$/);
+  it('says so and links to the sign-in page, with no old data', () => {
+    const html = signedOutHtml('https://schoology.npchristian.org/login/saml/initial?spentityid=npc');
+    expect(html).toContain("<b>You're signed out of Schoology.</b>");
+    expect(html).toContain('<a href="https://schoology.npchristian.org/login/saml/initial?spentityid=npc">Log in to Schoology</a>');
+    expect(html).not.toContain('old data');
   });
   it('a refresh that failed because nobody is signed in counts as signed out; a network error does not', () => {
     expect(isSignedOutError('NOT_LOGGED_IN')).toBe(true);
@@ -604,5 +603,52 @@ describe('section order', () => {
     const at = ['Due soon ·', 'Hot off the press', '</span>Classes</h2>'].map((t) => html.indexOf(t));
     expect(at.every((i) => i > 0)).toBe(true);
     expect(at).toEqual([...at].sort((x, y) => x - y));
+  });
+});
+
+describe('Hot off the press: dates and tooltip', () => {
+  const NOW = new Date(2026, 11, 2, 12, 0).getTime(); // Wed Dec 2, noon
+  const ago = (d) => new Date(NOW - d * 86400000).toISOString();
+  const schoolDueDates = Array.from({ length: 40 }, (_, i) => ago(i));
+  const g = (id, title, days, extra = {}) => ({ id, title, status: 'graded', score: 9, maxPoints: 10, due: ago(days), ...extra });
+  function hot(assignments) {
+    const cs = [{ id: 'c1', name: 'United States History', grade: 85, assignments }];
+    const { html } = renderStudentBody({ studentName: 'Sam Rivera', courses: cs }, 'u1', { ...DEFAULT_SETTINGS, schoolDueDates }, { turnedIn: [], done: [] }, { isParentView: true, now: NOW });
+    const at = html.indexOf('Hot off the press');
+    return at < 0 ? '' : html.slice(at, html.indexOf('</section>', at));
+  }
+  it('says how long ago: Today, Yesterday, 3 days ago', () => {
+    expect(daysAgoLabel(new Date(2026, 11, 2, 8, 0), NOW)).toBe('Today');
+    expect(daysAgoLabel(new Date(2026, 11, 1, 23, 0), NOW)).toBe('Yesterday');
+    expect(daysAgoLabel(new Date(2026, 10, 29, 9, 0), NOW)).toBe('3 days ago');
+  });
+  it('newest first by due date, with how long ago it was due', () => {
+    const html = hot([g('a', 'Older Quiz', 4), g('b', 'Today Quiz', 0.1), g('c', 'Middle Quiz', 2)]);
+    const order = ['Today Quiz', 'Middle Quiz', 'Older Quiz'].map((t) => html.indexOf(`>${t}<`));
+    expect(order.every((i) => i > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+    const row = (t) => html.split('<div class="row hot-row"').find((r) => r.includes(`>${t}<`)) || '';
+    expect(row('Today Quiz')).toContain('<span class="hot-age">Today</span>');
+    expect(row('Middle Quiz')).toContain('<span class="hot-age">2 days ago</span>');
+    expect(row('Older Quiz')).toContain('<span class="hot-age">4 days ago</span>');
+  });
+  it('the tooltip has the whole title, the points and the due date', () => {
+    const html = hot([g('a', 'A Very Long Assignment Title About the Constitution', 3)]);
+    expect(html).toMatch(/data-tip-title="A Very Long Assignment Title About the Constitution" data-tip="10 pts · Due [A-Z][a-z]{2} \d+"/);
+    expect(html).not.toMatch(/ title="A Very Long/);
+  });
+});
+
+describe('Submitted, not graded yet', () => {
+  it('shows just the date in parentheses, not "Due" and the date', () => {
+    const NOW = new Date(2026, 11, 2, 12, 0).getTime();
+    const cs = [{ id: 'c1', name: 'Art', grade: 90, assignments: [
+      { id: 'w', title: 'Old Report', status: 'pending', submitted: true, maxPoints: 20, due: new Date(2026, 10, 18, 23, 59).toISOString() },
+    ] }];
+    const { html } = renderStudentBody({ studentName: 'Sam Rivera', courses: cs }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: true, now: NOW });
+    const waiting = html.slice(html.indexOf('Submitted, not graded yet ·'));
+    expect(waiting).toContain('Old Report');
+    expect(waiting).toContain('<span class="compact-course">(Nov 18 · 20 pts)</span>');
+    expect(waiting).not.toContain('Due Nov 18');
   });
 });
