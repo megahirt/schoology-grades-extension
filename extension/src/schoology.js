@@ -371,7 +371,7 @@ export function createClient({ baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch } =
               // be submitted at all, or was turned in (assignment-page.js).
               // The links name this child, so they view as this child.
               progress(index, `Checking ${child.name.split(' ')[0]}’s overdue work`);
-              await checkOverdueWork(courses, { fetchPage, known: noSubmissions || {} });
+              await checkOverdueWork(courses, { fetchPage, known: noSubmissions || {}, childUid: child.uid });
             }
           }
         }

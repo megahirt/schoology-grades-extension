@@ -198,6 +198,15 @@ export async function readWithRetry(fetchPage, url, { wait = sleep } = {}) {
   return fetchPage(url);
 }
 
+// The child a parent's page is showing: Schoology's page settings name the
+// viewed child, …"uid":123,"name":"…"… (checked live 2026-12-03 on classic
+// and newer assignment pages, tests and outside-tool pages). null when the
+// page doesn't say.
+export function pageChildUid(html) {
+  const m = typeof html === 'string' ? html.match(/"uid":(\d+),"name":"/) : null;
+  return m ? m[1] : null;
+}
+
 // Runs fn over items, at most `limit` at a time; resolves when all are done.
 async function eachLimited(items, limit, fn) {
   let next = 0;
@@ -223,7 +232,13 @@ async function eachLimited(items, limit, fn) {
 // listed twice shares the answer), PAGE_CHECK_CONCURRENCY at a time
 // (`concurrency`). Returns the number of pages read. Errors leave the item
 // as it was.
-export async function checkOverdueWork(courses, { fetchPage, known = {}, now = Date.now(), max = MAX_PAGE_CHECKS, concurrency = PAGE_CHECK_CONCURRENCY, wait = sleep } = {}) {
+// childUid (a parent's refresh): the child these items are for. A parent's
+// assignment link switches Schoology to that child and then redirects to
+// the page, which shows whichever child the session is on by then: another
+// tab switching child meanwhile would show another child's page (seen live,
+// 2026-12-03). A page naming a different child is read once more, and if
+// it still does, it counts as unread.
+export async function checkOverdueWork(courses, { fetchPage, known = {}, now = Date.now(), max = MAX_PAGE_CHECKS, concurrency = PAGE_CHECK_CONCURRENCY, wait = sleep, childUid = null } = {}) {
   // First decide, in order, which items need their page read (at most
   // `max`) and which a saved answer covers.
   const jobs = [];
@@ -251,7 +266,10 @@ export async function checkOverdueWork(courses, { fetchPage, known = {}, now = D
 
   await eachLimited(jobs.filter((j) => j.read), Math.max(1, concurrency), async (job) => {
     try {
-      const res = await readWithRetry(fetchPage, job.a.url, { wait });
+      const wrongChild = (r) => childUid && r && r.status < 400 && (() => { const uid = pageChildUid(r.html); return uid !== null && uid !== String(childUid); })();
+      let res = await readWithRetry(fetchPage, job.a.url, { wait });
+      if (wrongChild(res)) res = await readWithRetry(fetchPage, job.a.url, { wait });
+      if (wrongChild(res)) return;
       const tool = res && /\/external_tool\/\d+\/launch\b/.test(res.finalUrl || '');
       if (res && res.loggedIn && (res.status < 400 || tool)) {
         const info = readAssignmentPage(res.html, res.finalUrl);

@@ -1,6 +1,6 @@
 // assignment-page.js: what an assignment's own page says about handing it in.
 import { describe, it, expect } from 'vitest';
-import { readAssignmentPage, needsPageCheck, dueSoonCheck, viaFor, checkOverdueWork, rarelyOnline, retryAfterMs, NO_SUBMISSIONS_KEEP_MS, PAGE_CHECK_CONCURRENCY } from '../../extension/src/assignment-page.js';
+import { readAssignmentPage, needsPageCheck, dueSoonCheck, viaFor, checkOverdueWork, rarelyOnline, retryAfterMs, pageChildUid, NO_SUBMISSIONS_KEEP_MS, PAGE_CHECK_CONCURRENCY } from '../../extension/src/assignment-page.js';
 import { summarizeStudent, DEFAULT_SETTINGS } from '../../extension/src/rules.js';
 import { weekState } from '../../extension/src/rewards.js';
 
@@ -194,6 +194,28 @@ describe('checkOverdueWork', () => {
     const one = make();
     await checkOverdueWork(one, { fetchPage, now: NOW, concurrency: 1 });
     expect(JSON.stringify(two)).toBe(JSON.stringify(one));
+  });
+
+  it("a parent's page showing another child is read again, and if it still is, left unread", async () => {
+    const as = (uid, html) => html.replace('<html>', `<html><script>{"uid":${uid},"name":"Someone"}</script>`);
+    let n = 0;
+    const flaky = async (url) => ({ status: 200, loggedIn: true, finalUrl: url, html: as(n++ === 0 ? 222 : 111, classic('')) });
+    const c = [{ assignments: [item(1)] }];
+    expect(await checkOverdueWork(c, { fetchPage: flaky, now: NOW, childUid: '111' })).toBe(1);
+    expect(n).toBe(2);
+    expect(c[0].assignments[0].noSubmissions).toBe('page');
+    const other = async (url) => ({ status: 200, loggedIn: true, finalUrl: url, html: as(222, classic(TURNED_IN)) });
+    const known = {};
+    const c2 = [{ assignments: [item(3)] }];
+    await checkOverdueWork(c2, { fetchPage: other, known, now: NOW, childUid: '111' });
+    expect(c2[0].assignments[0].submitted).toBeUndefined(); // never another child's turned-in work
+    expect(known[3]).toBeUndefined();
+    // A page that names no child, or no child to check: read as before.
+    const c3 = [{ assignments: [item(3)] }];
+    await checkOverdueWork(c3, { fetchPage, now: NOW, childUid: '111' });
+    expect(c3[0].assignments[0].submitted).toBe(true);
+    expect(pageChildUid(as(5, '<html></html>'))).toBe('5');
+    expect(pageChildUid('<html></html>')).toBeNull();
   });
 
   it('waits out a 429 Too Many Requests and reads the page again; a long Retry-After leaves it unread', async () => {
