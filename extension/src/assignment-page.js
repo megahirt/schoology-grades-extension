@@ -208,7 +208,7 @@ export function pageChildUid(html) {
 }
 
 // Runs fn over items, at most `limit` at a time; resolves when all are done.
-async function eachLimited(items, limit, fn) {
+export async function eachLimited(items, limit, fn) {
   let next = 0;
   const worker = async () => {
     while (next < items.length) {

@@ -27,10 +27,14 @@
 // not Missing) and /home/feed (submission events only).
 
 import { parseGradesHtml } from './parser.js';
-import { checkOverdueWork } from './assignment-page.js';
+import { checkOverdueWork, pageChildUid, eachLimited } from './assignment-page.js';
 import { summarizeStudent, DEFAULT_SETTINGS } from './rules.js';
 
 const DEFAULT_BASE_URL = 'https://app.schoology.com';
+// Children's reports read at once through preview links (one request each).
+// Live 2026-12-03, three at once was always fine; Schoology refuses about
+// six requests a second (429).
+export const REPORT_PREVIEW_CONCURRENCY = 3;
 
 function stripTrailingSlash(u) {
   return String(u || '').replace(/\/+$/, '');
@@ -89,6 +93,16 @@ export function extractUserUid(html) {
   return m ? m[1] : null;
 }
 
+
+// { [childUid]: one course id of theirs } from saved dashboards.
+export function courseIdsOf(dashboards) {
+  const out = {};
+  for (const [uid, d] of Object.entries(dashboards || {})) {
+    const c = ((d && d.courses) || []).find((x) => x && x.id != null && /^\d+$/.test(String(x.id)));
+    if (c) out[uid] = String(c.id);
+  }
+  return out;
+}
 
 export function createClient({ baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch } = {}) {
   const base = stripTrailingSlash(baseUrl) || DEFAULT_BASE_URL;
@@ -299,18 +313,64 @@ export function createClient({ baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch } =
     return { courses, studentName, summary, parseWarnings, source, updatedAt, fetchedUrls };
   }
 
-  // Parent flow: for each child, switch the viewed child, read that child's
-  // whole grade report, and CONFIRM the session was still viewing that child
-  // before and after the read. Anything unconfirmed gets verdict UNKNOWN —
-  // a child is never shown another child's grades. The originally viewed
-  // child is restored at the end.
+  // A child's whole grade report through Schoology's preview link, which
+  // names the child: /course/<one of the child's courses>/preview/<child>/
+  // parent?url=parent/grades_attendance/grades. VERIFIED live 2026-12-03:
+  // it is one 200 page (no redirect) showing that child, even while the
+  // session views another child, so every child's report can be read at
+  // once. A course that isn't the child's, or a made-up child, answers 403
+  // and changes nothing. See docs/refresh-speed-experiment.md.
+  const reportPreviewUrl = (courseId, childUid) =>
+    `${base}/course/${encodeURIComponent(courseId)}/preview/${encodeURIComponent(childUid)}/parent?url=parent/grades_attendance/grades`;
+
+  // Reads one child's report through the preview link and believes it only
+  // if every check passes: a 200 page, signed in, not redirected, the page's
+  // own settings name this child, it parses into classes, and no assignment link names
+  // another child. Anything else returns null, and the child is read the
+  // old way instead.
+  async function readReportPreview(child, courseId) {
+    const url = reportPreviewUrl(courseId, child.uid);
+    try {
+      const res = await fetchPage(url);
+      if (!res || res.status !== 200 || !res.loggedIn) return null;
+      const want = new URL(url);
+      const got = new URL(res.finalUrl || url, base);
+      if (got.origin !== want.origin || got.pathname !== want.pathname || got.search !== want.search) return null;
+      if (pageChildUid(res.html) !== String(child.uid)) return null;
+      const parsed = parseGradesHtml(res.html, { sourceUrl: res.finalUrl, baseUrl: base });
+      // No classes at all: not a report we can trust (a child with no
+      // classes is read the old way, which says so).
+      if (parsed.error || parsed.courses.length === 0) return null;
+      const otherChild = parsed.courses.some((c) => (c.assignments || []).some((a) => {
+        const m = String(a.url || '').match(/\/preview\/(\d+)\//);
+        return m && m[1] !== String(child.uid);
+      }));
+      if (otherChild) return null;
+      return { url, parsed };
+    } catch {
+      return null;
+    }
+  }
+
+  // Parent flow. First every child's whole report is read at once through
+  // the preview link (readReportPreview), for each child with a known
+  // course (courseIds, from the last refresh). Then, one child at a time:
+  // a child whose preview didn't pass every check is read the old way
+  // (switch the viewed child, read the report, and CONFIRM the session was
+  // still viewing that child before and after), and that child's assignment
+  // pages are checked. Assignment pages stay one child at a time: their
+  // links redirect, and the page shows whichever child the session is on by
+  // then. Anything unconfirmed gets verdict UNKNOWN — a child is never shown
+  // another child's grades. The originally viewed child is restored at the
+  // end.
   // onProgress({ done, total, label }) is called before each child and once
   // at the end (done === total), so the UI can show a progress bar.
+  // courseIds: { [childUid]: a course id of that child's }, from saved data.
   // first: the uid of the child to read first (the one on screen).
   // onChild(dashboard) is awaited as each child is done, so that child can
   // be saved and shown before the others are read. The returned list keeps
   // Schoology's order of the children.
-  async function fetchParentDashboards({ turnedInIdsByStudent, onProgress, noSubmissions, first = null, onChild = null } = {}) {
+  async function fetchParentDashboards({ turnedInIdsByStudent, onProgress, noSubmissions, first = null, onChild = null, courseIds = null } = {}) {
     const updatedAt = new Date().toISOString();
     const info = await getParentInfo();
     if (info.children.length === 0) return [];
@@ -329,50 +389,73 @@ export function createClient({ baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch } =
       }
     };
 
+    // Every child's report at once (a few at a time for a big family, under
+    // Schoology's rate limit), in the order the children are read.
+    const previews = new Map();
+    const known = children.filter((c) => courseIds && courseIds[c.uid] != null && /^\d+$/.test(String(courseIds[c.uid])));
+    if (known.length > 0) {
+      progress(0, 'Reading grades');
+      await eachLimited(known, REPORT_PREVIEW_CONCURRENCY, async (child) => {
+        const p = await readReportPreview(child, String(courseIds[child.uid]));
+        if (p) previews.set(child.uid, p);
+      });
+    }
+
     for (const [index, child] of children.entries()) {
       progress(index, `Reading ${child.name.split(' ')[0]}’s grades`);
       const parseWarnings = [];
       let courses = [];
       let error = null;
       const source = { gradesReport: false, attribution: null, url: `${base}/parent/grades_attendance/grades` };
+      // The report: from the preview read above, or read the old way.
+      let parsed = null;
       try {
-        await doFetch(`${base}/parent/home?child_uid=${encodeURIComponent(child.uid)}`, { headers: { Accept: 'text/html' } });
-        const before = await getParentInfo();
-        if (before.loggedOut) {
-          error = 'LOGGED_OUT';
-          parseWarnings.push('Logged out of Schoology — sign in again, then Refresh.');
-        } else if (before.viewChild !== child.uid) {
-          error = 'NO_CHILD_ATTRIBUTION';
-          parseWarnings.push(`Schoology did not switch to ${child.name} — verdict withheld rather than guessed.`);
+        const preview = previews.get(child.uid);
+        if (preview) {
+          parsed = preview.parsed;
+          source.url = preview.url;
+          source.attribution = 'preview-page-confirmed';
         } else {
-          const report = await fetchPage(source.url);
-          const after = await getParentInfo();
-          if (!report.loggedIn) {
+          await doFetch(`${base}/parent/home?child_uid=${encodeURIComponent(child.uid)}`, { headers: { Accept: 'text/html' } });
+          const before = await getParentInfo();
+          if (before.loggedOut) {
             error = 'LOGGED_OUT';
-            parseWarnings.push('Logged out of Schoology while reading grades.');
-          } else if (after.viewChild !== child.uid) {
+            parseWarnings.push('Logged out of Schoology — sign in again, then Refresh.');
+          } else if (before.viewChild !== child.uid) {
             error = 'NO_CHILD_ATTRIBUTION';
-            parseWarnings.push(`The viewed child changed while reading ${child.name}'s grades (another tab?) — verdict withheld.`);
+            parseWarnings.push(`Schoology did not switch to ${child.name} — verdict withheld rather than guessed.`);
           } else {
-            const parsed = parseGradesHtml(report.html, { sourceUrl: report.finalUrl, baseUrl: base });
-            parseWarnings.push(...parsed.parseWarnings);
-            if (parsed.error) error = parsed.error;
-            else {
-              // A parent can open a child's class grades only through
-              // Schoology's preview link, which also switches the viewed
-              // child (/course/<id>/student_grades is 403 for any other
-              // child). Assignment links on the report already use it.
-              courses = parsed.courses.map((c) => (c.id
-                ? { ...c, url: `${base}/course/${encodeURIComponent(c.id)}/preview/${encodeURIComponent(child.uid)}/parent?url=course/${encodeURIComponent(c.id)}/student_grades` }
-                : c));
-              source.gradesReport = true;
+            const report = await fetchPage(source.url);
+            const after = await getParentInfo();
+            if (!report.loggedIn) {
+              error = 'LOGGED_OUT';
+              parseWarnings.push('Logged out of Schoology while reading grades.');
+            } else if (after.viewChild !== child.uid) {
+              error = 'NO_CHILD_ATTRIBUTION';
+              parseWarnings.push(`The viewed child changed while reading ${child.name}'s grades (another tab?) — verdict withheld.`);
+            } else {
+              parsed = parseGradesHtml(report.html, { sourceUrl: report.finalUrl, baseUrl: base });
               source.attribution = 'view-child-confirmed';
-              // Work that would be Overdue: its own page says whether it can
-              // be submitted at all, or was turned in (assignment-page.js).
-              // The links name this child, so they view as this child.
-              progress(index, `Checking ${child.name.split(' ')[0]}’s overdue work`);
-              await checkOverdueWork(courses, { fetchPage, known: noSubmissions || {}, childUid: child.uid });
             }
+          }
+        }
+        if (parsed) {
+          parseWarnings.push(...parsed.parseWarnings);
+          if (parsed.error) error = parsed.error;
+          else {
+            // A parent can open a child's class grades only through
+            // Schoology's preview link, which also switches the viewed
+            // child (/course/<id>/student_grades is 403 for any other
+            // child). Assignment links on the report already use it.
+            courses = parsed.courses.map((c) => (c.id
+              ? { ...c, url: `${base}/course/${encodeURIComponent(c.id)}/preview/${encodeURIComponent(child.uid)}/parent?url=course/${encodeURIComponent(c.id)}/student_grades` }
+              : c));
+            source.gradesReport = true;
+            // Work that would be Overdue: its own page says whether it can
+            // be submitted at all, or was turned in (assignment-page.js).
+            // The links name this child, so they view as this child.
+            progress(index, `Checking ${child.name.split(' ')[0]}’s overdue work`);
+            await checkOverdueWork(courses, { fetchPage, known: noSubmissions || {}, childUid: child.uid });
           }
         }
       } catch (e) {

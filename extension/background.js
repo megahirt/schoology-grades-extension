@@ -10,7 +10,7 @@
 // that names no site is about the last one used (settings.schoologyBase).
 
 import browser from 'webextension-polyfill';
-import { createClient, isLoginPage } from './src/schoology.js';
+import { createClient, isLoginPage, courseIdsOf } from './src/schoology.js';
 import { pageFetchVia, firstTabSender, readableTabs } from './src/page-fetch.js';
 import {
   REAL_SCHOOLOGY,
@@ -167,6 +167,9 @@ async function refreshGrades(site, progress = () => {}) {
       // shown) as soon as they're done; the others keep their last data
       // until their turn.
       first: await storageGet('dashboardChild', null, scope),
+      // One class per child from the last refresh: each child's whole report
+      // is then read at once through Schoology's preview link (schoology.js).
+      courseIds: courseIdsOf(await getDashboards(scope)),
       onChild: async (d) => {
         const saved = (await getDashboards(scope)) || {};
         await setDashboards({ ...saved, [d.studentUid]: withSummary(d) }, scope);
