@@ -8,7 +8,7 @@
 import browser from 'webextension-polyfill';
 import { renderPrintSheet, fitToOnePage, PRINT_CSS } from '../src/print-view.js';
 import { setSite, getSettings, getDashboards, getTurnedIn, getMarkedDone, storageGet } from '../src/storage.js';
-import { effectiveSettings, isStudentAccount } from '../src/rules.js';
+import { effectiveSettings, isStudentAccount, familyDueDates } from '../src/rules.js';
 
 // Storage reads the API from globalThis.browser.
 if (!globalThis.browser) globalThis.browser = browser;
@@ -37,7 +37,8 @@ async function main() {
   const isParentView = uids.length > 1 || uid !== 'self';
   const marks = { turnedIn: ((await getTurnedIn()) || {})[uid], done: ((await getMarkedDone()) || {})[uid] };
   const d = dashboards[uid];
-  sheet.innerHTML = renderPrintSheet({ d, settings, marks, isParentView });
+  // School breaks are found from every child's due dates (rules.js).
+  sheet.innerHTML = renderPrintSheet({ d, settings: { ...settings, schoolDueDates: familyDueDates(dashboards) }, marks, isParentView });
   document.title = `${d.studentName || 'Grades'} – Grades Dashboard`;
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   const { trimmed, scale } = fitToOnePage(sheet);

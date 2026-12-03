@@ -18,15 +18,18 @@ describe('print sheet', () => {
     expect(html).toMatch(/<th class="n">Quarter 2<\/th>/);
     expect(html).toMatch(/<td class="n low">55%<\/td>/); // below the passing grade, in red
     expect(html).not.toContain('Waiting on the teacher');
-    expect(html).toContain('<section class="p-sec well">');
+    expect(html).toContain('<section class="p-sec hot">');
+    expect(html).toContain('<span class="p-t good">Chapter 9 Quiz</span>');
+    expect(html).toContain('<span class="p-g">47/50 A 🔥 94%</span>');
+    expect(html).toContain('<span class="p-g low">18/25 C- 😮 72%</span>'); // below the passing grade
     expect(html).toMatch(/<section class="p-sec missing">.*?<span class="p-box"/);
-    expect(html).not.toMatch(/<section class="p-sec well">(?:(?!<\/section>).)*p-box/); // boxes only on work to do
+    expect(html).not.toMatch(/<section class="p-sec hot">(?:(?!<\/section>).)*p-box/); // boxes only on work to do
   });
 
   it('leaves out sections with nothing in them, and points to the website at the bottom', () => {
     const html = renderPrintSheet({ d: demo['demo-jamie'], settings, isParentView: true, now: NOW });
     expect(html).not.toContain('<section class="p-sec overdue">');
-    expect(html).not.toContain('<section class="p-sec low">');
+    expect(html).not.toContain('Recent low grades');
     expect(html).not.toContain('None');
     expect(html).toContain('<section class="p-sec missing">');
     expect(html).toMatch(/<footer class="p-foot">By <b>Grades Dashboard for Schoology<\/b> · get it at <b>schoology\.hirtfamily\.net<\/b><\/footer>/);

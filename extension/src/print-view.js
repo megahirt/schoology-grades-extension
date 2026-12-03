@@ -12,7 +12,7 @@
 
 import { summarizeStudent } from './rules.js';
 import { cleanCourseNames } from './names.js';
-import { escapeHtml, dueLabel, updatedLabel, ptsText, byPointsDesc, dueSoonOrder, gradeColumns, visibleCourses, isPartial, gradeText, SECTION_EMOJI, ABOUT_URL } from './dashboard-view.js';
+import { fullGradeText, gradeTier, escapeHtml, dueLabel, updatedLabel, ptsText, byPointsDesc, dueSoonOrder, gradeColumns, visibleCourses, isPartial, gradeText, SECTION_EMOJI, ABOUT_URL } from './dashboard-view.js';
 
 // Letter paper, with 0.4 in margins, in CSS pixels (96 per inch).
 export const PAGE = { width: Math.round(7.7 * 96), height: Math.round(10.2 * 96) };
@@ -60,7 +60,7 @@ body { font: 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
 .p-sec.overdue { border-color: #f3dfb4; } .p-sec.overdue h2 { background: #fdf3dc; border-color: #f3dfb4; color: #7a4b00; }
 .p-sec.due { border-color: #c7d4f5; } .p-sec.due h2 { background: #e8eefc; border-color: #c7d4f5; color: #1e3a8a; }
 .p-sec.well { border-color: #b9dcc5; } .p-sec.well h2 { background: #eef7f1; border-color: #b9dcc5; color: #14592d; }
-.p-sec.low { border-color: #f1d4cf; } .p-sec.low h2 { background: #fdf6f5; border-color: #f1d4cf; color: #8f1c13; }
+.p-sec.hot { border-color: #b9dcc5; } .p-sec.hot h2 { background: #eef7f1; border-color: #b9dcc5; color: #14592d; }
 .p-sec.classes h2 { background: #f1f3f6; }
 .p-sec > ul, .p-sec > .p-none { margin: 0; padding: 4px 10px 5px; }
 .p-sec > table { width: calc(100% - 20px); margin: 3px 10px 5px; }
@@ -71,7 +71,8 @@ body { font: 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
 .p-sec li .grow { flex: 1 1 auto; min-width: 0; }
 .p-box { flex: 0 0 auto; width: 14px; height: 14px; margin-top: 1px; border: 1.5px solid #4b5563; border-radius: 3px; background: #fff; }
 .p-g { flex: 0 0 auto; font-weight: 700; color: #1b7a3e; white-space: nowrap; }
-.p-sec.low .p-g { color: #b42318; }
+.p-g.low { color: #b42318; }
+.p-t.good { color: #1b7a3e; }
 .p-t { font-weight: 600; }
 .p-s { color: #5f6b7a; font-size: 11px; }
 .p-none { color: #5f6b7a; }
@@ -95,7 +96,7 @@ function pct(n) {
 // .p-sec.<key>) and the heading's emoji/icon; `check` puts an empty box in
 // front of each item to tick off with a pencil; an item's `grade` shows at
 // the right.
-const EMOJI = { missing: SECTION_EMOJI.missing, overdue: SECTION_EMOJI.overdue, due: SECTION_EMOJI.due, well: SECTION_EMOJI.doingWell, low: SECTION_EMOJI.notSoGood, classes: SECTION_EMOJI.classes };
+const EMOJI = { missing: SECTION_EMOJI.missing, overdue: SECTION_EMOJI.overdue, due: SECTION_EMOJI.due, well: SECTION_EMOJI.doingWell, hot: SECTION_EMOJI.hot, classes: SECTION_EMOJI.classes };
 
 function heading(title, key) {
   // EMOJI holds trusted markup (an emoji, or the Missing icon <img>).
@@ -104,8 +105,8 @@ function heading(title, key) {
 
 function list(title, items, key, { check = false, count = true } = {}) {
   const li = (it) => '<li>' + (check ? '<span class="p-box" aria-hidden="true"></span>' : '') +
-    `<div class="grow"><span class="p-t">${escapeHtml(it.title)}</span>${it.sub ? `<div class="p-s">${escapeHtml(it.sub)}</div>` : ''}</div>` +
-    (it.grade ? `<span class="p-g">${escapeHtml(it.grade)}</span>` : '') + '</li>';
+    `<div class="grow"><span class="p-t${it.good ? ' good' : ''}">${escapeHtml(it.title)}</span>${it.sub ? `<div class="p-s">${escapeHtml(it.sub)}</div>` : ''}</div>` +
+    (it.grade ? `<span class="p-g${it.low ? ' low' : ''}">${escapeHtml(it.grade)}</span>` : '') + '</li>';
   // A section with nothing in it is left out, as on the dashboard.
   if (!items.length) return '';
   const body = `<ul data-list="${key}" data-total="${items.length}">${items.map(li).join('')}</ul>`;
@@ -181,21 +182,20 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
       `<th class="n">Missing</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`
     : '';
 
-  // Recent low grades (rules.js notSoGood) only where grades show; then
-  // Doing well (B or better lately), most recent first, with the grade only
-  // where grades show, as on the dashboard.
-  const lows = showGrades
-    ? s.notSoGood.map((a) => ({ title: a.title, sub: [a.courseName, dueLabel(a)].filter(Boolean).join(' · '), grade: gradeText(a, settings) }))
+  // Hot off the press: every grade from the past week, most recent first,
+  // good grades' titles in green and the grade in full (🔥 after an A or
+  // A+, 😮 after a low grade), as on the dashboard.
+  const newest = (a) => { const t = Date.parse(a.due || ''); return Number.isNaN(t) ? -Infinity : t; };
+  const hot = showGrades
+    ? [...s.recentGrades].sort((x, y) => newest(y) - newest(x)).map((a) => {
+      const tier = gradeTier(a, settings);
+      return { title: a.title, sub: [a.courseName, dueLabel(a)].filter(Boolean).join(' · '), grade: fullGradeText(a, { low: tier === 'low' }), low: tier === 'low', good: tier === 'good' };
+    })
     : [];
-  const well = [...s.doingWell].sort((x, y) => dueT(y) - dueT(x)).map((a) => ({
-    title: a.title,
-    sub: [a.courseName, dueLabel(a)].filter(Boolean).join(' · '),
-    grade: showGrades ? gradeText(a, settings) : '',
-  }));
 
   const box = { check: true };
   html += '<div class="p-cols"><div>' + list('Missing', missing, 'missing', box) + list('Overdue', overdue, 'overdue', box) + list('Due soon', due, 'due', box) + '</div>' +
-    `<div>${classes}${showGrades ? list('Recent low grades', lows, 'low') : ''}${list('Doing well', well, 'well')}</div></div>`;
+    `<div>${list('Hot off the press', hot, 'hot')}${classes}</div></div>`;
   html += `<footer class="p-foot">By <b>Grades Dashboard for Schoology</b> · get it at <b>${escapeHtml(SITE_HOST)}</b></footer>`;
   return html;
 }
