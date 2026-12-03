@@ -1,4 +1,4 @@
-# Refresh speed: the per-child preview experiment (option 5)
+# Refresh speed: per-child preview reads (option 5)
 
 Run live on app.schoology.com with our parent account (three children),
 2026-12-03 between 04:00 and 06:30. Scripts ran in the signed-in dev
@@ -79,21 +79,59 @@ was the same as today's method. On top of that, each answer was checked:
 - **Option 3:** the child on screen is read first and saved as soon as
   they're done (live: 3.2 to 4.2 s instead of waiting for everyone).
 
-## If we build option 5
+## Built (branch per-child-preview-refresh)
 
-- **A course id per child:** take one from the last saved dashboard. On
-  the first refresh, or if the preview answers anything but a 200 page
-  naming that child, fall back to today's switch-and-read for that child.
-- **Keep every check above on each report:** status 200, page names the
-  child, links name the child, the page parses. Any failure falls back.
-- **Restore the parent's viewed child at the end**, as today. The previews
-  leave the session on whichever child finished last.
-- **Still untested:**
-  - during the school day, when Schoology is busier (everything here ran
-    at night);
-  - other families or schools, including npchristian.org;
-  - a child with no classes;
-  - the Safari path, which fetches through the page.
+How it works:
+- Every child's report is read at once through the preview link, with one
+  class id per child taken from the last refresh.
+- A preview counts only if all of these hold:
+  - it is a signed-in 200 page at the same address (not redirected);
+  - the page settings name that child;
+  - it parses into at least one class;
+  - no assignment link names another child.
+- If any check fails, that child is read the old way (switch, confirm, read,
+  confirm). The first refresh, with no saved data, is read the old way.
+- Assignment pages are still checked one child at a time, the child on
+  screen first.
+- The viewed child is restored at the end.
 
-  A short daytime re-run of the same checks before shipping would
-  close the first of these.
+Tested live on 2026-12-03, 07:40 to 09:00, during school hours. The
+extension's own code was run in Node, with each request made inside the
+signed-in Schoology tab. Each round read the old way, then the new way, and
+compared every class, grade, assignment and page-check answer.
+
+| Run | Rounds | Result |
+|---|---|---|
+| Plain | 15 | 45 of 45 identical. All read through the preview, and the viewed child was restored every time. |
+| Another tab switching child every 250 ms | 10 | 29 of 30 identical (see below) |
+| Same, with a third read on any difference | 15 | 45 of 45 reports identical. 1 page-check difference (see below) |
+| Real extension refresh, each child on screen in turn | 3 | All via preview, no errors |
+
+- **The one report difference** was one item's due date for child C, in
+  the 45 seconds between the old read and the new one. Our other
+  explanation was that another child's data had mixed in. That would need
+  a class two children share, with a different due date for each child.
+  The only shared class is A and B's, and none of its items has a
+  different due date per child. C isn't in it. The likely cause is a
+  teacher editing the date during school hours, and every later round
+  matched. To be sure next time, the test script now re-reads on any
+  difference to see which read was right; that never happened again in
+  15 more rounds.
+- **The page-check difference** came from the assignment page checks
+  (option 1), not the reports. Another tab switching child every 250 ms
+  can make a page name the wrong child twice in a row. The page then
+  counts as unread and the item keeps its old answer, as designed.
+- **Speed:**
+  - Test script, which re-reads every assignment page each time: median
+    16.2 s before, 10.2 s now.
+  - Real extension: 5.8 to 6.8 s, down from about 9.2 s.
+  - The child on screen is saved in 2.9 to 4.1 s.
+- A 429 happened in about 1 round in 4 under chaos. It slowed the
+  assignment page checks (about 20 s that round) but never changed an
+  answer.
+
+Still untested:
+- other families or schools, including npchristian.org;
+- the Safari path, which fetches through the page (the same checks apply);
+- a child with no classes. Their preview has no classes, so it falls back
+  to the old way, which reports it as before.
