@@ -1,6 +1,6 @@
 // Web feature suite: data per signed-in person on a site. Ported from
 // test/e2e/extension.spec.js "each person signed in on a site has their own
-// data; signed out shows the old data with a banner". See test/web/helpers.mjs.
+// data; signed out shows only a link to sign in". See test/web/helpers.mjs.
 //
 // Adaptations (the assertions themselves are all kept):
 // - Storage is read and written as the shim keeps it: localStorage keys
@@ -13,16 +13,13 @@
 //   that page instead of loading /home a second time (the web build's
 //   background lives in the page, so loading again would cut short the
 //   refresh the sign-in page started).
-// - Added: after backdating, the test waits until the banner no longer says
-//   "from today", so the following checks are known to read the re-rendered
-//   panel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WAIT_PREFIX, count, expectDashboard, refreshNow, shownText, signIn, skipReason, text, freshStart, useMock, visible, waitForPanel, withSession } from './helpers.mjs';
 
 const HEADING = 'h1, h2, h3, [role="heading"]';
 
-test('each person signed in on a site has their own data; signed out shows the old data with a banner', { skip: skipReason(), timeout: 240_000 }, async () => {
+test('each person signed in on a site has their own data; signed out shows only a link to sign in', { skip: skipReason(), timeout: 240_000 }, async () => {
   await withSession(async ({ browser, base }) => {
     await freshStart({ browser, base });
     const see = (read, expected, message, { args = [], timeout } = {}) => expectDashboard(browser, read, expected, message, { args, ...(timeout && { timeout }) });
@@ -52,14 +49,19 @@ test('each person signed in on a site has their own data; signed out shows the o
     await refreshNow(browser, base);
     await waitFor(() => names('3000001'), ['Alex Student'], "Alex's data saved under his own id", 30_000);
 
-    // Signed out: the sign-in page marks the site signed out; the last
-    // person's data stays, under a banner saying it is old.
+    // Signed out: the sign-in page marks the site signed out and is kept as
+    // the site's sign-in page. The dashboard shows only a "Log in" link to
+    // it: none of the last person's data (old data was confusing).
     await browser.url(`${base}/logout`);
     assert.equal(await browser.getUrl(), `${base}/login`);
     await waitFor(async () => (await read(`user@${site}`))?.signedOut ?? null, true, 'site marked signed out', 15_000);
-    await see(text, /Please log in to Schoology to see the latest\. This is old data \(from today, /, 'signed-out banner', { args: ['.signed-out'], timeout: 15_000 });
+    await waitFor(() => read(`loginUrl@${site}`), `${base}/login`, 'sign-in page kept for the site', 15_000);
+    await see(text, /You're signed out of Schoology\. Log in to Schoology to see your grades\./, 'signed-out message', { args: ['.signed-out'], timeout: 15_000 });
+    await see(count, 1, 'the log-in link goes to the sign-in page', { args: [`.signed-out a[href="${base}/login"]`] });
     await see(count, 0, 'no stale banner', { args: ['.stale'] });
-    // Grades more than a day old while signed out: still the log-in
+    await see(count, 0, 'no grades shown while signed out', { args: ['*', 'Missing · 1'] });
+    await see(count, 0, 'none of Alex\'s classes while signed out', { args: ['*', 'American Literature'] });
+    // Grades more than a day old while signed out: still only the log-in
     // message, never "more than a day old. Press Refresh."
     await browser.execute(async (k) => {
       const { [k]: v } = await globalThis.browser.storage.local.get(k);
@@ -67,11 +69,8 @@ test('each person signed in on a site has their own data; signed out shows the o
       for (const d of Object.values(v)) d.updatedAt = old;
       await globalThis.browser.storage.local.set({ [k]: v });
     }, `dashboards@${site}#3000001`);
-    await see(text, (t) => typeof t === 'string' && !t.includes('from today'), 'banner re-rendered with the old date', { args: ['.signed-out'] });
-    await see(text, /Please log in to Schoology to see the latest\./, 'signed-out banner on old data', { args: ['.signed-out'] });
+    await see(text, /You're signed out of Schoology\./, 'still the signed-out message on old data', { args: ['.signed-out'] });
     await see(count, 0, 'still no stale banner', { args: ['.stale'] });
-    await heading('Hi, Alex', 'Hi, Alex heading shown while signed out');
-    await see(visible, true, 'Missing · 1 shown while signed out', { args: ['Missing · 1'] });
 
     // Someone else signs in: their own data, none of the first student's.
     await signIn(browser, base, 'student2');

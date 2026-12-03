@@ -95,11 +95,15 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   no longer be turned in, so it neither shows nor counts toward NO-GO.
   Submitted work from an earlier period still waits on the teacher.
   Ungraded + not-Missing = in-between, OK, not counted. To Do overdue flags ignored.
-- "Not so good" section: graded items below the grade threshold from the past
-  7 days only (by the date shown on the row).
-- "Doing well" section (every view): graded B or higher (80%+, or a letter
-  A/B) from the past 10 days (`doingWellPercent`, `doingWellDays`), newest
-  first, at most 7, one compact line each: "Title (Class) … grade".
+- "Hot off the press" section (every view, above Classes; `recentGrades`):
+  every graded item due in the past 7 days, newest due date first, one line
+  each: "Title  Class  N days ago  33/34 A+ 🔥 97%". The due date stands in
+  for when it was graded. A school break (2+ weekdays with nothing due across
+  the family, plus the weekends next to it) doesn't count toward the 7 days,
+  up to 28 days back (`recentGradesFrom`, `familyDueDates`). The title is
+  green at `doingWellPercent` or above; 🔥 follows an A or A+; a grade below
+  the passing grade is red with 😮. Hovering a row shows its full title,
+  points and due date.
 - GO/NO-GO is shown in the parent view only. A student's own view shows a
   "things to finish first" note instead.
 - Class list: a class with no grade yet for the current quarter shows "—"

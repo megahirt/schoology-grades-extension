@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   setSite, getSite, siteKey, storageGet, storageSet, getSites,
   getDashboards, setDashboards, getAccount, setAccount, getTurnedIn, setTurnedIn, getSettings, setSettings, __clearMemoryStore,
-  getUser, setUser, scopeOf, changedFor,
+  getUser, setUser, scopeOf, changedFor, getLoginUrl, setLoginUrl, loginUrlFor,
 } from '../../extension/src/storage.js';
 
 const APP = 'https://app.schoology.com';
@@ -125,5 +125,16 @@ describe('per-user storage', () => {
     expect(changedFor({ [`records@${NPC}#11`]: {} }, ['dashboards'])).toBe(false);
     setSite(null);
     expect(changedFor({ dashboards: {} }, ['dashboards'])).toBe(true);
+  });
+
+  it('keeps each site\'s sign-in page; the link falls back to the site\'s /login', async () => {
+    await setLoginUrl(`${NPC}/login/saml/initial?spentityid=npc#top`, NPC);
+    expect(await getLoginUrl(NPC)).toBe(`${NPC}/login/saml/initial?spentityid=npc#top`);
+    expect(await getLoginUrl(APP)).toBe(null);
+    expect(loginUrlFor(NPC, await getLoginUrl(NPC))).toBe(`${NPC}/login/saml/initial?spentityid=npc`);
+    expect(loginUrlFor(APP, await getLoginUrl(APP))).toBe(`${APP}/login`);
+    // A saved address on another site is never used.
+    expect(loginUrlFor(APP, `${NPC}/login`)).toBe(`${APP}/login`);
+    expect(loginUrlFor(`${APP}/home`, 'not an address')).toBe(`${APP}/login`);
   });
 });

@@ -199,6 +199,14 @@
 .sgd .hot-class { color: var(--muted); }
 /* Doing well (at or above the Doing well percent): the title in green. */
 .sgd .hot-title.good, .sgd a.hot-title.good { color: var(--go); }
+.sgd .hot-age { flex: 0 0 auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+/* Hot off the press's own tooltip (shown at once): the whole title, then
+   the points and the due date. */
+.sgd .hot-row { position: relative; }
+.sgd .hot-tip { position: absolute; left: 0; bottom: calc(100% + 2px); z-index: 5; max-width: 100%; padding: 6px 9px; border-radius: 7px; background: #1f2933; color: #fff; font-size: 12px; line-height: 1.35; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25); pointer-events: none; }
+.sgd .hot-tip.below { bottom: auto; top: calc(100% + 2px); }
+.sgd .hot-tip b { display: block; font-weight: 600; }
+.sgd .hot-tip span { display: block; color: #cbd2d9; }
 .sgd .hot-grade { flex: 0 0 auto; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .sgd .class { display: flex; flex-direction: column; gap: 5px; }

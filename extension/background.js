@@ -29,6 +29,7 @@ import {
   setSettings,
   getDashboards,
   setDashboards,
+  setLoginUrl,
   setLiveTest,
   setAccount,
   getAccount,
@@ -215,10 +216,11 @@ async function refreshGrades(site, progress = () => {}) {
 // ---------------------------------------------------------------------------
 const running = new Map(); // site -> refresh promise
 const REFRESH_TIMEOUT_MS = 2 * 60 * 1000;
-// Auto-refresh on a Schoology page load only when the data is older than this.
-// Each click in Schoology loads a new page, and a parent refresh briefly
-// switches Schoology's "viewing as" child, so it must not run on every click.
-const AUTO_REFRESH_MIN_AGE_MS = 5 * 60 * 1000;
+// Auto-refresh on a Schoology page load only when the data is older than this
+// (an hour, the same as the background refresh). Each click in Schoology
+// loads a new page, a refresh takes a while, and a parent refresh briefly
+// switches Schoology's "viewing as" child, so it must not run often.
+const AUTO_REFRESH_MIN_AGE_MS = 60 * 60 * 1000;
 
 async function setRefreshState(state, site) {
   await storageSet('refreshState', state, site);
@@ -309,8 +311,8 @@ async function maybeAutoRefresh(pageUrl) {
 // sign-in page. Someone else signed in (or the same person back after
 // signing out): switch the site to their data now, so the panel never shows
 // one person's data on another person's page, and refresh it. On the
-// sign-in page, mark the site signed out: the last person's data stays
-// visible, shown as old.
+// sign-in page, mark the site signed out (the dashboard then shows only a
+// "Log in" link, to that sign-in page) and remember the page's address.
 async function handlePageUser(message, sender) {
   const url = message.url || (sender && sender.tab && sender.tab.url) || '';
   const site = originOf(url);
@@ -319,6 +321,8 @@ async function handlePageUser(message, sender) {
   const before = await getUser(site);
   const now = new Date().toISOString();
   if (message.signedOut) {
+    // This site's own sign-in page, for the dashboard's "Log in" link.
+    if (message.loginUrl && originOf(message.loginUrl) === site) await setLoginUrl(String(message.loginUrl), site);
     if (!before || !before.signedOut) await setUser({ ...(before || { uid: null, name: null }), signedOut: true, checkedAt: now }, site);
     return { ok: true, signedOut: true };
   }

@@ -18,6 +18,8 @@
 
 import { summarizeStudent, familyDueDates, DEFAULT_SETTINGS, assignmentPercent, isExtraCredit, isBonus, hasGradeData, effectiveSettings, isStudentAccount } from './rules.js';
 import {
+  getLoginUrl,
+  loginUrlFor,
   getSettings,
   setSettings,
   getDashboards,
@@ -703,27 +705,38 @@ export function gradeTier(a, settings) {
 }
 export const LOW_ICON = { icon: '😮', label: 'Below the passing grade' };
 
+// How long ago, in calendar days: "Today", "Yesterday", "3 days ago".
+export function daysAgoLabel(date, now = Date.now()) {
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return '';
+  const day = (x) => { const y = new Date(x); y.setHours(0, 0, 0, 0); return y.getTime(); };
+  const n = Math.round((day(now) - day(d)) / 86400000);
+  return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : `${n} days ago`;
+}
+
 // Hot off the press: every grade from the past week (rules.js recentGrades),
-// most recent first, one line each: the title (green when doing well) and
-// the class (each cut short as needed, sharing the space evenly), then
-// "33/34 A+ 🔥 97%" (or "7/10 C- 😮 70%" in red for a low grade).
-function renderHot(items, settings, showGrades) {
+// newest first by due date (Schoology doesn't say when work was graded).
+// One line each: the title (green when doing well) and the class (each cut
+// short as needed, sharing the space evenly), how long ago it was due
+// ("Yesterday"), then "33/34 A+ 🔥 97%" (or "7/10 C- 😮 70%" in red for a
+// low grade). Hovering shows the whole title, the points and the due date
+// (our own tooltip: see the pointerover handler).
+function renderHot(items, settings, showGrades, now = Date.now()) {
   if (!items.length) return '';
-  const when = (a) => {
-    const t = Date.parse(a.due || '');
-    return Number.isNaN(t) ? -Infinity : t;
-  };
+  const when = (a) => { const t = Date.parse(a.due || ''); return Number.isNaN(t) ? -Infinity : t; };
   const recent = [...items].sort((a, b) => when(b) - when(a));
   const rows = recent.map((a) => {
     const tier = showGrades ? gradeTier(a, settings) : '';
     const g = showGrades ? fullGradeText(a, { low: tier === 'low' }) : '';
     const rocket = isBonus(a) ? '<span class="bonus" title="Extra credit" aria-label="Extra credit">🚀</span>' : '';
-    const tip = [a.title, ptsText(a), dueLabel(a)].filter(Boolean).join(' · ');
+    const age = a.due ? daysAgoLabel(a.due, now) : '';
+    const tip = [ptsText(a), dueLabel(a)].filter(Boolean).join(' · ');
     // A new good grade still gets its small celebration (the star).
-    return `<div class="row hot-row"${newAttr('grade', [a.id ?? a.title, a.score], tier === 'good' ? 'star' : '')} title="${escapeHtml(tip)}">` +
+    return `<div class="row hot-row"${newAttr('grade', [a.id ?? a.title, a.score], tier === 'good' ? 'star' : '')} data-tip-title="${escapeHtml(a.title)}" data-tip="${escapeHtml(tip)}">` +
       `<div class="grow hot-line">${titleLink(a, `row-title hot-title${tier === 'good' ? ' good' : ''}`)}` +
       (a.courseName ? `<span class="hot-class">${escapeHtml(a.courseName)}</span>` : '<span></span>') + '</div>' +
-      rocket + (g ? `<span class="hot-grade${tier === 'low' ? ' low' : ''}">${escapeHtml(g)}</span>` : '') + '</div>';
+      rocket + (age ? `<span class="hot-age">${escapeHtml(age)}</span>` : '') +
+      (g ? `<span class="hot-grade${tier === 'low' ? ' low' : ''}">${escapeHtml(g)}</span>` : '') + '</div>';
   });
   return section('Hot off the press', rows.join(''), SECTION_EMOJI.hot);
 }
@@ -767,7 +780,9 @@ function renderWaiting(summary, uid, courses = [], now = Date.now()) {
   const blocks = names.map((name) => {
     const items = groups.get(name).sort((x, y) => order[x.waitingReason] - order[y.waitingReason] || due(x) - due(y));
     const rows = items.map((a) => {
-      const meta = [dueLabel(a), ptsText(a), WAITING_HOW[a.waitingReason] || ''].filter(Boolean).map(escapeHtml).join(' · ');
+      // Just the date ("Nov 24"), not "Due Nov 24".
+      const date = (a.due && shortDate(a.due)) || a.dueText || '';
+      const meta = [date, ptsText(a), WAITING_HOW[a.waitingReason] || ''].filter(Boolean).map(escapeHtml).join(' · ');
       // Still marked Missing on Schoology (submitted or turned in, not yet graded).
       const missingTag = a.status === 'missing' ? `<span class="missing-tag">${MISSING_IMG}Missing</span>` : '';
       const undo = a.waitingReason === 'submitted'
@@ -972,7 +987,7 @@ export function renderStudentBody(d, uid, settings, marks, { isParentView, openC
     html += renderMissing(full, uid, { isParentView, marked });
     html += renderOverdue(full, uid, { marked, now });
     html += renderDue(full, uid, { isParentView, marked, now });
-    html += renderHot(summary.recentGrades, settings, showGrades);
+    html += renderHot(summary.recentGrades, settings, showGrades, now);
     html += renderClasses(courses, settings, showGrades, uid, openClass, { marks: own, summary, full, now, canMark });
     html += renderRecords(records, showGrades, now);
     html += renderWaiting(summary, uid, visibleCourses(courses), now);
@@ -1019,24 +1034,22 @@ async function loadState() {
     // The child last picked in any popup or panel (storage key dashboardChild).
     lastChild: (await storageGet('dashboardChild', null)) || null,
     records: (await storageGet('records', null)) || {},
-    // Who is signed in on this site (signedOut: the data shown is old).
+    // Who is signed in on this site (signedOut: show only a "Log in" link).
     user: (await getUser()) || null,
+    // Where that link goes: this site's own sign-in page.
+    loginUrl: loginUrlFor(getSite() || settings.schoologyBase, await getLoginUrl()),
     // Demo mode (src/demo-mode.js): the made-up family, nothing read from
     // Schoology, and a banner to leave it.
     demo: await isDemoMode().catch(() => false),
   };
 }
 
-// Signed out of Schoology: the dashboard keeps showing the last data, under
-// a banner saying it is old and linking to Schoology's sign-in.
-export function signedOutHtml(latest, base) {
-  const when = latest ? new Date(latest) : null;
-  const from = when && !Number.isNaN(when.getTime())
-    ? ` (from ${when.toDateString() === new Date().toDateString() ? 'today' : shortDate(latest)}, ${when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })})`
-    : '';
+// Signed out of Schoology: only this, none of the saved grades (old data
+// with a banner was confusing). The link goes to the site's own sign-in page
+// (storage.js loginUrlFor: the one last seen there, else /login).
+export function signedOutHtml(loginUrl) {
   return '<div class="signed-out" role="alert">' +
-    `<b>Please <a href="${escapeHtml(`${base}/`)}">log in to Schoology</a> to see the latest.</b> ` +
-    `This is old data${escapeHtml(from)}.</div>`;
+    `<b>You're signed out of Schoology.</b> <a href="${escapeHtml(loginUrl)}">Log in to Schoology</a> to see your grades.</div>`;
 }
 
 // The popup's switch between Schoology sites with data: "Parent" for a
@@ -1342,14 +1355,14 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
   }
 
   async function render() {
-    const { settings, dashboards, turnedIn, done, refreshState, lastChild, records, user, demo } = await loadState();
+    const { settings, dashboards, turnedIn, done, refreshState, lastChild, records, user, demo, loginUrl } = await loadState();
     // The demo button only from nothing saved: leaving demo mode clears
     // everything, so it must never sit on top of real data.
     const offerDemo = showDemo && !demo && await hasNoSavedData(browser).catch(() => false);
     const running = refreshRunning(refreshState);
     // Signed out: Schoology said so (user.signedOut), or the last refresh
-    // failed because nobody is signed in. Either way the data shown is old,
-    // so the dashboard asks to log in instead of saying "Press Refresh".
+    // failed because nobody is signed in. Then the dashboard shows only a
+    // "Log in" link, none of the saved grades (demo mode aside).
     const signedOut = Boolean(user && user.signedOut)
       || Boolean(refreshState && !running && refreshState.ok === false && isSignedOutError(refreshState.error));
     const uids = Object.keys(dashboards);
@@ -1359,7 +1372,8 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     // popup/panel); fall back to the first child.
     if (lastChild && uids.includes(lastChild)) pickedUid = lastChild;
     if (!uids.includes(pickedUid)) pickedUid = uids[0] || null;
-    const current = pickedUid ? dashboards[pickedUid] : null;
+    const hideData = signedOut && !demo;
+    const current = pickedUid && !hideData ? dashboards[pickedUid] : null;
     lastDashboards = dashboards;
 
     let latest = null;
@@ -1374,7 +1388,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     const holiday = holidayFor(Date.now());
     const holidaySrc = holiday ? holidayLogoUrl(browser, holiday.slug) : null;
     let header = `<header class="head">${siteSwitch && !demo ? await siteSwitchHtml() : ''}<div class="head-row">${headLogoHtml(holiday, holidaySrc)}<div class="grow">${heading}` +
-      `<div class="muted">${latest ? escapeHtml(updatedLabel(latest)) : 'Not updated yet'}</div></div>` +
+      `<div class="muted">${hideData ? 'Signed out' : latest ? escapeHtml(updatedLabel(latest)) : 'Not updated yet'}</div></div>` +
       // On phones these move to their own row under the greeting (dashboard.css).
       '<div class="head-actions">' +
       (running
@@ -1393,7 +1407,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     // The child tabs sit under the header in their own bar: the header
     // scrolls away with the page and only this bar stays at the top.
     let tabsBar = '';
-    if (isParentView && uids.length > 1) {
+    if (isParentView && uids.length > 1 && !hideData) {
       const tabs = uids.map((uid) => {
         const d = dashboards[uid];
         const s = summarizeStudent(d.courses || [], settings, [], []); // a parent's view: no marks
@@ -1408,7 +1422,9 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     const closePin = closeBtn && !tabsBar ? `<div class="close-pin">${closeBtn}</div>` : '';
 
     let body;
-    if (!current) {
+    if (hideData) {
+      body = signedOutHtml(loginUrl);
+    } else if (!current) {
       body = `<p class="empty">No Schoology data yet. Sign in to Schoology in this browser (your school\'s Schoology page, if it has its own address) and press Refresh${offerDemo ? ', or show the demo data to see how the dashboard looks' : ''}.</p>`;
     } else {
       const marks = { turnedIn: turnedIn[pickedUid], done: done[pickedUid] };
@@ -1417,8 +1433,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       const withBreaks = { ...settings, schoolDueDates: familyDueDates(dashboards) };
       body = renderStudentBody(current, pickedUid, withBreaks, marks, { isParentView, openClass, records: records[pickedUid] }).html;
     }
-    if (signedOut && current) body = signedOutHtml(latest, settings.schoologyBase) + body;
-    else if (stale && !running) body = '<p class="stale">These grades are more than a day old. Press Refresh.</p>' + body;
+    if (stale && !running && current) body = '<p class="stale">These grades are more than a day old. Press Refresh.</p>' + body;
     if (running) {
       const total = Math.max(1, Number(refreshState.total) || 1);
       const doneSteps = Math.min(total, Number(refreshState.done) || 0);
@@ -1441,7 +1456,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     // A refresh that failed recently (including an automatic one) explains why.
     const failedRecently = refreshState && !running && refreshState.ok === false
       && Date.now() - Date.parse(refreshState.finishedAt || 0) < 10 * 60 * 1000;
-    if (failedRecently && !statusText && !(signedOut && current)) statusText = friendlyRefreshError(refreshState.error);
+    if (failedRecently && !statusText && !signedOut) statusText = friendlyRefreshError(refreshState.error);
     if (refreshState && refreshState.ok && statusText.startsWith('Couldn’t refresh')) statusText = '';
 
     const usingMock = settings.schoologyBase === MOCK_SCHOOLOGY;
@@ -1791,6 +1806,33 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
   }
   root.addEventListener('click', onClick);
   // Desktop hover on a grade chart: the nearest assignment's date, title and grade.
+  // Hot off the press: our own tooltip, shown at once on hover (the
+  // browser's title tooltip is slow): the whole title, then the points and
+  // the due date. Above the row, or below it when there's
+  // no room above. Not for touch (a tap opens the assignment).
+  root.addEventListener('pointerover', (e) => {
+    const row = e.target.closest && e.target.closest('.hot-row');
+    if (!row || e.pointerType === 'touch' || row.querySelector('.hot-tip')) return;
+    const tip = container.ownerDocument.createElement('div');
+    tip.className = 'hot-tip';
+    tip.setAttribute('aria-hidden', 'true');
+    const title = container.ownerDocument.createElement('b');
+    title.textContent = row.dataset.tipTitle || '';
+    tip.append(title);
+    if (row.dataset.tip) {
+      const more = container.ownerDocument.createElement('span');
+      more.textContent = row.dataset.tip;
+      tip.append(more);
+    }
+    row.append(tip);
+    const top = root.getBoundingClientRect().top;
+    if (row.getBoundingClientRect().top - top < tip.offsetHeight + 8) tip.classList.add('below');
+  });
+  root.addEventListener('pointerout', (e) => {
+    const row = e.target.closest && e.target.closest('.hot-row');
+    if (!row || (e.relatedTarget && row.contains(e.relatedTarget))) return;
+    row.querySelector('.hot-tip')?.remove();
+  });
   // Hover (or tap) on the week's progress bar: what that part is.
   root.addEventListener('pointerover', (e) => {
     const part = e.target.closest && e.target.closest('.wk-part');
