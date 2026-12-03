@@ -12,7 +12,7 @@
 
 import { summarizeStudent } from './rules.js';
 import { cleanCourseNames } from './names.js';
-import { fullGradeText, gradeTier, escapeHtml, dueLabel, updatedLabel, ptsText, byPointsDesc, dueSoonOrder, gradeColumns, visibleCourses, isPartial, gradeText, SECTION_EMOJI, ABOUT_URL } from './dashboard-view.js';
+import { fullGradeText, gradeTier, escapeHtml, dueLabel, updatedLabel, ptsText, byPointsDesc, dueSoonOrder, gradeColumns, visibleCourses, isPartial, SECTION_EMOJI, ABOUT_URL } from './dashboard-view.js';
 
 // Letter paper, with 0.4 in margins, in CSS pixels (96 per inch).
 export const PAGE = { width: Math.round(7.7 * 96), height: Math.round(10.2 * 96) };

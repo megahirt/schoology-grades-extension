@@ -20,8 +20,6 @@ export const DEFAULT_SETTINGS = {
 const FIXED_SETTINGS = ['gradeVisibility', 'notSoGoodDays', 'doingWellDays', 'showGoNoGo'];
 // Family rules are set by parents; a student's dashboard uses the defaults.
 const PARENT_ONLY_SETTINGS = ['gradeThreshold', 'missingThreshold', 'overdueThreshold'];
-// The settings sliders' ranges; a value saved outside one (older versions
-// allowed 0-100, or up to 20 Missing items) is held to the nearest end, matching what the slider shows.
 // Hot off the press: graded work from this many days back, not counting
 // school breaks, and never more than RECENT_GRADE_MAX_DAYS back.
 export const RECENT_GRADE_DAYS = 7;
@@ -36,16 +34,6 @@ export const RECENT_GRADE_MAX_DAYS = 28;
 // the press: RECENT_GRADE_DAYS days back, skipping break days, capped at
 // RECENT_GRADE_MAX_DAYS. Thanksgiving (Wed to Sun off) seen the next Wednesday:
 // the window starts the Friday before the break instead of on its first day.
-// Every due date in all the family's dashboards ({ uid: { courses } }), to
-// find school breaks by (settings.schoolDueDates).
-export function familyDueDates(dashboards) {
-  const out = [];
-  for (const d of Object.values(dashboards || {})) {
-    for (const c of (d && d.courses) || []) for (const a of (c && c.assignments) || []) if (a && a.due) out.push(a.due);
-  }
-  return out;
-}
-
 export function recentGradesFrom(now, dueDates = [], days = RECENT_GRADE_DAYS, maxDays = RECENT_GRADE_MAX_DAYS) {
   const today = startOfDay(now);
   const key = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -89,6 +77,18 @@ export function recentGradesFrom(now, dueDates = [], days = RECENT_GRADE_DAYS, m
   return dayAt(back);
 }
 
+// Every due date in all the family's dashboards ({ uid: { courses } }), to
+// find school breaks by (settings.schoolDueDates).
+export function familyDueDates(dashboards) {
+  const out = [];
+  for (const d of Object.values(dashboards || {})) {
+    for (const c of (d && d.courses) || []) for (const a of (c && c.assignments) || []) if (a && a.due) out.push(a.due);
+  }
+  return out;
+}
+
+// The settings sliders' ranges; a value saved outside one (older versions
+// allowed 0-100, or up to 20 Missing items) is held to the nearest end, matching what the slider shows.
 export const SETTING_RANGES = { gradeThreshold: [60, 80], missingThreshold: [1, 6], overdueThreshold: [2, 8], doingWellPercent: [75, 90] };
 
 // effectiveSettings(stored, { isStudent }) -> the settings to use.
