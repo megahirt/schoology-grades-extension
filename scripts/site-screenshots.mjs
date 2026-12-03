@@ -336,7 +336,7 @@ try {
       const { page, sheet, body } = await openPanel(ctx);
       await waitIdle(sheet);
 
-      // Sam: GO, doing well.
+      // Sam: GO, with lots of good work.
       await sheet.getByRole('tab', { name: 'Sam' }).click();
       await sheet.locator('.card', { hasText: 'Sam Rivera' }).waitFor();
       await page.waitForTimeout(300);
@@ -375,16 +375,11 @@ try {
         saved.push(file);
       }
 
-      // Sam's Records and Doing well, further down.
+      // Sam's Records, further down.
       await scrollTo(sheet.locator('h2', { hasText: 'Records' }));
       await page.waitForTimeout(300);
       await save(page, 'records');
 
-      // Just the Doing well section, for the features page.
-      const doingWell = sheet.locator('section.sec').filter({ has: page.locator('h2', { hasText: 'Doing well' }) });
-      await scrollTo(doingWell);
-      await page.waitForTimeout(300);
-      await save(doingWell, 'doing-well');
 
       // Grade chart for a class that went up since Q1.
       await body.evaluate((el) => { el.scrollTop = 0; });
@@ -405,6 +400,23 @@ try {
       await body.evaluate((el) => { el.scrollTop = 0; });
       await page.waitForTimeout(300);
       await save(page, 'parent-jamie');
+
+      // Just Jamie's Hot off the press section (the past week's grades: 🔥,
+      // green titles and a 😮 low grade), for the features page.
+      // A taller window, and the section scrolled to just below the sticky
+      // tabs, so none of it is covered.
+      const hot = sheet.locator('section.sec').filter({ has: page.locator('h2', { hasText: 'Hot off the press' }) });
+      await page.setViewportSize({ width: DESKTOP.width, height: 1300 });
+      await scrollTo(hot);
+      await body.evaluate((el) => { el.scrollTop -= 160; });
+      await page.waitForTimeout(400);
+      {
+        const b = await hot.boundingBox();
+        const pad = 12;
+        await save(page, 'hot-off-the-press', { clip: { x: b.x - pad, y: b.y - pad, width: b.width + 2 * pad, height: b.height + 2 * pad } });
+      }
+      await page.setViewportSize(DESKTOP);
+      await page.waitForTimeout(300);
 
       // Submitted, not graded yet: earlier work that was turned in and is
       // waiting for a grade. (Work marked turned in this week counts in the

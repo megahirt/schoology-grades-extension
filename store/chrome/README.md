@@ -67,7 +67,7 @@ Screenshots (all made-up students, the Rivera family):
 2. `screenshot-2.png`: a parent's view of Jamie: NO-GO with missing work first.
 3. `screenshot-3.png`: Sam's own view: what to finish first.
 4. `screenshot-4.png`: a class's grade over the quarter.
-5. `screenshot-5.png`: doing well and personal records.
+5. `screenshot-5.png`: personal records.
 
 ## Privacy practices tab
 
