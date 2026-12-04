@@ -34,7 +34,7 @@ Still open: see §7.
 | Piece | State |
 |---|---|
 | Version | `0.1.0` in both `package.json` and `extension/manifest.json`. No git tags exist yet. Nothing checks that the two files match. |
-| `ci.yml` | Lint, unit, prod + dev build, Playwright e2e. Its `test` job is the required check on `main`. Fine as is. |
+| `ci.yml` | Lint, unit, prod + dev build, Playwright e2e. Its `test` job is the required check on `main`; its `safari` job runs on every PR without blocking the merge, and the release requires it. |
 | `release.yml` | Runs on `v*` tag pushes. Builds the ZIP, then a Safari job, a Chrome job, and a Release job. **Stale, details below; replaced by megahirt/schoology-grades-extension#73.** |
 | `build-safari.mjs` | Regenerates an Xcode project from `dist/` every run, with the placeholder bundle ID `com.example.schoology-dashboard` and `--macos-only`. |
 | Accounts | None yet: no Apple Developer membership, no Chrome Web Store developer account. Only the owner can create them. |
@@ -106,8 +106,10 @@ release.yml (on the tag push)
 ```
 
 - Tagging a commit that is already on `main` means it has passed the
-  required CI `test` check. The workflow re-runs lint and unit tests
-  anyway before building.
+  required CI `test` check. Safari isn't required to merge, so verify
+  checks that CI's `test` and `safari` jobs passed on the tagged commit
+  (`.github/scripts/ci-passed.sh`) and stops otherwise. The workflow
+  re-runs lint and unit tests anyway before building.
 - **Release notes:** GitHub's generated list of merged PRs since the last
   tag, under a short header naming the files. PR titles are the changelog,
   so keep them readable.

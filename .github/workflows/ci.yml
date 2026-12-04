@@ -82,11 +82,13 @@ jobs:
       - name: Feature suite (web build, iPhone)
         run: npm run test:iphone
 
-  # The feature suite in real Safari. The macOS image ships Safari with
-  # "Allow remote automation" on; `safaridriver --enable` is the one setup
-  # step. There is no user Safari on the runner, so the suite's "quit a
-  # Safari you started" and "bring Safari to the front" steps do nothing
-  # harmful here.
+  # The feature suite in real Safari. Not required to merge a pull request
+  # (macOS runners are slow and sometimes flaky); a release requires it to
+  # have passed on the tagged commit (release.yml, verify). The macOS
+  # image ships Safari with "Allow remote automation" on; `safaridriver
+  # --enable` is the one setup step. There is no user Safari on the
+  # runner, so the suite's "quit a Safari you started" and "bring Safari
+  # to the front" steps do nothing harmful here.
   safari:
     runs-on: macos-26
     timeout-minutes: 20

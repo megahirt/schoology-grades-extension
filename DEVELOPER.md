@@ -144,7 +144,8 @@ Chrome and Edge have no per-version notes on their store pages; the What's
 new note in the extension covers them. A tag without notes for its version
 stops at the first step, and a release build without them fails.
 
-Then tag the commit on `main`:
+Then tag the commit on `main`, once its CI run has finished (Safari
+included):
 
 ```bash
 git checkout main && git pull
@@ -154,8 +155,13 @@ git push origin v1.4.0
 
 [`release.yml`](.github/workflows/release.yml) then:
 
-1. Checks the tag is `vX.Y.Z`, on `main`, and that `RELEASE_NOTES.md` has
-   its section.
+1. Checks the tag is `vX.Y.Z`, on `main`, that `RELEASE_NOTES.md` has
+   its section, and that CI's `test` and `safari` jobs passed on that
+   commit. Pull requests merge without waiting for Safari (its macOS
+   runners are slow and sometimes flaky); a release doesn't. If Safari is
+   still running, failed or was cancelled, the release stops here with a
+   link: re-run that CI job, and when it passes re-run the release's
+   failed jobs (`gh run rerun <release run id> --failed`).
 2. Builds Chrome/Edge, Firefox and Safari ZIPs with that version, plus a
    ZIP of the source. On macOS it also compiles the Mac and iOS apps
    unsigned, so a broken Safari build stops the release before any approval.
