@@ -103,6 +103,7 @@ npm run build:web     # web build (dist-web/) for the feature suite
 npm run test:web      # feature suite on the web build, in Chrome
 npm run test:safari   # the same in Safari (macOS); quits a Safari you started
 npm run test:web:firefox   # the same in Firefox (CI runs it)
+npm run test:iphone   # the same on an iPhone (Playwright WebKit; CI runs it)
 npm run test:e2e      # Playwright: extension wiring in Chromium and Firefox
 npm run mock-server   # the mock Schoology server on its own (port 8123)
 ```

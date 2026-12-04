@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   WAIT_PREFIX, freshStart, clickDashboard, text, count, expectDashboard, inDashboard, realClickDashboard, refreshNow, shownCount,
-  signIn, skipReason, useMock, visible, waitForPanel, sessionSuite,
+  NOT_ON_PHONE, ONLY_ON_PHONE, signIn, skipReason, useMock, visible, waitForPanel, sessionSuite,
   pictureLimit,
 } from './helpers.mjs';
 
@@ -226,10 +226,58 @@ async function openClosesRemembered({ browser, base }) {
   await see(count, 0, 'no mail button for a student', '.missing-card .mail-btn');
 }
 
+// On a phone (BROWSER=iphone): Schoology's page is laid out about 980 px
+// wide and zoomed out, and the panel goes into its phone layout: the sheet
+// fills the screen, the × closes it, the edge tab brings it back, and
+// tapping a link in it closes it so the page that loads is seen.
+async function phoneFullScreen({ browser, base }) {
+  const see = (read, expected, message, ...args) => expectDashboard(browser, read, expected, message, { args });
+  await signIn(browser, base, 'student');
+  await useMock(browser, base);
+  await browser.url(`${base}/grades/grades`);
+  await waitForPanel(browser, (t) => t !== null, { message: 'no panel: did the web build load?' });
+  await refreshNow(browser, base);
+
+  // The page is zoomed out (a phone's view of a desktop page) and the panel
+  // is in its phone layout.
+  const scale = await browser.execute(() => visualViewport.scale);
+  assert.ok(scale < 0.6, `the page is zoomed out on the phone (scale ${scale})`);
+  await see((root) => root !== document && root.getRootNode().querySelector('.wrap').classList.contains('phone'), true, 'the panel is in its phone layout');
+  await see(helloShown, true, 'Hi, Alex heading shown in the panel', HEADING);
+  // The sheet covers what the screen shows (in page pixels), within a pixel or two.
+  await see((root) => {
+    if (root === document) return null;
+    const r = root.getBoundingClientRect();
+    const vv = visualViewport;
+    const near = (a, b) => Math.abs(a - b) <= 2 / vv.scale;
+    return near(r.left, vv.offsetLeft) && near(r.top, vv.offsetTop) && near(r.width, vv.width) && near(r.height, vv.height);
+  }, true, 'the sheet fills the screen');
+
+  // × closes it; the edge tab is shown and brings it back.
+  await realClickDashboard(browser, 'button[aria-label="Close dashboard panel"]');
+  await see(sheetShown, false, 'panel hidden after ×');
+  await see(tabAttr, 'false', 'tab aria-expanded after ×', 'aria-expanded');
+  await see((root) => root !== document && shown(root.getRootNode().querySelector('.edge-tab')), true, 'edge tab shown');
+  await see(clickTab, true, 'no edge tab to tap');
+  await see(helloShown, true, 'Hi, Alex heading shown after reopening', HEADING);
+
+  // Tapping an assignment closes the dashboard as the page loads.
+  await realClickDashboard(browser, '.missing-card a.item-title', { hasText: 'Persuasive Essay Draft', navigatesTo: /\/assignment\/5101$/ });
+  await browser.waitUntil(async () => (await browser.execute(() => localStorage.getItem('sgd:panelOpen'))) === 'false', {
+    timeout: 15_000, interval: 250, timeoutMsg: `${WAIT_PREFIX} panelOpen was not saved as false after tapping a link`,
+  });
+}
+
+test('in-page panel on a phone', { skip: skipReason() || ONLY_ON_PHONE, timeout: 240_000 }, async (t) => {
+  await sessionSuite(t, [
+    ['in-page panel on a phone fills the screen, × closes it, the tab reopens it, a tapped link closes it', phoneFullScreen],
+  ], { before: freshStart });
+});
+
 // Both scenarios in one browser session (one session per file: Safari
 // allows one at a time). Each starts signed out with empty storage; a
 // session error in either reruns both in a fresh session (sessionSuite).
-test('in-page panel', { skip: skipReason(), timeout: 420_000 }, async (t) => {
+test('in-page panel', { skip: skipReason() || NOT_ON_PHONE, timeout: 420_000 }, async (t) => {
   await sessionSuite(t, [
     ['in-page panel on a narrow screen closes when a link in it is opened', narrowScreenLink],
     ['in-page panel on Schoology pages: open by default, closes, reopens, remembered', openClosesRemembered],

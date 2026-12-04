@@ -56,9 +56,10 @@ jobs:
       # extensions (the e2e tests use full Chromium via channel 'chromium').
       # Firefox is Playwright's own build; the add-on is installed over
       # Firefox's debugger protocol (test/e2e/firefox-addon.js).
-      # --with-deps: install the system libraries both browsers need.
-      - name: Install Playwright Chromium and Firefox
-        run: npx playwright install --with-deps --no-shell chromium firefox
+      # WebKit is for the feature suite's iPhone run (npm run test:iphone).
+      # --with-deps: install the system libraries the browsers need.
+      - name: Install Playwright Chromium, Firefox and WebKit
+        run: npx playwright install --with-deps --no-shell chromium firefox webkit
 
       - name: Extension wiring tests (Playwright, Chromium and Firefox)
         run: npm run test:e2e
@@ -75,6 +76,11 @@ jobs:
         run: npm run test:web:firefox
         env:
           BROWSER_VERSION: stable
+
+      # An iPhone: Playwright's WebKit with its iPhone profile (screen,
+      # touch, zoom), so the panel's phone layout is tested.
+      - name: Feature suite (web build, iPhone)
+        run: npm run test:iphone
 
   # The feature suite in real Safari. The macOS image ships Safari with
   # "Allow remote automation" on; `safaridriver --enable` is the one setup

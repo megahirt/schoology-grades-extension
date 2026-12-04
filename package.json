@@ -35,7 +35,8 @@
     "test:e2e:safari": "node --test test/safari/smoke.safari.mjs",
     "test:web": "BROWSER=chrome node --test --test-force-exit --test-concurrency=1 'test/web/*.web.mjs'",
     "test:web:firefox": "BROWSER=firefox node --test --test-force-exit --test-concurrency=1 'test/web/*.web.mjs'",
-    "test:safari": "BROWSER=safari node --test --test-force-exit --test-concurrency=1 'test/web/*.web.mjs'"
+    "test:safari": "BROWSER=safari node --test --test-force-exit --test-concurrency=1 'test/web/*.web.mjs'",
+    "test:iphone": "BROWSER=iphone node --test --test-force-exit --test-concurrency=1 'test/web/*.web.mjs'"
   },
   "type": "module",
   "version": "0.0.0"
