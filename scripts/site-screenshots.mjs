@@ -14,7 +14,8 @@
 //    Schoology course page, scripts/schoology-backdrop.mjs), then desktop
 //    shots (1280×800) of the panel, Overdue and Due soon with their badges
 //    (real-overdue), Missing work, the
-//    grade chart, Records, the popup and the settings page; then phone
+//    grade chart, Records, the popup, the print sheet (flat, and as paper
+//    on a desk: print-paper, scripts/paper-scene.mjs) and the settings page; then phone
 //    shots (390×844), each also placed in a drawn phone frame.
 // 4. Does the same as the student (Sam), in a fresh profile.
 //
@@ -35,6 +36,7 @@ import { fileURLToPath } from 'node:url';
 import { startServer } from '../test/mock-server/server.js';
 import { buildShowcase } from '../test/mock-server/showcase.js';
 import { schoologyGradesPage } from './schoology-backdrop.mjs';
+import { deskBackground, sheet } from './paper-scene.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -289,6 +291,20 @@ async function frame(file, name) {
   await page.close();
 }
 
+// The print sheet as a real sheet of paper, turned a little, on a desk
+// (scripts/paper-scene.mjs).
+async function paperShot(file, name) {
+  if (!framer) framer = await chromium.launch({ channel: 'chromium' });
+  const W = 900, H = 1040, SW = 700, SH = Math.round((SW * 11) / 8.5);
+  const page = await framer.newPage({ deviceScaleFactor: SCALE, viewport: { width: W, height: H } });
+  const src = `data:image/png;base64,${readFileSync(file).toString('base64')}`;
+  await page.setContent(`<!doctype html><html><body style="margin:0;width:${W}px;height:${H}px;overflow:hidden;position:relative;background:${deskBackground()}">
+    ${sheet(src, SW, { style: `left:${(W - SW) / 2}px;top:${(H - SH) / 2}px` })}</body></html>`);
+  await page.locator('img').evaluate((img) => img.decode());
+  await save(page, name);
+  await page.close();
+}
+
 async function phoneShots(page, sheet, body, shots) {
   await page.setViewportSize(PHONE);
   await page.waitForTimeout(400);
@@ -477,8 +493,9 @@ try {
       await print.locator('.p-name').waitFor();
       await hideDev(print);
       await print.waitForTimeout(400);
-      await save(print.locator('.paper'), 'print-sheet');
+      const flat = await save(print.locator('.paper'), 'print-sheet');
       await print.close();
+      await paperShot(flat, 'print-paper');
 
       // Settings page.
       const opts = await ctx.newPage();

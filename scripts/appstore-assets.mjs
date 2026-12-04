@@ -4,6 +4,7 @@
 // In store/safari/iphone/:
 //   screenshot-1..3.png      "iPhone with Dynamic Island (medium display)"
 //                            screenshots, 1179×2556 portrait
+//   screenshot-4.png         the print sheet as paper on a desk, same size
 //   header-1..3.png          Header creative asset, 3840×1646 (21:9); the
 //                            words sit inside Apple's art safe area
 //                            (1646×661 at x 1097, y 493)
@@ -13,6 +14,7 @@
 //   screenshot-1..3.png      "iPad 13-inch display" screenshots, 2732×2048
 //                            landscape (the app runs on iPad, so App Store
 //                            Connect asks for these too)
+//   screenshot-4.png         the print sheet as paper on a desk, same size
 // Sizes are from Apple's screenshot and creative-asset specifications as
 // read on 2026-11-15; check them in App Store Connect if an upload is
 // refused. No image has an alpha channel (Apple rejects those).
@@ -29,6 +31,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { deskBackground, sheet } from './paper-scene.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'store/safari');
@@ -120,6 +123,34 @@ for (const [i, [theme, , head, sub]] of SCREENS.entries()) {
     .words { position: absolute; left: 120px; right: 120px; top: 120px; text-align: center; }
     .head { font-size: 120px; font-weight: 700; letter-spacing: -2px; line-height: 1.08; }
     .sub { font-size: 58px; font-weight: 500; margin-top: 28px; line-height: 1.25; }`));
+}
+
+// ---- Screenshot 4 (iPhone and iPad): the print sheet as paper on a desk
+// (scripts/paper-scene.mjs). ----
+{
+  const PRINT = desk('print-sheet');
+  const HEAD = 'Print it, check it off';
+  const SUB = 'Missing work and what’s due, each with a box to tick';
+  const DESK_CSS = `body { background: ${deskBackground(2)}; color: #2b1d0e; }
+    .sub { color: #4a3520; }`;
+  {
+    const W = 1179, H = 2556, SW = 1080;
+    await render('iphone/screenshot-4.png', W, H, page0(W, H, THEMES.light, `
+      <div class="words"><div class="head">${HEAD}</div><div class="sub">${SUB}</div></div>
+      ${sheet(PRINT, SW, { angle: -2, style: `left:${(W - SW) / 2}px;top:560px` })}`, `${DESK_CSS}
+      .words { position: absolute; left: 80px; right: 80px; top: 170px; text-align: center; }
+      .head { font-size: 104px; font-weight: 700; letter-spacing: -2px; line-height: 1.08; }
+      .sub { font-size: 50px; font-weight: 500; margin-top: 30px; line-height: 1.25; }`));
+  }
+  {
+    const W = 2732, H = 2048, SW = 1340;
+    await render('ipad/screenshot-4.png', W, H, page0(W, H, THEMES.light, `
+      <div class="words"><div class="head">Print it,<br>check it off</div><div class="sub">${SUB}</div></div>
+      ${sheet(PRINT, SW, { angle: 2, style: 'right:200px;top:150px' })}`, `${DESK_CSS}
+      .words { position: absolute; left: 150px; top: 0; bottom: 0; width: 960px; display: flex; flex-direction: column; justify-content: center; }
+      .head { font-size: 120px; font-weight: 700; letter-spacing: -2px; line-height: 1.08; }
+      .sub { font-size: 58px; font-weight: 500; margin-top: 40px; line-height: 1.3; }`));
+  }
 }
 
 // The name, icon and one line: everything that must stay readable. `box`

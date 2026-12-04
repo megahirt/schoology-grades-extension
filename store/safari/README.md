@@ -73,7 +73,7 @@ First release for Safari on the Mac.
 ## Screenshots
 
 Mac screenshots must be 1280×800, 1440×900, 2560×1600 or 2880×1800. Upload
-the five in `store/chrome/` (`screenshot-1.png` … `screenshot-5.png`, in that
+the six in `store/chrome/` (`screenshot-1.png` … `screenshot-6.png`, in that
 order). They are 1280×800, show no browser window frame, and use made-up
 students only.
 
@@ -97,8 +97,8 @@ alpha channel):
 
 | Slot in App Store Connect | Files | Size |
 |---|---|---|
-| iPhone 6.3" display | `iphone/screenshot-1.png` … `-3.png` | 1179×2556 |
-| iPad 13" display | `ipad/screenshot-1.png` … `-3.png` | 2732×2048 |
+| iPhone 6.3" display | `iphone/screenshot-1.png` … `-4.png` | 1179×2556 |
+| iPad 13" display | `ipad/screenshot-1.png` … `-4.png` | 2732×2048 |
 | Header (creative asset) | `iphone/header-1.png` … `-3.png` | 3840×1646 |
 | Search Results (creative asset) | `iphone/search-results-1.png` … `-3.png` | 3840×2560 |
 

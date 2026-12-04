@@ -126,7 +126,7 @@ Grades Dashboard is an independent project. It is not made, endorsed or supporte
 | Extension logo (300×300) | `logo-300.png` |
 | Small promotional tile (440×280) | `../chrome/promo-small-440x280.png` |
 | Large promotional tile (1400×560) | `../chrome/promo-marquee-1400x560.png` |
-| Screenshots (1280×800, up to 6, in this order) | `../chrome/screenshot-1.png`, `../chrome/screenshot-2.png`, `../chrome/screenshot-3.png`, `../chrome/screenshot-4.png`, `../chrome/screenshot-5.png` |
+| Screenshots (1280×800, up to 6, in this order) | `../chrome/screenshot-1.png`, `../chrome/screenshot-2.png`, `../chrome/screenshot-3.png`, `../chrome/screenshot-4.png`, `../chrome/screenshot-5.png`, `../chrome/screenshot-6.png` |
 | YouTube video | none |
 
 The images are shared with the Chrome kit and show only made-up students
