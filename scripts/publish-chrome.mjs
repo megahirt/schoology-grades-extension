@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // publish-chrome.mjs — upload a release ZIP to the Chrome Web Store and
-// submit it for review (Chrome Web Store API v2). Run by the release
-// workflow's `chrome` job; see docs/release-plan.md §2.
+// submit it for review (Chrome Web Store API v2). Run by the
+// Publish Chrome workflow (publish-chrome.yml); see docs/release-plan.md §2.
 //
 //   node scripts/publish-chrome.mjs <path/to/…-chrome.zip>
 //

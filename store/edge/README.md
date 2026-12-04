@@ -152,6 +152,6 @@ Partner Center: **Submission options → Notes for certification** (an
 earlier version was sent back under 1.3.1 Product is Testable for not
 explaining the missing test account). The text is in
 [certification-notes.txt](certification-notes.txt). Each release sends it
-automatically: the release workflow's `edge` job adds the version's
+automatically: Publish Edge (publish-edge.yml) adds the version's
 release notes after it (`scripts/publish-edge.mjs`). For a submission by
 hand, paste the file and add a line saying what changed.

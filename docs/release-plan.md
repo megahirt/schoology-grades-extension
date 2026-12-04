@@ -19,7 +19,7 @@ every store listing is now public.
 | Store visibility | **Public on every store** (Chrome, Edge, Firefox AMO listed, Mac + iOS App Store). Testing still happens in private channels first (§6) |
 | Going live | **Every store waits for the owner's click.** CI never makes an update live by itself (§5a) |
 | Edge and Firefox | **Both in scope**, both public |
-| Approval gate | **On every store job** via the `release` environment (§5a) |
+| Approval gate | **On every store upload**: each store has its own workflow (`publish-<store>.yml`) whose `approve` job waits in the `release-approval` environment (§5a) |
 
 Still open: see §7.
 
@@ -121,10 +121,11 @@ release.yml (on the tag push)
 - **Recommended:** a tag ruleset (Settings → Rules → Rulesets → New tag
   ruleset, target `v*`) that restricts creating, updating and deleting
   release tags to the owner.
-- **Needed:** the `release` environment must allow tags `v*` as well as
-  `main` (Settings → Environments → release → Deployment branches and
-  tags → Add rule → Tag `v*`). Tag-triggered store jobs can't start
-  otherwise.
+- **Needed:** the `release` environment (the store keys, no required
+  reviewers) must allow `main` and tags `v*` (Settings → Environments →
+  release → Deployment branches and tags). The `release-approval`
+  environment (no secrets) must have the owner as required reviewer; the
+  store workflows stop before their upload if it doesn't.
 
 ### 1a. Product name per store
 
@@ -176,7 +177,7 @@ working.
 - `POST .../v2/publishers/$PUB/items/$ID:publish`, using
   `publishType: DEFAULT_PUBLISH` (owner decision, 2026-11-18; it was
   `STAGED_PUBLISH` through 1.2.5): once review passes, the item goes live
-  by itself, so approving the `chrome` job is the go-live decision.
+  by itself, so approving Publish Chrome is the go-live decision.
 - Implement as a small `scripts/publish-chrome.mjs` (fetch + JSON), not a
   third-party action, so we depend only on Google's documented API. If a
   maintained action or CLI with **confirmed v2 + service-account support**
@@ -275,7 +276,7 @@ target.
 |---|---|---|
 | Account | Firefox Account, free | Microsoft Partner Center developer account, free (individual) |
 | Code changes | Firefox MV3 uses `background.scripts`, not `service_worker`. It needs `browser_specific_settings.gecko.id` (+ `data_collection_permissions` for new AMO submissions; verify). → a `--target=firefox` manifest transform in `build.mjs`, its own ZIP, Playwright can't cover it. Our `browser.*` + polyfill code should otherwise run. | None. It takes the Chrome ZIP as is. |
-| CI | `web-ext sign --channel listed` with an AMO JWT issuer + secret and the source ZIP (the `firefox` job). Setup: `docs/firefox-amo-setup.md`; listing text: `store/firefox/` | Edge Add-ons API v1.1: upload the package to the draft, then publish it to certification (`scripts/publish-edge.mjs`, the `edge` job); API key + client ID from Partner Center → Publish API. Setup: `docs/edge-add-ons-setup.md`; listing text: `store/edge/` |
+| CI | `web-ext sign --channel listed` with an AMO JWT issuer + secret and the source ZIP (Publish Firefox, `publish-firefox.yml`). Setup: `docs/firefox-amo-setup.md`; listing text: `store/firefox/` | Edge Add-ons API v1.1: upload the package to the draft, then publish it to certification (`scripts/publish-edge.mjs`, the `edge` job); API key + client ID from Partner Center → Publish API. Setup: `docs/edge-add-ons-setup.md`; listing text: `store/edge/` |
 | Review | Automated plus possible human review; source upload needed only if code is minified/bundled in ways reviewers can't read (esbuild bundle → **probably yes**, upload the repo ZIP) | Hours to ~7 days |
 | Effort | ~half a day + ongoing manual testing | ~1–2 hours |
 

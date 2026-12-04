@@ -229,15 +229,18 @@ First its `safari-build` job, with no approval and no keys, makes the Xcode
 project and compiles the Mac and iOS apps unsigned
 (`scripts/upload-safari.mjs --compile-only`), so a broken Safari build stops
 the release before anything is approved or sent to a store. Signing needs the
-App Store Connect key, so the signed build happens later, in the `safari` job.
+App Store Connect key, so the signed build happens later, in **Publish
+Safari** (`.github/workflows/publish-safari.yml`), which the release starts.
 
-Its `safari` job (on a `macos-26` runner, after you approve it in the
-`release` environment) does everything Xcode's Archive and App Store
-Connect's Submit buttons do:
+Its `submit` job (on a `macos-26` runner, after its `check` finds no earlier
+version still in review and you approve its `approve` job in the
+`release-approval` environment) does everything Xcode's Archive and App
+Store Connect's Submit buttons do, from the version's tag:
 
 1. `npm run build:safari` makes the Xcode project for the tag's version.
-   The build number is the run number x 100 + the attempt, so a re-run
-   uploads a fresh build.
+   The build number is (1000 + the run number) x 100 + the attempt, so a
+   re-run uploads a fresh build, above every build the old single Release
+   workflow uploaded.
 2. [`scripts/upload-safari.mjs`](../scripts/upload-safari.mjs) archives the
    Mac and iOS apps, signs them for the App Store and uploads both.
    Signing is cloud-managed through the App Store Connect API key

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// submit-appstore.mjs — after the release workflow's `safari` job uploads
+// submit-appstore.mjs — after Publish Safari (publish-safari.yml) uploads
 // the Mac and iOS builds, this sends version X.Y.Z to App Review through the
 // App Store Connect API. Run by .github/workflows/release.yml; see
 // docs/safari.md ("Releases from GitHub Actions").

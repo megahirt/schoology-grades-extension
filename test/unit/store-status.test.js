@@ -89,6 +89,12 @@ describe('storeStatus and the report', () => {
     expect(blocking(r).map((x) => x.store)).toEqual(['Chrome']);
     expect(report(r)).toMatch(/Not safe to release yet: Chrome still couldn't be checked/);
   });
+  it('--store asks only that store', async () => {
+    const env = { CWS_SERVICE_ACCOUNT_JSON_B64: 'not base64 json', CWS_PUBLISHER_ID: 'p', CWS_EXTENSION_ID: ITEM, EDGE_API_KEY: 'k', EDGE_PRODUCT_ID: 'x', EDGE_CLIENT_ID: 'c' };
+    const r = await storeStatus({ env, only: ['edge'], fetchImpl: async () => { throw new Error('must not be called'); } });
+    expect(r.map((x) => [x.store, x.status])).toEqual([['Edge', 'unknown']]);
+    expect(blocking(r)).toEqual([]);
+  });
   it('all clear', () => {
     expect(report([{ store: 'Chrome', status: 'ready', text: '1.5.0 is live, nothing in review.' }]))
       .toBe('✅ Chrome: 1.5.0 is live, nothing in review.\n\nSafe to release: no store has a review in progress.');

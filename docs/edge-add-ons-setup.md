@@ -51,9 +51,10 @@ is by hand (§2), and the API settings (§3) only exist after it.
 
 ## 3. Let releases publish (after §2)
 
-Each `vX.Y.Z` release runs the `edge` job in
-[release.yml](../.github/workflows/release.yml). It waits for your approval
-(the `release` environment), then `scripts/publish-edge.mjs` uploads the
+Each `vX.Y.Z` release starts **Publish Edge**
+([publish-edge.yml](../.github/workflows/publish-edge.yml)). It waits for your
+approval (the `release-approval` environment), then, with the keys from the
+`release` environment, `scripts/publish-edge.mjs` uploads the
 release's ZIP into the Edge draft and **publishes** it, which sends it to
 certification with the notes for certification
 ([store/edge/certification-notes.txt](../store/edge/certification-notes.txt)
@@ -91,8 +92,8 @@ still succeeds.
 
 ## 4. Each release
 
-1. Tag and push as usual (`DEVELOPER.md` → Releasing) and approve the
-   `edge` job. Its log ends with `Submitted for certification`.
+1. Tag and push as usual (`DEVELOPER.md` → Releasing) and approve
+   Publish Edge's `approve` job. Its `submit` log ends with `Submitted for certification`.
 2. It goes live when certification passes (up to seven business days).
    Partner Center → the extension shows its progress.
 
@@ -106,8 +107,8 @@ environment, then click **Publish** in Partner Center.
   already guarantee that).
 - Only one submission can be in certification at a time. If the last one
   is still there, the job fails with `InProgressSubmission`; the new
-  package is already in the draft. Once that review is done, re-run the
-  `edge` job (or click **Publish** in Partner Center).
+  package is already in the draft. Once that review is done, re-run
+  Publish Edge's `submit` job (or click **Publish** in Partner Center).
 - Any other failure names the store's reason (`SubmissionValidationError`,
   `ModuleStateUnPublishable`, …) and what to fix in Partner Center.
 - Listing text and images can't be changed through the API; edit them in

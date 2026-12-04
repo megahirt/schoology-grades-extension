@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // publish-edge.mjs — upload a release ZIP to Microsoft Edge Add-ons and
-// publish it (Edge Add-ons Update REST API v1.1). Run by the release
-// workflow's `edge` job; see docs/edge-add-ons-setup.md.
+// publish it (Edge Add-ons Update REST API v1.1). Run by the
+// Publish Edge workflow (publish-edge.yml); see docs/edge-add-ons-setup.md.
 //
 //   node scripts/publish-edge.mjs <path/to/…-chrome.zip> [--version X.Y.Z] [--draft-only]
 //

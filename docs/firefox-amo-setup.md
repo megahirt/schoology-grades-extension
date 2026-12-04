@@ -14,7 +14,7 @@ desktop and Android, and keep it updated.
 Three things are different from Chrome and Edge:
 
 - **No hold after review.** A version goes live as soon as Mozilla
-  approves it. Your approval of the release's `firefox` job is the
+  approves it. Your approval of Publish Firefox's `approve` job is the
   go-live decision.
 - **Source code goes with every version.** The package is bundled, so
   reviewers rebuild it from the source ZIP and compare.
@@ -68,8 +68,8 @@ If something is unusable on the phone, either fix it first or leave
 
 ## 4. Let releases submit new versions (after §3)
 
-Each `vX.Y.Z` release runs the `firefox` job in
-[release.yml](../.github/workflows/release.yml). After your approval it
+Each `vX.Y.Z` release starts **Publish Firefox**
+([publish-firefox.yml](../.github/workflows/publish-firefox.yml)). After your approval it
 runs Mozilla's `web-ext sign --channel listed` with the release's Firefox
 ZIP and source ZIP. Until both secrets exist, the job prints `SKIPPED` and
 the release still succeeds.
@@ -90,7 +90,7 @@ the release still succeeds.
 ## 5. Each release
 
 1. Tag and push as usual (`DEVELOPER.md` → Releasing).
-2. Approve the `firefox` job **only when you want this version live on
+2. Approve Publish Firefox's `approve` job **only when you want this version live on
    Firefox**. There is no second click on Mozilla's side.
 3. The job finishes once the version is submitted; it doesn't wait for
    the review. Mozilla emails you when the version is approved.

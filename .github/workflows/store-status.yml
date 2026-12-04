@@ -1,17 +1,17 @@
 # Store status — can we release? Asks the Chrome Web Store, Firefox Add-ons
 # and the App Store whether an earlier version is still in review (or
-# approved and not out yet). Fails (red) while one is, so a release waits
-# for it; nothing is cancelled or changed. Edge can't be asked (its API has
-# no status): check Partner Center. If Edge is still reviewing, the release's
-# `edge` job fails at publish and can be re-run once that review is done.
+# approved and not out yet). Fails (red) while one is; nothing is cancelled
+# or changed. Edge can't be asked (its API has no status): check Partner
+# Center. If Edge is still reviewing, Publish Edge fails at publish and can
+# be re-run once that review is done.
 #
 #   gh workflow run store-status.yml --ref main [-f version=1.6.0]
 #
-# The release workflow runs the same check (its `stores` job) before
-# publishing anything. Uses the store keys in the `release` environment, so
-# each run waits for the owner's approval, and that environment must allow
-# main (Settings → Environments → release → Deployment branches and tags).
-# scripts/store-status.mjs.
+# Each publish-<store>.yml runs the same check for its own store before
+# asking for approval. Uses the store keys in the `release` environment
+# (no required reviewers, so it runs straight away); that environment must
+# allow main (Settings → Environments → release → Deployment branches and
+# tags). scripts/store-status.mjs.
 
 name: Store status
 

@@ -25,23 +25,29 @@
 #      safari-build — on macOS, makes the Xcode project and compiles the
 #                Mac and iOS apps unsigned, so a broken Safari build stops
 #                the release before any approval or upload (signing needs
-#                the App Store key, so the signed build stays in `safari`).
-#   3. stores  — no store is still reviewing an earlier version
-#                (scripts/store-status.mjs); else everything waits.
-#                Owner approval (the `release` environment).
-#   4. release — GitHub Release for the tag (generated notes + the zips),
-#                then redeploys the site (pages.yml) to show the version.
-#   5. chrome / edge / firefox / safari — store jobs. They run in the `release` environment
-#                (owner approval gate + store secrets). Each one submits
-#                for review and the version goes live once the store
-#                approves it. Chrome and Safari fail if their secrets go
-#                missing; Edge and Firefox skip, without failing, until
-#                theirs are set; see
-#                docs/release-plan.md. The `release` environment must allow
-#                tags matching v* (Settings → Environments → release →
-#                Deployment branches and tags), or these jobs can't start.
+#                the App Store key, so the signed build is Publish Safari's).
+#   3. release — GitHub Release for the tag (this version's notes + the
+#                zips), redeploys the site (pages.yml) to show the version,
+#                then starts the four store workflows with the version:
+#                publish-chrome.yml, publish-edge.yml, publish-firefox.yml,
+#                publish-safari.yml.
 #
-# A store failure never blocks the GitHub Release: the store jobs run after it.
+# Each store workflow is its own run: `check` (is that store still
+# reviewing an earlier version? no approval), `approve` (the owner, in the
+# `release-approval` environment), `submit` (keys from the `release`
+# environment). A busy store, a failed upload or a macOS runner that takes
+# hours holds back only that store, and each one re-runs on its own, or
+# runs by hand: gh workflow run publish-<store>.yml -f version=X.Y.Z.
+#
+# Environments (Settings → Environments):
+#   release          — the store keys. No required reviewers. Deployment
+#                      branches and tags: main and v*.
+#   release-approval — no secrets; the owner as required reviewer. The
+#                      store workflows stop before `approve` if it's
+#                      missing or has no reviewer.
+#
+# Nothing here needs approval: the build and the GitHub Release always
+# happen, and the stores follow.
 
 name: Release
 
@@ -153,7 +159,7 @@ jobs:
     # the Xcode project from this tag, Mac and iOS apps built unsigned
     # (scripts/upload-safari.mjs --compile-only). No secrets and no
     # environment. Archiving signs the apps with the App Store key, so the
-    # signed build and upload stay in the gated `safari` job.
+    # signed build and upload are in Publish Safari (publish-safari.yml).
     runs-on: macos-26
     needs: verify
     steps:
@@ -187,44 +193,9 @@ jobs:
       - name: Compile the Mac and iOS apps (unsigned)
         run: node scripts/upload-safari.mjs --compile-only
 
-  stores:
-    # Is any store still busy with an earlier version (in review, or
-    # approved and not out yet)? Then stop here, before the GitHub Release
-    # or any upload: the release waits for those reviews instead of
-    # replacing them. Once they're done, "Re-run failed jobs" carries on.
-    # scripts/store-status.mjs; the same check runs any time from the Store
-    # status workflow. Runs in the `release` environment (its store keys),
-    # so it waits for the owner's approval like the store jobs.
-    runs-on: ubuntu-latest
-    needs: verify
-    environment: release
-    steps:
-      - name: Check out
-        uses: actions/checkout@v7
-
-      - name: Set up Node 24
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-
-      - name: Ask each store whether a review is in progress
-        env:
-          CWS_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON_B64 }}
-          CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
-          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
-          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
-          EDGE_PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
-          EDGE_CLIENT_ID: ${{ vars.EDGE_CLIENT_ID }}
-          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
-          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
-          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
-          ASC_API_KEY_P8_B64: ${{ secrets.ASC_API_KEY_P8_B64 }}
-        run: node scripts/store-status.mjs --version "${{ needs.verify.outputs.version }}"
-
   release:
     runs-on: ubuntu-latest
-    needs: [verify, build, safari-build, stores]
+    needs: [verify, build, safari-build]
     permissions:
       contents: write   # create the Release
       actions: write    # start the Pages workflow
@@ -265,243 +236,17 @@ jobs:
       - name: Redeploy the site with the new version
         run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
 
-  chrome:
-    # Chrome Web Store (API v2, scripts/publish-chrome.mjs): uploads the
-    # release's Chrome ZIP and submits it for review as DEFAULT_PUBLISH, so a
-    # reviewed update goes live as soon as review passes; approving this job
-    # is the go-live decision. Runs in the `release` environment (owner
-    # approval). Needs the service account key and IDs
-    # (docs/chrome-web-store-setup.md §4).
-    runs-on: ubuntu-latest
-    needs: [verify, release]
-    environment: release
-    env:
-      VERSION: ${{ needs.verify.outputs.version }}
-    steps:
-      - name: Check out
-        uses: actions/checkout@v7
-
-      - name: Set up Node 24
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-
-      - name: Download release files
-        uses: actions/download-artifact@v8
-        with:
-          name: release-files
-          path: out
-
-      - name: Upload to the Chrome Web Store and submit for review
-        env:
-          CWS_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON_B64 }}
-          CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
-          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
-          CWS_PUBLISH_TYPE: DEFAULT_PUBLISH
-        run: node scripts/publish-chrome.mjs "out/schoology-grades-extension-${VERSION}-chrome.zip"
-
-
-  edge:
-    # Microsoft Edge Add-ons (Update REST API v1.1, scripts/publish-edge.mjs):
-    # uploads the release's Chrome ZIP (Edge takes it as is) into the
-    # product's draft, then publishes the draft, which sends it to
-    # certification with the notes for certification
-    # (store/edge/certification-notes.txt + this version's release notes).
-    # It goes live once certification passes, so approving this job is the
-    # go-live decision. If an earlier version is still in certification,
-    # the publish fails (InProgressSubmission) with the new package left in
-    # the draft: re-run the job once that review is done. Runs in the
-    # `release` environment (owner approval). Skips, without failing, until
-    # the API key and IDs are set (docs/edge-add-ons-setup.md §3).
-    runs-on: ubuntu-latest
-    needs: [verify, release]
-    environment: release
-    env:
-      VERSION: ${{ needs.verify.outputs.version }}
-    steps:
-      - name: Check Edge Add-ons settings
-        id: edge
-        # Secrets go in through env, never pasted into the script itself.
-        env:
-          EDGE_KEY: ${{ secrets.EDGE_API_KEY }}
-          EDGE_PRODUCT: ${{ vars.EDGE_PRODUCT_ID }}
-          EDGE_CLIENT: ${{ vars.EDGE_CLIENT_ID }}
+      - name: Start the four store workflows
+        # Each store is its own run (publish-<store>.yml): it checks that
+        # store, waits for the owner's approval, then uploads. One store
+        # failing or waiting never holds up the others, and each re-runs
+        # on its own.
         run: |
-          if [ -n "$EDGE_KEY" ] && [ -n "$EDGE_PRODUCT" ] && [ -n "$EDGE_CLIENT" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Check out
-        if: steps.edge.outputs.configured == 'true'
-        uses: actions/checkout@v7
-
-      - name: Set up Node 24
-        if: steps.edge.outputs.configured == 'true'
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-
-      - name: Download release files
-        if: steps.edge.outputs.configured == 'true'
-        uses: actions/download-artifact@v8
-        with:
-          name: release-files
-          path: out
-
-      - name: Upload to Edge Add-ons and publish for certification
-        if: steps.edge.outputs.configured == 'true'
-        env:
-          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
-          EDGE_PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
-          EDGE_CLIENT_ID: ${{ vars.EDGE_CLIENT_ID }}
-        run: node scripts/publish-edge.mjs "out/schoology-grades-extension-${VERSION}-chrome.zip" --version "$VERSION"
-
-      - name: Skip (not set up yet)
-        if: steps.edge.outputs.configured != 'true'
-        run: |
-          echo "SKIPPED: Edge Add-ons submission. Set the EDGE_API_KEY secret and the EDGE_PRODUCT_ID and EDGE_CLIENT_ID variables (docs/edge-add-ons-setup.md); not a failure."
-
-  firefox:
-    # addons.mozilla.org (web-ext sign, Mozilla's own tool): submits the
-    # release's Firefox ZIP as a new LISTED version, with the source ZIP
-    # that reviewers rebuild from. AMO has no "wait after review" state: the
-    # version goes live once Mozilla approves it, so the owner's approval of
-    # this job (the `release` environment) is the go-live decision. Skips,
-    # without failing, until the API keys are set
-    # (docs/firefox-amo-setup.md §4). The listing itself is made by hand
-    # first (§3); this job only adds versions to it.
-    runs-on: ubuntu-latest
-    needs: [verify, release]
-    environment: release
-    env:
-      VERSION: ${{ needs.verify.outputs.version }}
-    steps:
-      - name: Check addons.mozilla.org settings
-        id: amo
-        # Secrets go in through env, never pasted into the script itself.
-        env:
-          AMO_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
-          AMO_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-        run: |
-          if [ -n "$AMO_ISSUER" ] && [ -n "$AMO_SECRET" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Check out
-        if: steps.amo.outputs.configured == 'true'
-        uses: actions/checkout@v7
-
-      - name: Set up Node 24
-        if: steps.amo.outputs.configured == 'true'
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        if: steps.amo.outputs.configured == 'true'
-        run: npm ci
-
-      - name: Download release files
-        if: steps.amo.outputs.configured == 'true'
-        uses: actions/download-artifact@v8
-        with:
-          name: release-files
-          path: out
-
-      - name: Submit to addons.mozilla.org
-        if: steps.amo.outputs.configured == 'true'
-        env:
-          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
-          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-        # --approval-timeout 0: submit and finish; don't wait for the review.
-        # Release notes = this version's section of RELEASE_NOTES.md, as
-        # plain text (the same as the App Store's What's New).
-        run: |
-          mkdir -p amo-package
-          unzip -q "out/schoology-grades-extension-${VERSION}-firefox.zip" -d amo-package
-          node scripts/release-notes.mjs --version "$VERSION" --format amo > amo-metadata.json
-          npx web-ext sign \
-            --source-dir amo-package \
-            --artifacts-dir amo-artifacts \
-            --channel listed \
-            --upload-source-code "out/schoology-grades-extension-${VERSION}-source.zip" \
-            --amo-metadata amo-metadata.json \
-            --approval-timeout 0 \
-            --no-input
-
-      - name: Skip (not set up yet)
-        if: steps.amo.outputs.configured != 'true'
-        run: |
-          echo "SKIPPED: addons.mozilla.org submission. Set the AMO_JWT_ISSUER and AMO_JWT_SECRET secrets (docs/firefox-amo-setup.md); not a failure."
-
-  safari:
-    # App Store (scripts/upload-safari.mjs + scripts/submit-appstore.mjs): on
-    # a macOS runner, builds the Xcode project for this tag, archives the Mac
-    # and iOS apps, signs them with cloud-managed signing through the App
-    # Store Connect API key (no certificates stored), uploads both, then
-    # submits version X.Y.Z for review. It is released automatically once
-    # Apple approves it, so approving this job is the go-live decision.
-    # Build number = run number x 100 + attempt, so re-running the job
-    # uploads a fresh build. "What's New" = this version's section of
-    # RELEASE_NOTES.md, as plain text. Re-running the job after a
-    # failure is safe. Needs the App Store Connect key and APPLE_TEAM_ID
-    # (docs/safari.md, "Releases from GitHub Actions").
-    runs-on: macos-26
-    needs: [verify, release]
-    environment: release
-    env:
-      VERSION: ${{ needs.verify.outputs.version }}
-    steps:
-      - name: Build number (run number x 100 + attempt)
-        run: |
-          echo "BUILD_NUMBER=$(( ${{ github.run_number }} * 100 + ${{ github.run_attempt }} ))" >> "$GITHUB_ENV"
-
-      - name: Check out
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Use the newest Xcode on the runner
-        run: |
-          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
-          [ -n "$XCODE" ] && sudo xcode-select -s "$XCODE"
-          xcodebuild -version
-
-      - name: Set up Node 24
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: |
-          npm ci
-          npx playwright install chromium
-
-      - name: Build the Xcode project
-        env:
-          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
-          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-        run: npm run build:safari
-
-      - name: Archive, sign and upload the Mac and iOS apps
-        env:
-          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
-          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
-          ASC_API_KEY_P8_B64: ${{ secrets.ASC_API_KEY_P8_B64 }}
-        run: node scripts/upload-safari.mjs
-
-      - name: Submit for App Review
-        env:
-          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
-          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
-          ASC_API_KEY_P8_B64: ${{ secrets.ASC_API_KEY_P8_B64 }}
-        run: |
-          export WHATS_NEW="$(node scripts/release-notes.mjs --version "$VERSION" --format appstore)"
-          node scripts/submit-appstore.mjs --version "$VERSION" --build "$BUILD_NUMBER"
+          for store in chrome edge firefox safari; do
+            gh workflow run "publish-$store.yml" --repo "$GITHUB_REPOSITORY" --ref main -f version="$VERSION"
+          done
+          {
+            echo "## Store workflows started for $VERSION"
+            echo
+            echo "Publish Chrome, Publish Edge, Publish Firefox and Publish Safari each check their store, then wait for approval in their own run (Actions tab)."
+          } >> "$GITHUB_STEP_SUMMARY"
