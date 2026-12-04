@@ -137,7 +137,7 @@ allow. Decided per-store names:
 | Apple subtitle | 30 chars | "For students and parents" (24) |
 | Safari containing app / extension display name | Short is better (Home Screen, Safari toolbar) | "Grades Dashboard" |
 | `manifest.json` `name` (Chrome, Edge, Firefox) | Chrome allows 75 | Full name. Check the Edge and AMO limits at listing time; AMO may cap names at 50, so fall back to the 30-char form there |
-| `manifest.json` `action.default_title` and short display | — | "Grades Dashboard" (and add `short_name`) |
+| `manifest.json` `action.default_title` and short display | — | "Grades Dashboard" (no `short_name`: Edge and Chrome want 12 characters or fewer) |
 
 Changing `manifest.json` `name` from today's "Schoology Dashboard" is a
 small code change for Phase 1. The dev build's "(Dev)" suffix keeps
