@@ -27,7 +27,7 @@ export const BROWSER = process.env.BROWSER || 'chrome';
 // half-applied update and hangs at start under geckodriver.
 const BROWSER_VERSION = process.env.BROWSER_VERSION || '';
 export const HAS_WEB_BUILD = existsSync(path.join(WEB_EXT, 'background.js'));
-const HAS_PLAYWRIGHT_WEBKIT = BROWSER !== 'iphone' || await import('playwright').then(({ webkit }) => existsSync(webkit.executablePath())).catch(() => false);
+const HAS_PLAYWRIGHT_WEBKIT = BROWSER !== 'iphone' || await import('@playwright/test').then(({ webkit }) => existsSync(webkit.executablePath())).catch(() => false);
 
 // The DEV footer's build stamp of dist-web/ ("11/21 19:48", formatted as
 // dashboard-view.js does). A panel with another stamp is a real extension

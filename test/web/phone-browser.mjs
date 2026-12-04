@@ -10,7 +10,7 @@
 // The suite is written for webdriverio. phoneBrowser() returns an object with
 // the part of webdriverio's browser API the suite uses, run by Playwright, so
 // the test files are the same for every browser.
-import { devices, webkit } from 'playwright';
+import { devices, webkit } from '@playwright/test';
 
 // The newest iPhone in Playwright's device list (or PHONE=… to pick one).
 export const PHONE = process.env.PHONE || 'iPhone 17';
