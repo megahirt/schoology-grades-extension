@@ -109,7 +109,6 @@ async function main() {
   manifest.version = releaseVersion();
   if (isDev) {
     manifest.name = 'Grades Dashboard (Dev)';
-    manifest.short_name = 'Grades Dashboard (Dev)';
     // Build stamp, so a running dev build can be identified (version_name is
     // display-only; Chrome and Safari keep using `version`).
     manifest.version_name = `${manifest.version}-dev.${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}`;
