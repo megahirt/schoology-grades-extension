@@ -4,6 +4,9 @@
 // screenshots (site/img/, made by `npm run site:screenshots` from made-up
 // students) plus two promo tiles drawn here:
 //   screenshot-1..5.png        1280×800 (the store's required size)
+//   screenshot-6.png           1280×800: the print sheet as paper on a desk
+//                              (Chrome takes 5 screenshots; Edge, Firefox
+//                              and the Mac App Store take more)
 //   store-icon-128.png         store icon: the logo at 96×96 inside 16px of
 //                              transparent padding (Chrome's icon guidelines)
 //   promo-small-440x280.png    small promo tile (required)
@@ -19,6 +22,7 @@ import { chromium } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { deskBackground, sheet } from './paper-scene.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const IMG = path.join(ROOT, 'site/img');
@@ -52,6 +56,21 @@ async function render(name, w, h, html, { transparent = false, dir = OUT } = {})
 for (const [i, name] of SHOTS.entries()) {
   await render(`screenshot-${i + 1}.png`, 1280, 800,
     page0(1280, 800, `<img src="${dataUrl(`${name}.png`)}" style="display:block;width:1280px;height:800px">`));
+}
+
+// Screenshot 6: the print sheet as paper on a desk, with a short caption.
+{
+  const W = 1280, H = 800, SW = 560;
+  await render('screenshot-6.png', W, H, page0(W, H, `
+    <div class="words">
+      <div class="head">Print it, check it off</div>
+      <div class="sub">Missing work and what's due, each with a box to tick. One sheet, for the fridge or a binder.</div>
+    </div>
+    ${sheet(dataUrl('print-sheet.png'), SW, { angle: 2, style: 'right:110px;top:38px' })}`, `
+    body { background: ${deskBackground()}; position: relative; }
+    .words { position: absolute; left: 70px; top: 0; bottom: 0; width: 470px; display: flex; flex-direction: column; justify-content: center; color: #2b1d0e; }
+    .head { font-size: 50px; font-weight: 700; letter-spacing: -1px; line-height: 1.1; }
+    .sub { font-size: 23px; line-height: 1.4; margin-top: 20px; color: #4a3520; }`));
 }
 
 // Store icon: the logo at 96×96, centred, on a transparent 128×128.

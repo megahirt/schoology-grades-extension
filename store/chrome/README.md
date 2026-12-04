@@ -53,7 +53,7 @@ Grades Dashboard is an independent project. It is not made, endorsed or supporte
 | Category | Education |
 | Language | English (United States) |
 | Store icon | `store-icon-128.png` (128×128: the logo at 96×96 with 16px of transparent padding, per Chrome's icon guidelines) |
-| Screenshots | `screenshot-1.png` … `screenshot-5.png` (1280×800, in this order) |
+| Screenshots | `screenshot-1.png` … `screenshot-5.png` (1280×800, in this order; Chrome takes 5, so `screenshot-6.png` is for Edge, Firefox and the Mac App Store) |
 | Small promo tile | `promo-small-440x280.png` |
 | Marquee promo tile (optional) | `promo-marquee-1400x560.png` |
 | Official URL | none (needs a verified domain; skip) |
@@ -68,6 +68,7 @@ Screenshots (all made-up students, the Rivera family):
 3. `screenshot-3.png`: Sam's own view: what to finish first.
 4. `screenshot-4.png`: a class's grade over the quarter.
 5. `screenshot-5.png`: personal records.
+6. `screenshot-6.png`: the print sheet as a sheet of paper on a desk (not for Chrome).
 
 ## Privacy practices tab
 
