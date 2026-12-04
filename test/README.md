@@ -10,8 +10,9 @@ Playwright extension tests. All commands run from the repo root.
 > **Browsers:** there are two browser suites.
 >
 > - **Features** (`test/web/`): the extension's own code, built as a web
->   app, runs in **Safari, Chrome and Firefox**, driven by webdriverio. CI
->   runs all three. See "Web feature suite" below.
+>   app, runs in **Safari, Chrome and Firefox**, driven by webdriverio, and
+>   on an **iPhone** (Playwright's WebKit with its iPhone profile). CI runs
+>   all four. See "Web feature suite" below.
 > - **Extension wiring** (`test/e2e/`): the real extension in **Chromium
 >   and Firefox** via Playwright, locally and in CI. A few tests of what only
 >   the real extension has. See "Extension wiring tests" below.
@@ -28,6 +29,7 @@ npm run build:web     # dist-web/: the web build the feature suite runs
 npm run test:web      # feature suite in Chrome (headless)
 npm run test:safari   # feature suite in Safari (macOS)
 npm run test:web:firefox   # feature suite in Firefox (CI runs it; locally optional)
+npm run test:iphone   # feature suite on an iPhone (Playwright WebKit)
 npm run build:dev && npm run build:firefox   # the two DEV builds Playwright loads
 npm run test:e2e  # extension wiring (test/e2e/), Chromium + Firefox
 npx playwright test --project=chromium   # one browser only
@@ -97,7 +99,7 @@ passes and proves the harness works.
 
 ## Web feature suite (`test/web/`, webdriverio)
 
-The features are tested once, in three browsers. `npm run build:web` builds
+The features are tested once, in three browsers and on an iPhone. `npm run build:web` builds
 the extension's real code as a web app in `dist-web/` (never published,
 gitignored). The extension APIs it calls are stood in for by
 `test/web-harness/browser-shim.js`, in the page. The mock server serves
@@ -111,6 +113,7 @@ npm run build:web
 npm run test:web           # Chrome, headless
 npm run test:web:firefox   # Firefox, headless
 npm run test:safari        # Safari (macOS); see the setup below
+npm run test:iphone        # an iPhone (Playwright WebKit); see below
 ```
 
 If `dist-web/` is missing, the suite skips and says to build it.
@@ -134,6 +137,26 @@ BROWSER_VERSION=stable npm run test:web:firefox
 ```
 
 CI does the same, so its Firefox is a known stable build.
+
+**On an iPhone (`BROWSER=iphone`):** Playwright's WebKit (Mobile Safari's
+engine) with Playwright's iPhone profile (`PHONE=…` picks another; default
+iPhone 17): the iPhone's screen, touch and user agent, and its zoom, so a
+mock Schoology page is laid out about 980 px wide and zoomed out, as on a
+real iPhone, and the panel draws its phone layout. The test files are the
+same: `test/web/phone-browser.mjs` gives Playwright the part of
+webdriverio's API the suite uses. Real clicks are taps there. Needs
+`npx playwright install webkit` once (the suite skips and says so
+otherwise). What it is not:
+
+- Not Safari itself: no address bar, and not the real extension. The
+  phone-only check (`in-page panel on a phone`, in `panel.web.mjs`) runs
+  only here; the desktop-window panel checks (window sizes, docking) skip
+  here.
+- Not the iOS Simulator. safaridriver can drive Safari in the Simulator in
+  principle (`platformName: 'iOS'`, `safari:useSimulator`), but with
+  Xcode 27.2 and an iOS 27.2 simulator it offers no session ("Could not
+  find any session hosts that match the requested capabilities"), even
+  with Remote Automation set in the simulator. Tried and left out.
 
 **Safari setup:** once, Safari → Settings → Developer → "Allow remote
 automation", and run `sudo safaridriver --enable`. Then:

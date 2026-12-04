@@ -6,6 +6,9 @@
 //   npm run test:web            Chrome (headless)
 //   npm run test:web:firefox    Firefox (headless)
 //   npm run test:safari         Safari (macOS; safaridriver)
+//   npm run test:iphone         an iPhone: Playwright's WebKit with its
+//                               iPhone profile, through the small webdriverio
+//                               stand-in in phone-browser.mjs
 // One browser session per test file. A session/driver error (never a failed
 // assertion) is retried once in a fresh session, and the retry is logged.
 import { execFile } from 'node:child_process';
@@ -24,6 +27,7 @@ export const BROWSER = process.env.BROWSER || 'chrome';
 // half-applied update and hangs at start under geckodriver.
 const BROWSER_VERSION = process.env.BROWSER_VERSION || '';
 export const HAS_WEB_BUILD = existsSync(path.join(WEB_EXT, 'background.js'));
+const HAS_PLAYWRIGHT_WEBKIT = BROWSER !== 'iphone' || await import('@playwright/test').then(({ webkit }) => existsSync(webkit.executablePath())).catch(() => false);
 
 // The DEV footer's build stamp of dist-web/ ("11/21 19:48", formatted as
 // dashboard-view.js does). A panel with another stamp is a real extension
@@ -43,8 +47,15 @@ const WEB_STAMP = HAS_WEB_BUILD ? webBuildStamp() : '';
 export function skipReason() {
   if (!HAS_WEB_BUILD) return 'no dist-web/: run npm run build:web first';
   if (BROWSER === 'safari' && process.platform !== 'darwin') return 'Safari runs only on macOS';
+  if (BROWSER === 'iphone' && !HAS_PLAYWRIGHT_WEBKIT) return 'no Playwright WebKit: run npx playwright install webkit';
   return false;
 }
+
+// Tests that need a desktop window (its size set, docking beside the page)
+// skip on a phone with this reason.
+export const NOT_ON_PHONE = BROWSER === 'iphone' ? 'needs a desktop window, which a phone does not have' : false;
+// Tests of the phone layout run only on BROWSER=iphone.
+export const ONLY_ON_PHONE = BROWSER === 'iphone' ? false : 'phone layout: runs with BROWSER=iphone (npm run test:iphone)';
 
 export function capabilitiesFor(browser) {
   switch (browser) {
@@ -57,7 +68,7 @@ export function capabilitiesFor(browser) {
     case 'safari':
       return { browserName: 'safari' };
     default:
-      throw new Error(`unknown BROWSER ${browser} (chrome, firefox or safari)`);
+      throw new Error(`unknown BROWSER ${browser} (chrome, firefox, safari or iphone)`);
   }
 }
 
@@ -132,28 +143,38 @@ export async function readyWindow(browser) {
   return handle;
 }
 
-async function attempt(fn, opts, n) {
+// A browser session: webdriverio's, or on BROWSER=iphone the stand-in in
+// phone-browser.mjs.
+async function startBrowser() {
+  if (BROWSER === 'iphone') {
+    const { phoneBrowser } = await import('./phone-browser.mjs');
+    return phoneBrowser();
+  }
   const { remote } = await import('webdriverio');
   // WebDriver classic in every browser (Safari has nothing else): with
   // WebDriver BiDi, webdriverio's execute never answers in a window the page
   // opened (window.open, as the print page is), seen in Chrome.
   const capabilities = { 'wdio:enforceWebDriverClassic': true, ...capabilitiesFor(BROWSER), ...(BROWSER_VERSION && { browserVersion: BROWSER_VERSION }) };
+  // No retries inside webdriverio: withSession's one logged retry is the
+  // only one, and a hung session start fails within a minute. Note that
+  // connectionRetryTimeout also caps EVERY WebDriver command at 60 s.
+  return remote({
+    logLevel: 'error',
+    connectionRetryCount: 0,
+    connectionRetryTimeout: 60_000,
+    capabilities,
+  });
+}
+
+async function attempt(fn, opts, n) {
   const mock = await startServer(0, { webExt: WEB_EXT, delayMs: opts.delayMs || 0 });
   // Use localhost (not 127.0.0.1): the DEV build's host permission and
   // content-script match are for localhost.
   const base = `http://localhost:${mock.port}`;
   let browser;
   try {
-    // No retries inside webdriverio: withSession's one logged retry is the
-    // only one, and a hung session start fails within a minute. Note that
-    // connectionRetryTimeout also caps EVERY WebDriver command at 60 s.
     try {
-      browser = await remote({
-        logLevel: 'error',
-        connectionRetryCount: 0,
-        connectionRetryTimeout: 60_000,
-        capabilities,
-      });
+      browser = await startBrowser();
       await readyWindow(browser);
     } catch (e) {
       // webdriver rewrites session-start failures into plain Errors ("Unable
