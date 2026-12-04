@@ -7,6 +7,25 @@ becomes the What's new note the extension shows once after updating, the
 App Store's What's New, the Firefox release notes and the top of the
 GitHub release. Format: `scripts/release-notes.mjs`.
 
+## 1.8.0 — December 4, 2026
+
+### ✨ New
+
+- 🌶️ **Hot off the press** shows every grade from the past week, newest first, with how long ago it came in. It replaces Doing well and Not so good.
+- 🔥 An A or A+ gets a 🔥, a grade below your passing grade shows in red with a 😮, and grades at your "doing well" level show in green.
+- 🏖️ The week skips school breaks, so the Monday after a holiday still shows the grades from before it.
+- ⏰ Due soon fits each item on one line, and work due today counts down in hours, then minutes.
+- ⚡ Refreshing is faster for families with more than one child: every child's grades are read at once, and the child on screen shows first.
+- 🚪 When you're signed out of Schoology, the dashboard shows a Log in link instead of old grades.
+- 🎉 Celebrations and the progress-bar rocket play a little longer.
+
+### 🛠️ Fixed
+
+- ✅ Finished quizzes and tests no longer show as Overdue.
+- 🔒 Switching child in another Schoology tab during a refresh can no longer mix up one child's work with another's.
+- 📶 When Schoology is busy for a moment, work you turned in no longer shows as Overdue.
+- 🐢 Opening Schoology pages refreshes at most once an hour, so Schoology switches between your children less often.
+
 ## 1.7.0 — November 22, 2026
 
 ### ✨ New
