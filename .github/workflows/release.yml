@@ -18,7 +18,10 @@
 #
 # Jobs:
 #   1. verify  — tag is vX.Y.Z (no leading zeros), its commit is on main,
-#                and RELEASE_NOTES.md has a section for the version.
+#                RELEASE_NOTES.md has a section for the version, and CI's
+#                `test` and `safari` jobs passed on that commit (pull
+#                requests don't wait for Safari; a release does).
+#                .github/scripts/ci-passed.sh
 #   2. build   — lint + unit tests, then Chrome/Edge, Firefox and Safari
 #                builds stamped with the version, zipped, plus a ZIP of the
 #                source (Mozilla's reviewers rebuild from it), with SHA256SUMS.
@@ -66,6 +69,10 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    # checks: read, to read CI's results on the tagged commit.
+    permissions:
+      contents: read
+      checks: read
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -92,6 +99,14 @@ jobs:
 
       - name: Check RELEASE_NOTES.md has this version's notes
         run: node scripts/release-notes.mjs --version "${GITHUB_REF_NAME#v}" --format check
+
+      # Pull requests merge without waiting for Safari (macOS runners are
+      # slow and sometimes flaky), so the release checks it here: CI's
+      # `test` and `safari` jobs must have passed on this exact commit.
+      - name: Check CI passed on this commit, Safari included
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/ci-passed.sh "$GITHUB_SHA" test safari
 
   build:
     runs-on: ubuntu-latest
