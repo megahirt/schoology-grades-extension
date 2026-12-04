@@ -161,8 +161,20 @@ git push origin v1.4.0
 3. Creates the GitHub Release (the release notes, ZIPs, checksums and the
    merged PRs).
 4. Redeploys the site so it shows the new version.
-5. Runs the store uploads behind the `release` environment's approval gate.
-   They skip until their secrets and upload steps exist. Chrome is
+5. Starts four store workflows, one per store: **Publish Chrome**,
+   **Publish Edge**, **Publish Firefox** and **Publish Safari**
+   (`.github/workflows/publish-<store>.yml`). Each is its own run with three
+   jobs: `check` (is that store still reviewing an earlier version? no
+   approval), `approve` (your approval, in the `release-approval`
+   environment), and `submit` (the upload, with the keys from the `release`
+   environment). A busy store or a failed upload holds back only that
+   store; re-run its job, or start it by hand:
+
+   ```bash
+   gh workflow run publish-firefox.yml --ref main -f version=1.8.0
+   ```
+
+   Edge and Firefox skip, without failing, until their keys are set. Chrome is
    submitted for review and goes live once Google approves it. Firefox is
    the same: approving its job sends the version live once Mozilla approves
    it ([docs/firefox-amo-setup.md](docs/firefox-amo-setup.md)). Safari too:
@@ -180,14 +192,23 @@ gh workflow run store-status.yml --ref main
 ```
 
 It reports each store and goes red while one is busy. It never cancels a
-review: the next release waits for it. The release workflow runs the same
-check ([`scripts/store-status.mjs`](scripts/store-status.mjs)) as its
-`stores` job, before the GitHub Release or any upload, so a tag pushed too
-early stops there; re-run its failed jobs once the review is done. Edge's API
-can't report reviews, so check Partner Center; if Edge is still reviewing,
-the `edge` job fails at publish and can be re-run once it's done. The
-check uses the `release` environment's keys, so each run waits for
-approval, and that environment must allow `main` as well as `v*` tags.
+review: the next release waits for it. Each store workflow runs the same
+check ([`scripts/store-status.mjs`](scripts/store-status.mjs) `--store
+<store>`) as its `check` job, before asking for approval, so a store that's
+still busy stops there on its own; re-run its `check` once the review is
+done. Edge's API can't report reviews, so check Partner Center; if Edge is
+still reviewing, Publish Edge fails at publish and its `submit` can be
+re-run once it's done.
+
+Two environments (Settings → Environments):
+
+| Environment | Holds | Required reviewers | Deployment branches and tags |
+|---|---|---|---|
+| `release` | the store keys | none, so checks run straight away | `main` and `v*` |
+| `release-approval` | nothing | the owner | any |
+
+The store workflows refuse to go past `check` if `release-approval` is
+missing or has no required reviewer.
 
 Local builds use the newest `vX.Y.Z` tag, or `0.0.0` if there is none. Set
 `RELEASE_VERSION=1.4.0` to override. The full plan, including stores,

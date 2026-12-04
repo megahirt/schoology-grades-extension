@@ -1,0 +1,144 @@
+# Publish Safari — sends one released version to the App Store (Mac and
+# iPhone/iPad).
+#
+# Started by the Release workflow once the GitHub Release exists, or by hand
+# (Actions → Publish Safari → Run workflow, with the version) to send or
+# re-send just this store. The apps are built from the version's tag
+# (vX.Y.Z), so the App Store gets the released code.
+#
+#   gh workflow run publish-safari.yml --ref main -f version=1.8.0
+#
+# Jobs (each re-runs on its own):
+#   1. check   — the Release exists, and the App Store isn't still
+#                reviewing an earlier version on either platform
+#                (scripts/store-status.mjs --store safari). Busy: it fails
+#                here, and only Safari waits. No approval.
+#   2. approve — the owner's approval (the `release-approval` environment,
+#                no secrets). The version is released automatically once
+#                Apple approves it, so approving here is the go-live
+#                decision.
+#   3. submit  — on a macOS runner: builds the Xcode project from the tag,
+#                archives the Mac and iOS apps, signs them with cloud-managed
+#                signing through the App Store Connect API key (no
+#                certificates stored), uploads both, then submits version
+#                X.Y.Z for review with this version's release notes as
+#                What's New (scripts/upload-safari.mjs,
+#                scripts/submit-appstore.mjs). Keys from the `release`
+#                environment (docs/safari.md, "Releases from GitHub
+#                Actions"). macOS runners can be scarce: if this job waits a
+#                long time for one, nothing else waits with it.
+#
+# Build number = (1000 + run number) x 100 + attempt: unique for every
+# upload, re-runs included, and above every build the old Release workflow
+# uploaded (run number x 100 + attempt).
+
+name: Publish Safari
+run-name: Publish Safari ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Released version to publish, e.g. 1.8.0 (its GitHub Release must exist)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-safari-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      actions: read   # read the release-approval environment's rules
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Check the version, its Release and the approval gate
+        run: .github/scripts/publish-preflight.sh
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Is the App Store still reviewing an earlier version?
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_P8_B64: ${{ secrets.ASC_API_KEY_P8_B64 }}
+        run: node scripts/store-status.mjs --store safari --version "$VERSION"
+
+  approve:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: release-approval
+    steps:
+      - name: Approved
+        run: echo "Approved for App Store, version ${{ inputs.version }}."
+
+  submit:
+    needs: approve
+    runs-on: macos-26
+    environment: release
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Build number ((1000 + run number) x 100 + attempt)
+        run: |
+          echo "BUILD_NUMBER=$(( (1000 + ${{ github.run_number }}) * 100 + ${{ github.run_attempt }} ))" >> "$GITHUB_ENV"
+
+      - name: Check out the version's tag
+        uses: actions/checkout@v7
+        with:
+          ref: v${{ inputs.version }}
+          fetch-depth: 0
+
+      - name: Use the newest Xcode on the runner
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          [ -n "$XCODE" ] && sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npx playwright install chromium
+
+      - name: Build the Xcode project
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: npm run build:safari
+
+      - name: Archive, sign and upload the Mac and iOS apps
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_P8_B64: ${{ secrets.ASC_API_KEY_P8_B64 }}
+        run: node scripts/upload-safari.mjs
+
+      - name: Submit for App Review
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_P8_B64: ${{ secrets.ASC_API_KEY_P8_B64 }}
+        run: |
+          export WHATS_NEW="$(node scripts/release-notes.mjs --version "$VERSION" --format appstore)"
+          node scripts/submit-appstore.mjs --version "$VERSION" --build "$BUILD_NUMBER"

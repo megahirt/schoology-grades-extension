@@ -1,0 +1,101 @@
+# Publish Chrome — sends one released version to the Chrome Web Store.
+#
+# Started by the Release workflow once the GitHub Release exists, or by hand
+# (Actions → Publish Chrome → Run workflow, with the version) to send or
+# re-send just this store. It uses the files attached to that GitHub
+# Release, so the store gets exactly what was released.
+#
+#   gh workflow run publish-chrome.yml --ref main -f version=1.8.0
+#
+# Jobs (each re-runs on its own):
+#   1. check   — the Release exists, and the Chrome Web Store isn't still
+#                reviewing an earlier version (scripts/store-status.mjs
+#                --store chrome). Busy: it fails here, and only Chrome
+#                waits. No approval.
+#   2. approve — the owner's approval (the `release-approval` environment,
+#                no secrets). Approving is the go-live decision.
+#   3. submit  — uploads the Chrome ZIP and submits it for review as
+#                DEFAULT_PUBLISH, so it goes live as soon as review passes
+#                (scripts/publish-chrome.mjs). Keys from the `release`
+#                environment (docs/chrome-web-store-setup.md §4).
+
+name: Publish Chrome
+run-name: Publish Chrome ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Released version to publish, e.g. 1.8.0 (its GitHub Release must exist)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-chrome-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      actions: read   # read the release-approval environment's rules
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Check the version, its Release and the approval gate
+        run: .github/scripts/publish-preflight.sh
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Is the Chrome Web Store still reviewing an earlier version?
+        env:
+          CWS_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON_B64 }}
+          CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+        run: node scripts/store-status.mjs --store chrome --version "$VERSION"
+
+  approve:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: release-approval
+    steps:
+      - name: Approved
+        run: echo "Approved for Chrome Web Store, version ${{ inputs.version }}."
+
+  submit:
+    needs: approve
+    runs-on: ubuntu-latest
+    environment: release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Download the Chrome ZIP from the GitHub Release
+        run: gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "*-${VERSION}-chrome.zip" --dir out
+
+      - name: Upload to the Chrome Web Store and submit for review
+        env:
+          CWS_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON_B64 }}
+          CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_PUBLISH_TYPE: DEFAULT_PUBLISH
+        run: node scripts/publish-chrome.mjs "out/schoology-grades-extension-${VERSION}-chrome.zip"

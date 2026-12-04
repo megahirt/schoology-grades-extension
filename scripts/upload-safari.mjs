@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // upload-safari.mjs — archive the Mac and iOS apps from the Xcode project
 // that `npm run build:safari` made, sign them for the App Store, and upload
-// them to App Store Connect. Run by the release workflow's `safari` job on a
+// them to App Store Connect. Run by Publish Safari (publish-safari.yml) on a
 // macOS runner; also works on a Mac. See docs/safari.md.
 //
 //   node scripts/upload-safari.mjs [--platforms macOS,iOS] [--no-upload | --compile-only]

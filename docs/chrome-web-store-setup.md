@@ -78,14 +78,16 @@ that is the `CWS_EXTENSION_ID` secret value for CI (below).
 
 ## 4. CI upload (service account, API v2)
 
-On every `vX.Y.Z` tag, the release workflow's `chrome` job runs after the
-GitHub Release is made, in the `release` environment, so it waits for the
-owner's approval. It runs `scripts/publish-chrome.mjs`, which:
+On every `vX.Y.Z` tag, the release workflow starts **Publish Chrome**
+(`.github/workflows/publish-chrome.yml`) once the GitHub Release is made. It
+checks the store isn't still reviewing an earlier version, waits for the
+owner's approval (the `release-approval` environment), then, with the keys
+from the `release` environment, runs `scripts/publish-chrome.mjs`, which:
 
 1. signs in as a Google **service account**;
 2. uploads the release's `…-chrome.zip` (Chrome Web Store API v2);
 3. submits it for review as **`DEFAULT_PUBLISH`**: once review passes, the
-   update goes live by itself. Approving the `chrome` job is the go-live
+   update goes live by itself. Approving Publish Chrome's `approve` job is the go-live
    decision. (Set `CWS_PUBLISH_TYPE: STAGED_PUBLISH` in
    `.github/workflows/release.yml` to wait for a **Publish** click in the
    Developer Dashboard instead.)

@@ -4,15 +4,17 @@
 // release waits for those to finish; this never cancels or removes a
 // review.
 //
-//   node scripts/store-status.mjs [--version 1.6.0]
+//   node scripts/store-status.mjs [--version 1.6.0] [--store chrome]
 //
 // Exit 0: no store is busy, release away. Exit 1: a store is still busy
 // (or couldn't be asked): wait and run it again. --version is the version
 // about to be released: that version already in review (a re-run of the
-// same release) doesn't count as busy.
+// same release) doesn't count as busy. --store (chrome, edge, firefox or
+// safari) asks only that store: each store's publish workflow checks its
+// own store, so one busy store holds back only itself.
 //
 // Run by .github/workflows/store-status.yml (any time, by hand) and by the
-// release workflow's `stores` job before anything is published. Uses the
+// `check` job of each publish-<store>.yml before its upload. Uses the
 // same store keys as the release jobs, from the environment; a store
 // without its keys is reported as not set up and doesn't block.
 //   Chrome:  CWS_SERVICE_ACCOUNT_JSON_B64, CWS_PUBLISHER_ID, CWS_EXTENSION_ID
@@ -25,7 +27,7 @@
 //            report a submission's state, so it is never "busy" here. The
 //            release's publish call is refused while a review is in
 //            progress (InProgressSubmission), leaving the new package in the
-//            draft; the `edge` job is re-run once the review is done.
+//            draft; Publish Edge is re-run once the review is done.
 // Keys and tokens are never printed.
 
 import { createHmac, randomUUID } from 'node:crypto';
@@ -132,7 +134,8 @@ export async function safariStatus({ key, version, fetchImpl = fetch, now = Date
 
 // Every store, from the environment's keys. Never throws: a store that
 // can't be asked is reported as an error (which blocks: it might be busy).
-export async function storeStatus({ env = process.env, version = '', fetchImpl = fetch } = {}) {
+export const STORES = ['chrome', 'edge', 'firefox', 'safari'];
+export async function storeStatus({ env = process.env, version = '', only = STORES, fetchImpl = fetch } = {}) {
   const ask = async (store, fn) => {
     try {
       return await fn();
@@ -141,7 +144,8 @@ export async function storeStatus({ env = process.env, version = '', fetchImpl =
     }
   };
   const out = [];
-  if (env.CWS_SERVICE_ACCOUNT_JSON_B64 && env.CWS_PUBLISHER_ID && env.CWS_EXTENSION_ID) {
+  const asked = (store) => only.includes(store);
+  if (!asked('chrome')) { /* not asked */ } else if (env.CWS_SERVICE_ACCOUNT_JSON_B64 && env.CWS_PUBLISHER_ID && env.CWS_EXTENSION_ID) {
     out.push(await ask('Chrome', () => {
       let key;
       try {
@@ -152,13 +156,13 @@ export async function storeStatus({ env = process.env, version = '', fetchImpl =
       return chromeStatus({ key, publisherId: env.CWS_PUBLISHER_ID, itemId: env.CWS_EXTENSION_ID, version, fetchImpl });
     }));
   } else out.push(answer('Chrome', 'not-set-up', 'no store keys here, not checked.'));
-  if (env.EDGE_API_KEY && env.EDGE_PRODUCT_ID && env.EDGE_CLIENT_ID) {
-    out.push(answer('Edge', 'unknown', "its API can't report reviews; Partner Center shows them. If one is in progress, the release's edge job fails at publish (the new package stays in the draft): re-run it once the review is done."));
+  if (!asked('edge')) { /* not asked */ } else if (env.EDGE_API_KEY && env.EDGE_PRODUCT_ID && env.EDGE_CLIENT_ID) {
+    out.push(answer('Edge', 'unknown', "its API can't report reviews; Partner Center shows them. If one is in progress, Publish Edge fails at publish (the new package stays in the draft): re-run it once the review is done."));
   } else out.push(answer('Edge', 'not-set-up', 'no store keys here, not checked.'));
-  if (env.AMO_JWT_ISSUER && env.AMO_JWT_SECRET) {
+  if (!asked('firefox')) { /* not asked */ } else if (env.AMO_JWT_ISSUER && env.AMO_JWT_SECRET) {
     out.push(await ask('Firefox', () => firefoxStatus({ issuer: env.AMO_JWT_ISSUER, secret: env.AMO_JWT_SECRET, version, fetchImpl })));
   } else out.push(answer('Firefox', 'not-set-up', 'no store keys here, not checked.'));
-  if (env.ASC_API_KEY_ID && env.ASC_API_ISSUER_ID && env.ASC_API_KEY_P8_B64) {
+  if (!asked('safari')) { /* not asked */ } else if (env.ASC_API_KEY_ID && env.ASC_API_ISSUER_ID && env.ASC_API_KEY_P8_B64) {
     out.push(await ask('Safari', () => safariStatus({ key: { keyId: env.ASC_API_KEY_ID, issuerId: env.ASC_API_ISSUER_ID, p8: Buffer.from(env.ASC_API_KEY_P8_B64, 'base64').toString('utf8') }, version, fetchImpl })));
   } else out.push(answer('Safari', 'not-set-up', 'no store keys here, not checked.'));
   return out;
@@ -179,7 +183,10 @@ export function report(results) {
 async function main() {
   const i = process.argv.indexOf('--version');
   const version = i > 0 ? String(process.argv[i + 1] || '').replace(/^v/, '') : '';
-  const results = await storeStatus({ version });
+  const j = process.argv.indexOf('--store');
+  const only = j > 0 ? [String(process.argv[j + 1] || '').toLowerCase()] : STORES;
+  if (!only.every((st) => STORES.includes(st))) throw new Error(`--store must be one of ${STORES.join(', ')}.`);
+  const results = await storeStatus({ version, only });
   const text = report(results);
   console.log(text);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Store status${version ? ` for ${version}` : ''}\n\n${text.split('\n').map((l) => (l ? `${l}  ` : '')).join('\n')}\n`);
