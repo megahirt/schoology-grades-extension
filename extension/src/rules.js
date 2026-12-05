@@ -12,7 +12,13 @@ export const DEFAULT_SETTINGS = {
   gradeDisplay: 'percent',
   doingWellPercent: 80, // "Doing well": graded B (80%) or higher ...
   doingWellDays: 10, //    ... from the past 10 days
+  // Leave Overdue work due more than OLD_OVERDUE_DAYS ago out of Overdue:
+  // some teachers leave work that doesn't apply, or never mark it done.
+  hideOldOverdue: false,
 };
+
+// hideOldOverdue: Overdue work due before this many days ago is hidden.
+export const OLD_OVERDUE_DAYS = 7;
 
 // Settings that are no longer choices: always the defaults, whatever was
 // saved before (Who sees grades, the Doing well / Not so good windows, and
@@ -261,6 +267,9 @@ export function summarizeStudent(courses, settings, turnedInIdsArg, doneIdsArg) 
   notSoGoodCutoff.setDate(notSoGoodCutoff.getDate() - s.notSoGoodDays);
   const doingWellCutoff = new Date(todayStart);
   doingWellCutoff.setDate(doingWellCutoff.getDate() - s.doingWellDays);
+  // With hideOldOverdue, Overdue leaves out work due before this (a week ago).
+  const oldOverdueCutoff = s.hideOldOverdue === true ? new Date(todayStart) : null;
+  if (oldOverdueCutoff) oldOverdueCutoff.setDate(oldOverdueCutoff.getDate() - OLD_OVERDUE_DAYS);
 
   const list = Array.isArray(courses) ? courses : [];
   const missingItems = [];
@@ -366,12 +375,14 @@ export function summarizeStudent(courses, settings, turnedInIdsArg, doneIdsArg) 
       // Overdue = past its due date AND time, no grade, nothing turned in
       // and not marked Missing, due in the current grading period (quarter).
       // It counts toward the verdict only at its own limit (overdueThreshold).
-      // Past-due work from an earlier period disappears.
+      // Past-due work from an earlier period disappears, and with
+      // hideOldOverdue so does work due more than a week ago.
       if (!dueValid) continue;
       const dueEnd = a.due && /T/.test(String(a.due)) ? due : endOfDay(due);
       if (dueEnd < now) {
         const counts = a.status !== 'excused' && a.status !== 'incomplete';
-        if (counts && !pastPeriod) overdueItems.push(item);
+        const old = oldOverdueCutoff && dueEnd < oldOverdueCutoff;
+        if (counts && !pastPeriod && !old) overdueItems.push(item);
         continue;
       }
       if (due >= todayStart && due < tomorrowStart) dueToday.push(item);
