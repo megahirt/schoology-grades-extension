@@ -9,7 +9,8 @@
 #
 # Jobs (each re-runs on its own):
 #   1. check   — the Release exists. Edge's API can't report reviews, so
-#                there is no review check here: if an earlier version is
+#                there is no review check here (Store status works one out
+#                from what's live and what was sent): if an earlier version is
 #                still in certification, `submit` fails at publish with the
 #                new package left in the draft; re-run `submit` (or click
 #                Publish in Partner Center) once that review is done.
