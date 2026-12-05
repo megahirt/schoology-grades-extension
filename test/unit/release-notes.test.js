@@ -2,7 +2,7 @@
 // store notes and the GitHub Release.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { parseReleaseNotes, releaseFor, toPlain, toAppStore, noEmoji, toGithub, whatsNewFor, NOTES_FILE } from '../../scripts/release-notes.mjs';
+import { parseReleaseNotes, releaseFor, toPlain, toAppStore, noEmoji, toGithub, whatsNewFor, appStoreNotesSince, APPSTORE_LIMIT, NOTES_FILE } from '../../scripts/release-notes.mjs';
 
 const MD = `# Release notes
 
@@ -50,6 +50,29 @@ describe('store and GitHub text', () => {
   });
   it('Markdown for the GitHub Release, images from the tag', () => {
     expect(toGithub(rel)).toBe('### ✨ New\n- 🖨️ **Print** one page. Look for the <img src="https://raw.githubusercontent.com/megahirt/schoology-grades-extension/v1.5.1/docs/release-notes/print-button.png" alt="Print button" height="22"> at the top.\n- 📶 A thin bar while grades refresh.\n\n### 🛠️ Fixed\n- 😬 Overdue leaves out paper work.');
+  });
+});
+
+describe('appStoreNotesSince (App Store What\'s New)', () => {
+  it('merges every version after the live one, newest first, under one New and one Fixed', () => {
+    expect(appStoreNotesSince(MD, '1.5.1', '1.4.9')).toBe('New:\n• Print one page. Look for the Print button at the top.\n• A thin bar while grades refresh.\n• Demo data.\n\nFixed:\n• Overdue leaves out paper work.');
+  });
+  it('just this version when the one before it is live, nothing is live, or the live one is unreadable', () => {
+    const own = toAppStore(releaseFor(MD, '1.5.1'));
+    expect(appStoreNotesSince(MD, '1.5.1', '1.5.0')).toBe(own);
+    expect(appStoreNotesSince(MD, '1.5.1', '')).toBe(own);
+    expect(appStoreNotesSince(MD, '1.5.1', 'soon')).toBe(own);
+    expect(appStoreNotesSince(MD, '9.9.9', '1.0.0')).toBe('');
+  });
+  it('falls back to this version alone past Apple\'s limit', () => {
+    const long = `## 1.5.0 — x\n\n### ✨ New\n${Array.from({ length: 120 }, (_, n) => `- 👀 Item ${n} with enough words to take up some room in the text.`).join('\n')}\n`;
+    const md = MD.replace(/## 1\.5\.0[\s\S]*$/, long);
+    expect(appStoreNotesSince(md, '1.5.1', '1.4.0')).not.toBe(''); // (the merged text would be over 8000 characters)
+    expect(appStoreNotesSince(md, '1.5.1', '1.4.0').length).toBeLessThanOrEqual(APPSTORE_LIMIT);
+    expect(appStoreNotesSince(md, '1.5.1', '1.4.0')).toBe(toAppStore(releaseFor(md, '1.5.1')));
+  });
+  it('leaves no space before punctuation where an emoji was', () => {
+    expect(noEmoji('An A gets a fire 🔥, a face 😮.')).toBe('An A gets a fire, a face.');
   });
 });
 

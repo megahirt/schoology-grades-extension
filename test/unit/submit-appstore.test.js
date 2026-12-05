@@ -54,7 +54,7 @@ describe('submit-appstore', () => {
       'POST /v1/reviewSubmissionItems': [{ status: 201 }],
       'PATCH /v1/reviewSubmissions/s1': [{}],
     });
-    expect(await run(fetchImpl, { whatsNew: 'New Overdue section.' })).toEqual({ IOS: 'WAITING_FOR_REVIEW' });
+    expect(await run(fetchImpl, { whatsNew: (live) => `Everything since ${live}.` })).toEqual({ IOS: 'WAITING_FOR_REVIEW' });
     expect(calls[0].url).toContain('filter[bundleId]=net.hirtfamily.schoology-dashboard');
     expect(calls[0].auth).toMatch(/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/);
     expect(calls.filter((c) => c.k === 'GET /v1/builds')).toHaveLength(2);
@@ -62,7 +62,7 @@ describe('submit-appstore', () => {
     expect(calls.find((c) => c.k === 'PATCH /v1/builds/b1').body.data.attributes).toEqual({ usesNonExemptEncryption: false });
     expect(calls.find((c) => c.k === 'POST /v1/appStoreVersions').body.data.attributes).toEqual({ platform: 'IOS', versionString: '1.4.0', releaseType: 'AFTER_APPROVAL' });
     expect(calls.find((c) => c.k.endsWith('/relationships/build')).body).toEqual({ data: { type: 'builds', id: 'b1' } });
-    expect(calls.find((c) => c.k.endsWith('Localizations/es')).body.data.attributes).toEqual({ whatsNew: 'New Overdue section.' });
+    expect(calls.find((c) => c.k.endsWith('Localizations/es')).body.data.attributes).toEqual({ whatsNew: 'Everything since 1.2.4.' }); // the notes since what's live on this platform
     expect(calls.at(-1).body.data.attributes).toEqual({ submitted: true });
   });
 

@@ -30,7 +30,7 @@ GitHub release. Format: `scripts/release-notes.mjs`.
 ### ✨ New
 
 - 🌶️ **Hot off the press** shows every grade from the past week, newest first, with how long ago it came in. It replaces Doing well and Not so good.
-- 🔥 An A or A+ gets a 🔥, a grade below your passing grade shows in red with a 😮, and grades at your "doing well" level show in green.
+- 🔥 An A or A+ gets a fire 🔥, a grade below your passing grade shows in red with a surprised face 😮, and grades at your "doing well" level show in green.
 - 🏖️ The week skips school breaks, so the Monday after a holiday still shows the grades from before it.
 - ⏰ Due soon fits each item on one line, and work due today counts down in hours, then minutes.
 - ⚡ Refreshing is faster for families with more than one child: every child's grades are read at once, and the child on screen shows first.

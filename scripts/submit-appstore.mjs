@@ -10,8 +10,12 @@
 //   ASC_API_KEY_ID        the key's ID (App Store Connect → Users and Access → Integrations)
 //   ASC_API_ISSUER_ID     the issuer ID on the same page
 //   ASC_API_KEY_P8_B64    the downloaded AuthKey_….p8, base64
-//   WHATS_NEW             optional: the "What's New" text. Default: a short
-//                         line pointing at the GitHub release notes.
+//   WHATS_NEW             optional: the "What's New" text. Default: from
+//                         RELEASE_NOTES.md, every version since the one live
+//                         on each platform (release-notes.mjs
+//                         appStoreNotesSince), so a skipped version's news
+//                         isn't lost; with no notes, a short line pointing
+//                         at the GitHub release notes.
 //
 // For each platform it: waits for Apple to finish processing the uploaded
 // build, answers the export-compliance question (no non-exempt encryption),
@@ -22,8 +26,10 @@
 // never printed.
 
 import { createSign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { appStoreNotesSince, NOTES_FILE } from './release-notes.mjs';
 
 const API = 'https://api.appstoreconnect.apple.com';
 export const BUNDLE_ID = 'net.hirtfamily.schoology-dashboard';
@@ -91,7 +97,10 @@ export async function submitAppStore({
   const apps = await api('GET', `/v1/apps?filter[bundleId]=${encodeURIComponent(BUNDLE_ID)}&limit=1`);
   const app = apps.data && apps.data[0];
   if (!app) throw new Error(`No app with bundle ID ${BUNDLE_ID} in App Store Connect (or the key can't see it).`);
-  const text = (whatsNew || '').trim() || `Improvements and fixes. Full notes: https://github.com/megahirt/schoology-grades-extension/releases/tag/v${version}`;
+  // whatsNew: the text, or (liveVersion) => the text for a platform whose
+  // App Store still has liveVersion ('' if none).
+  const textFor = (live) => ((typeof whatsNew === 'function' ? whatsNew(live) : whatsNew) || '').trim()
+    || `Improvements and fixes. Full notes: https://github.com/megahirt/schoology-grades-extension/releases/tag/v${version}`;
   const results = {};
   const busy = [];
 
@@ -145,13 +154,16 @@ export async function submitAppStore({
       }
     }
 
-    // 3. Attach the build and set "What's New" in every language.
+    // 3. Attach the build and set "What's New" in every language: the notes
+    // of every version since the one live on this platform.
+    const live = versions.find((x) => ['READY_FOR_DISTRIBUTION', 'READY_FOR_SALE'].includes(state(x)));
+    const text = textFor(live ? live.attributes.versionString : '');
     await api('PATCH', `/v1/appStoreVersions/${v.id}/relationships/build`, { data: { type: 'builds', id: b.id } });
     const locs = (await api('GET', `/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations?limit=50`)).data || [];
     for (const l of locs) {
       await api('PATCH', `/v1/appStoreVersionLocalizations/${l.id}`, { data: { type: 'appStoreVersionLocalizations', id: l.id, attributes: { whatsNew: text } } });
     }
-    log(`${name}: attached build ${build} and set What's New (${locs.length} language${locs.length === 1 ? '' : 's'}).`);
+    log(`${name}: attached build ${build} and set What's New (${locs.length} language${locs.length === 1 ? '' : 's'}${live ? `, everything since ${live.attributes.versionString}` : ''}).`);
 
     // 4. Submit for review (reusing an unsent submission if one is open).
     const open = (await api('GET', `/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=${platform}&filter[state]=READY_FOR_REVIEW&limit=1`)).data?.[0];
@@ -185,7 +197,8 @@ async function main() {
       issuerId: process.env.ASC_API_ISSUER_ID,
       p8: Buffer.from(process.env.ASC_API_KEY_P8_B64 || '', 'base64').toString('utf8'),
     },
-    whatsNew: process.env.WHATS_NEW,
+    // WHATS_NEW overrides; otherwise RELEASE_NOTES.md, since what's live.
+    whatsNew: process.env.WHATS_NEW || ((live) => appStoreNotesSince(readFileSync(NOTES_FILE, 'utf8'), arg('version'), live)),
   });
 }
 

@@ -18,6 +18,8 @@
 //
 // CLI (the release workflow):
 //   node scripts/release-notes.mjs --version 1.5.1 --format check|plain|amo|appstore|github
+//   node scripts/release-notes.mjs --version 2.0.0 --format appstore --since 1.7.0
+//     (--since: the version live on the App Store; see appStoreNotesSince)
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -85,9 +87,38 @@ export function toPlain(release) {
 // leading emoji becomes a bullet.
 // eslint-disable-next-line no-misleading-character-class -- joiners and skin tones are matched one by one on purpose
 const EMOJI = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}\u200D\uFE0E\uFE0F\u20E3])+/gu;
-export const noEmoji = (text) => text.replace(EMOJI, '').replace(/[ \t]{2,}/g, ' ').trim();
+export const noEmoji = (text) => text.replace(EMOJI, '').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.;:!?)])/g, '$1').trim();
 export function toAppStore(release) {
   return release.sections.map((s) => [`${noEmoji(plainTitle(s.title))}:`, ...s.items.map((it) => `• ${noEmoji(plainItem(it))}`)].join('\n')).join('\n\n');
+}
+
+// App Store What's New for `version` when the App Store still has `live`
+// (an older version): every release after `live`, up to `version`, merged
+// under one New and one Fixed heading, newest first. Users update straight
+// from what's live, so they should hear about every version they skipped
+// (one that never reached the App Store, say). Over Apple's 4000 characters,
+// it falls back to `version`'s own notes. '' when there are no notes.
+export const APPSTORE_LIMIT = 4000;
+const verNum = (v) => v.split('.').reduce((n, p) => n * 100000 + Number(p), 0);
+export function appStoreNotesSince(md, version, live = '') {
+  const all = parseReleaseNotes(md);
+  const own = all.find((r) => r.version === version);
+  if (!own || !own.sections.length) return '';
+  const from = /^\d+\.\d+\.\d+$/.test(live || '') ? verNum(live) : verNum(version) - 1;
+  const span = all.filter((r) => verNum(r.version) > from && verNum(r.version) <= verNum(version))
+    .sort((a, b) => verNum(b.version) - verNum(a.version));
+  if (span.length < 2) return toAppStore(own);
+  const merged = [];
+  for (const r of span) {
+    for (const sec of r.sections) {
+      const key = plainTitle(sec.title).toLowerCase();
+      let m = merged.find((x) => x.key === key);
+      if (!m) merged.push((m = { key, title: sec.title, items: [] }));
+      m.items.push(...sec.items);
+    }
+  }
+  const text = toAppStore({ sections: merged });
+  return text.length <= APPSTORE_LIMIT ? text : toAppStore(own);
 }
 
 // GitHub Release text: the section as Markdown, images from the tag.
@@ -133,7 +164,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const out = format === 'check' ? `RELEASE_NOTES.md has notes for ${version}.`
     : format === 'github' ? toGithub(rel)
-    : format === 'appstore' ? toAppStore(rel)
+    : format === 'appstore' ? appStoreNotesSince(readFileSync(NOTES_FILE, 'utf8'), version, arg('since').replace(/^v/, ''))
     : format === 'amo' ? JSON.stringify({ version: { release_notes: { 'en-US': toPlain(rel) } } }, null, 2)
     : toPlain(rel);
   process.stdout.write(`${out}\n`);

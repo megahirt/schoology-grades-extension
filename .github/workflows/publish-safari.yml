@@ -21,8 +21,8 @@
 #                archives the Mac and iOS apps, signs them with cloud-managed
 #                signing through the App Store Connect API key (no
 #                certificates stored), uploads both, then submits version
-#                X.Y.Z for review with this version's release notes as
-#                What's New (scripts/upload-safari.mjs,
+#                X.Y.Z for review with the release notes of every version
+#                since the one live there as What's New (scripts/upload-safari.mjs,
 #                scripts/submit-appstore.mjs). Keys from the `release`
 #                environment (docs/safari.md, "Releases from GitHub
 #                Actions"). macOS runners can be scarce: if this job waits a
@@ -143,6 +143,7 @@ jobs:
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
           ASC_API_KEY_P8_B64: ${{ secrets.ASC_API_KEY_P8_B64 }}
-        run: |
-          export WHATS_NEW="$(node scripts/release-notes.mjs --version "$VERSION" --format appstore)"
-          node scripts/submit-appstore.mjs --version "$VERSION" --build "$BUILD_NUMBER"
+        # What's New comes from RELEASE_NOTES.md: every version since the one
+        # live on each platform (a version that never reached the App Store
+        # is included).
+        run: node scripts/submit-appstore.mjs --version "$VERSION" --build "$BUILD_NUMBER"
