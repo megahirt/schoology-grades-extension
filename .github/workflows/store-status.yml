@@ -1,9 +1,11 @@
 # Store status — can we release? Asks the Chrome Web Store, Firefox Add-ons
 # and the App Store whether an earlier version is still in review (or
 # approved and not out yet). Fails (red) while one is; nothing is cancelled
-# or changed. Edge can't be asked (its API has no status): check Partner
-# Center. If Edge is still reviewing, Publish Edge fails at publish and can
-# be re-run once that review is done.
+# or changed. Edge's API has no status, so for Edge it compares the version
+# live on the store page with the newest version Publish Edge sent (its
+# runs here): sent but not live yet counts as in review. If Edge is still
+# reviewing anyway, Publish Edge fails at publish and can be re-run once
+# that review is done.
 #
 #   gh workflow run store-status.yml --ref main [-f version=1.6.0]
 #
@@ -25,6 +27,7 @@ on:
 
 permissions:
   contents: read
+  actions: read   # Publish Edge's runs: which version was last sent to Edge
 
 jobs:
   status:
@@ -41,6 +44,7 @@ jobs:
       - name: Ask each store whether a review is in progress
         env:
           VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
           CWS_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON_B64 }}
           CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
           CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
