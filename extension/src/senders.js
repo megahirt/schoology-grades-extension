@@ -22,3 +22,14 @@ export function requestedSite(named, sender, extensionBase) {
   if (fromExtensionPage(sender, extensionBase)) return named || null;
   return (sender && (sender.url || (sender.tab && sender.tab.url))) || null;
 }
+
+// The site the Print button's page is for: the one the dashboard names (a
+// panel can show another of the family's sites, picked with its account
+// buttons) when it is one of `knownSites`, else `allowed`, the site the
+// sender may act on. Opening the print page shares nothing with the sending
+// page: it's the extension's own page and reads only local storage.
+export function printSite(named, allowed, knownSites) {
+  let origin = null;
+  try { origin = named ? new URL(named).origin : null; } catch { origin = null; }
+  return origin && knownSites.includes(origin) ? origin : allowed;
+}

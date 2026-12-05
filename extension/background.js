@@ -44,7 +44,7 @@ import {
   originOf,
 } from './src/storage.js';
 import { isLoginPath, safeUrl } from './src/html.js';
-import { fromExtensionPage as isExtensionSender, requestedSite as siteForSender } from './src/senders.js';
+import { fromExtensionPage as isExtensionSender, requestedSite as siteForSender, printSite } from './src/senders.js';
 
 const ALARM_NAME = 'refresh-grades';
 const REFRESH_PERIOD_MINUTES = 60;
@@ -643,7 +643,11 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
     case 'open-print': {
       // The dashboard's Print button: one child's dashboard on one page
       // (popup/print.html), in a new tab next to this one.
-      const site = await siteOf(requestedSite(message.site, sender));
+      // The panel on a Schoology page can show another of the family's
+      // sites (its account buttons), so print the site it names when that's
+      // one the extension already has grades for. That's safe from a page:
+      // the print page is the extension's own and shares nothing with it.
+      const site = printSite(message.site, await siteOf(requestedSite(message.site, sender)), (await getSites()) || []);
       const q = new URLSearchParams({ site, uid: String(message.uid || '') });
       const opts = { url: browser.runtime.getURL(`popup/print.html?${q}`) };
       if (sender && sender.tab && typeof sender.tab.index === 'number') opts.index = sender.tab.index + 1;
