@@ -122,7 +122,7 @@ async function twoChildren({ browser, base, mock }) {
     const shared = await browser.execute(() => window.__shared);
     assert.equal(shared.length, 1, `one share: ${JSON.stringify(shared)}`);
     assert.equal(shared[0].length, 1, `one file: ${JSON.stringify(shared)}`);
-    assert.match(shared[0][0], /^grades-dashboard-jamie-\d{4}-\d{2}-\d{2}\.png image\/png$/);
+    assert.match(shared[0][0], /^snoopys-grades-jamie-\d{4}-\d{2}-\d{2}\.png image\/png$/);
   }
   // Shared "07" prefixes are dropped from class names.
   await see((root, q) => q('.class .class-name').map((e) => e.textContent.trim()), ['English', 'Math'], 'Jamie class names');

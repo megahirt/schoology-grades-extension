@@ -26,7 +26,7 @@
 .sgd .head-row > .grow { container-type: inline-size; }
 .sgd .head .title, .sgd .upd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sgd .upd-short { display: none; }
-@container (max-width: 152px) {
+@container (max-width: 172px) {
   .sgd .upd-long { display: none; }
   .sgd .upd-short { display: inline; }
 }

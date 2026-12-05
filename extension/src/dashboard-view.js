@@ -282,6 +282,9 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       if (elapsed < FLY_MS && paws.isConnected) {
         paws.style.setProperty('--from', String(flying.from));
         paws.style.animationDelay = `${(150 - elapsed) / 1000}s`;
+        // The steps too, so they stop with the walk instead of starting over.
+        const steps = paws.querySelector('svg');
+        if (steps) steps.style.animationDelay = paws.style.animationDelay;
         paws.classList.add('walk');
       }
       return;
@@ -592,7 +595,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     const date = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
     const slug = first.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     return {
-      fileName: `grades-dashboard${slug ? `-${slug}` : ''}-${date}.png`,
+      fileName: `snoopys-grades${slug ? `-${slug}` : ''}-${date}.png`,
       title: first ? `Snoopy's Grades: ${first}` : "Snoopy's Grades",
     };
   }

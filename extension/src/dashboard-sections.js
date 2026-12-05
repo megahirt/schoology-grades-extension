@@ -45,8 +45,6 @@ export function section(title, inner, emoji) {
   return `<section class="sec">${sectionHeading(title, emoji)}${inner}</section>`;
 }
 
-// "New since you last looked" (see mountDashboard's showNew): an item that
-// can be new carries data-new="<kind>:<id…>", and good news also carries
 // Two paw prints, toes pointing right (the way the bar fills), one a step
 // ahead of the other: the marker on the week's progress bar.
 const PAW = '<ellipse cx="12" cy="15.5" rx="5" ry="4.3"/><ellipse cx="5.6" cy="9.6" rx="2.1" ry="2.5" transform="rotate(-25 5.6 9.6)"/>' +
@@ -56,6 +54,8 @@ const PAWS_SVG = '<svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="t
   `<g transform="translate(1 13) scale(0.55) rotate(90 12 12)">${PAW}</g>` +
   `<g transform="translate(13 2) scale(0.55) rotate(90 12 12)">${PAW}</g></svg>`;
 
+// "New since you last looked" (see mountDashboard's showNew): an item that
+// can be new carries data-new="<kind>:<id…>", and good news also carries
 // data-cue (which small celebration plays): star, tada or rocket.
 export function newAttr(kind, parts, cue = '') {
   const key = [kind, ...parts].map((p) => String(p ?? '')).join(':');
