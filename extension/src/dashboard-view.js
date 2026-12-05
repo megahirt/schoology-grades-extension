@@ -454,7 +454,8 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       (current ? `<button class="icon-btn" type="button" data-act="print" aria-label="${PRINT_LABEL}" title="${PRINT_LABEL}">${ICON.printer}</button>` : '') +
       `<button class="icon-btn" type="button" data-act="options" aria-label="Settings" title="Settings">${ICON.cog}</button>` +
       '<!--close--></div></div>';
-    // Close (the panel only) stays on screen while the rest scrolls away:
+    // Close (the panel only, and there only on phones and narrow windows,
+    // where the edge tab is hidden; see panel.js) stays on screen while the rest scrolls away:
     // beside the child tabs when there are any; else (a student) it's the
     // last header button, and the header stays at the top instead.
     const closeBtn = onClose
