@@ -73,11 +73,11 @@
 .sgd .head:has(+ .tabs-bar) { border-bottom: none; padding-bottom: 4px; }
 .sgd .tabs-bar { position: sticky; top: 0; z-index: 5; flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 18px; background: #fff; border-bottom: 1px solid var(--line-2); }
 .sgd .tabs-bar .tabs { flex: 1 1 auto; min-width: 0; }
-/* No child tabs: Close is pinned to the top-right corner, and the header
-   leaves room for it. */
-.sgd .close-pin { position: sticky; top: 0; z-index: 6; height: 0; flex: 0 0 auto; }
-.sgd .close-pin .close { position: absolute; top: 16px; right: 18px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25); }
-.sgd .close-pin + .head .head-row { padding-right: 46px; }
+/* No child tabs (a student, in the panel): Close is the last header button,
+   in line with the others, and the header stays at the top so it's always
+   on screen. The buttons sit a little closer to leave room for the name. */
+.sgd .head.pinned { position: sticky; top: 0; z-index: 6; background: #fff; }
+.sgd .head.pinned .head-actions { gap: 8px; }
 .sgd .content { padding: 16px 18px; display: flex; flex-direction: column; gap: 18px; }
 .sgd .avatar { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; background: #e7ecf3; color: #334155; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; }
 .sgd svg.nogo-circle { display: block; background: none; }
@@ -335,7 +335,6 @@
 @media (pointer: coarse) {
   .sgd .icon-btn, .sgd .check-btn { width: 44px; height: 44px; }
   .sgd .overdue-row .check-btn, .sgd .due-row .check-btn { width: 36px; height: 36px; }
-  .sgd .close-pin + .head .head-row { padding-right: 54px; }
   .sgd .tab { height: 44px; font-size: 14px; }
   .sgd .btn { height: 40px; }
 }

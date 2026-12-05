@@ -35,7 +35,7 @@ function buildCopy(root) {
     // The header is inside .body. No buttons, child tabs or site switch
     // (Parent | student): its pills are buttons, and the empty row would
     // leave a blank band at the top.
-    for (const el of b.querySelectorAll('.head button, .tabs-bar, .close-pin, .sites')) el.remove();
+    for (const el of b.querySelectorAll('.head button, .tabs-bar, .sites')) el.remove();
     for (const el of b.querySelectorAll('button.check-btn, .teacher-chooser, .refreshing, .stale, .gc-hover, .gc-hit, .wk-tip, .chart-link')) el.remove();
     copy.append(b);
   }

@@ -436,9 +436,10 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       (current ? `<button class="icon-btn" type="button" data-act="share" aria-label="${SHARE_LABEL}" title="${SHARE_LABEL}">${shareIcon()}</button>` : '') +
       (current ? `<button class="icon-btn" type="button" data-act="print" aria-label="${PRINT_LABEL}" title="${PRINT_LABEL}">${ICON.printer}</button>` : '') +
       `<button class="icon-btn" type="button" data-act="options" aria-label="Settings" title="Settings">${ICON.cog}</button>` +
-      '</div></div>';
-    // Close (the panel only) stays on screen while the header scrolls away:
-    // beside the child tabs when there are any, else pinned to the corner.
+      '<!--close--></div></div>';
+    // Close (the panel only) stays on screen while the rest scrolls away:
+    // beside the child tabs when there are any; else (a student) it's the
+    // last header button, and the header stays at the top instead.
     const closeBtn = onClose
       ? `<button class="icon-btn close" type="button" data-act="close" aria-label="Close dashboard panel" title="Close">${ICON.close}</button>`
       : '';
@@ -457,8 +458,10 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       });
       tabsBar = `<div class="tabs-bar"><div class="tabs" role="tablist" aria-label="Choose a child" style="grid-template-columns:repeat(${uids.length}, minmax(0, 1fr))">${tabs.join('')}</div>${closeBtn}</div>`;
     }
+    const pinHeader = Boolean(closeBtn && !tabsBar);
+    header = header.replace('<!--close-->', pinHeader ? closeBtn : '');
+    if (pinHeader) header = header.replace('<header class="head">', '<header class="head pinned">');
     header += '</header>';
-    const closePin = closeBtn && !tabsBar ? `<div class="close-pin">${closeBtn}</div>` : '';
 
     let body;
     if (hideData) {
@@ -529,7 +532,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     const bodyTop = prevBody ? prevBody.scrollTop : 0;
     const pageTop = win ? win.scrollY : 0;
     // eslint-disable-next-line no-unsanitized/property -- built by the render helpers, which escape every value from Schoology
-    root.innerHTML = `<main class="body">${closePin}${header}${tabsBar}<div class="content">${body}</div></main>` + footer + markNoticeHtml() + whatsNewHtml();
+    root.innerHTML = `<main class="body">${header}${tabsBar}<div class="content">${body}</div></main>` + footer + markNoticeHtml() + whatsNewHtml();
     // A holiday picture that can't load: the plain logo instead.
     const holidayImg = root.querySelector('img.head-logo.holiday');
     // eslint-disable-next-line no-unsanitized/property -- headLogoHtml builds fixed markup
