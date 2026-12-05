@@ -138,3 +138,18 @@ describe('per-user storage', () => {
     expect(loginUrlFor(`${APP}/home`, 'not an address')).toBe(`${APP}/login`);
   });
 });
+
+describe('storageGetMany', () => {
+  it('reads site, user and shared keys in one go, with fallbacks', async () => {
+    const { storageGetMany, storageSet, setUser, __clearMemoryStore } = await import('../../extension/src/storage.js');
+    __clearMemoryStore();
+    const site = 'https://app.schoology.com';
+    await setUser({ uid: '42' }, site);
+    await storageSet('dashboards', { a: 1 }, `${site}#42`);
+    await storageSet('refreshState', { running: false }, site);
+    await storageSet('settings', { x: 1 }, null);
+    const mine = await storageGetMany({ dashboards: {}, refreshState: null, records: 'none' }, site);
+    expect(mine).toEqual({ dashboards: { a: 1 }, refreshState: { running: false }, records: 'none' });
+    expect(await storageGetMany({ settings: null, demoMode: false }, null)).toEqual({ settings: { x: 1 }, demoMode: false });
+  });
+});

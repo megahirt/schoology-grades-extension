@@ -18,24 +18,22 @@
 
 import { summarizeStudent, familyDueDates, DEFAULT_SETTINGS, assignmentPercent, isExtraCredit, isBonus, hasGradeData, effectiveSettings, isStudentAccount } from './rules.js';
 import {
-  getLoginUrl,
   loginUrlFor,
   getSettings,
   setSettings,
-  getDashboards,
   setDashboards,
   getTurnedIn,
   setTurnedIn,
   getMarkedDone,
   setMarkedDone,
   storageGet,
+  storageGetMany,
   storageSet,
   storageRemove,
   getSite,
   setSite,
   changedFor,
   getSites,
-  getUser,
 } from './storage.js';
 import { cleanCourseNames } from './names.js';
 import { escapeHtml, safeUrl } from './html.js';
@@ -45,7 +43,7 @@ import { quarterChange, isNewRecord, classHighScore, classWeek, weekRange, dueTh
 import { composeMessage, composeHash, composeUrlFor } from './teacher-email.js';
 import { captureDashboard, copyImage, shareImage, saveImage, isApplePlatform } from './screenshot.js';
 import css from './dashboard.css';
-import { enterDemoMode, exitDemoMode, isDemoMode, hasNoSavedData } from './demo-mode.js';
+import { enterDemoMode, exitDemoMode, hasNoSavedData, DEMO_KEY } from './demo-mode.js';
 import { holidayFor, ICON_SCALE } from './holidays.js';
 // Bundled as a data: URL (scripts/build.mjs) so the panel can show it inside
 // Schoology's page without exposing extension files to web pages.
@@ -1017,28 +1015,43 @@ function holidayLogoUrl(browser, slug) {
 import { loadDemo } from './demo-mode.js';
 export { loadDemo };
 
+// A running refresh's progress: the bar's percent (never empty: the first
+// step is already under way) and the step text ("Reading grades · 2 of 5").
+export function refreshProgress(refreshState) {
+  const total = Math.max(1, Number(refreshState && refreshState.total) || 1);
+  const doneSteps = Math.min(total, Number(refreshState && refreshState.done) || 0);
+  const pct = Math.max(8, Math.round(((doneSteps + 0.5) / total) * 100));
+  const step = `${(refreshState && refreshState.label) || ''}${total > 1 ? ` · ${Math.min(doneSteps + 1, total)} of ${total}` : ''}`;
+  return { pct, step };
+}
+
 async function loadState() {
-  const dashboards = (await getDashboards()) || {};
-  const account = await storageGet('account', null);
+  // One storage read for this site's keys (who is signed in is resolved
+  // once), and one for the shared ones.
+  const [mine, shared] = await Promise.all([
+    storageGetMany({ dashboards: {}, account: null, turnedIn: {}, markedDone: {}, refreshState: null, dashboardChild: null, records: null, user: null, loginUrl: null }),
+    storageGetMany({ settings: null, [DEMO_KEY]: false }, null),
+  ]);
+  const dashboards = mine.dashboards || {};
   // Links and refreshes go to the site this page shows.
-  const settings = { schoologyBase: REAL_SCHOOLOGY, ...effectiveSettings(await getSettings(), { isStudent: isStudentAccount(account, dashboards) }) };
+  const settings = { schoologyBase: REAL_SCHOOLOGY, ...effectiveSettings(shared.settings, { isStudent: isStudentAccount(mine.account, dashboards) }) };
   if (getSite()) settings.schoologyBase = getSite();
   return {
     settings,
     dashboards,
-    turnedIn: (await getTurnedIn()) || {},
-    done: (await getMarkedDone()) || {},
-    refreshState: (await storageGet('refreshState', null)) || null,
+    turnedIn: mine.turnedIn || {},
+    done: mine.markedDone || {},
+    refreshState: mine.refreshState || null,
     // The child last picked in any popup or panel (storage key dashboardChild).
-    lastChild: (await storageGet('dashboardChild', null)) || null,
-    records: (await storageGet('records', null)) || {},
+    lastChild: mine.dashboardChild || null,
+    records: mine.records || {},
     // Who is signed in on this site (signedOut: show only a "Log in" link).
-    user: (await getUser()) || null,
+    user: mine.user || null,
     // Where that link goes: this site's own sign-in page.
-    loginUrl: loginUrlFor(getSite() || settings.schoologyBase, await getLoginUrl()),
+    loginUrl: loginUrlFor(getSite() || settings.schoologyBase, mine.loginUrl),
     // Demo mode (src/demo-mode.js): the made-up family, nothing read from
     // Schoology, and a banner to leave it.
-    demo: await isDemoMode().catch(() => false),
+    demo: Boolean(shared[DEMO_KEY]),
   };
 }
 
@@ -1437,11 +1450,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     }
     if (stale && !running && current) body = '<p class="stale">These grades are more than a day old. Press Refresh.</p>' + body;
     if (running) {
-      const total = Math.max(1, Number(refreshState.total) || 1);
-      const doneSteps = Math.min(total, Number(refreshState.done) || 0);
-      // Never show an empty bar: the first step is already under way.
-      const pct = Math.max(8, Math.round(((doneSteps + 0.5) / total) * 100));
-      const step = `${refreshState.label || ''}${total > 1 ? ` · ${Math.min(doneSteps + 1, total)} of ${total}` : ''}`;
+      const { pct, step } = refreshProgress(refreshState);
       if (current) {
         // Grades are already on screen: only a thin bar along the bottom
         // edge of the child tabs (they stay on screen) or else the header,
@@ -1869,8 +1878,44 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
 
   // Only this site's data (and who is signed in there), plus the shared settings.
   const WATCHED = ['dashboards', 'settings', 'turnedIn', 'markedDone', 'refreshState', 'dashboardChild', 'records', 'sites'];
+  // Several keys change together (a refresh writes dashboards, records and
+  // the daily log): one render for all of them.
+  let renderQueued = false;
+  function queueRender() {
+    if (renderQueued) return;
+    renderQueued = true;
+    setTimeout(() => {
+      renderQueued = false;
+      if (root.isConnected) render();
+    }, 30);
+  }
+  // A running refresh's next step: move the progress bar and its text in
+  // place instead of rebuilding the whole dashboard on every step.
+  function patchProgress(state) {
+    const bars = root.querySelectorAll('.refresh-line, .progress');
+    if (!bars.length) return false;
+    const { pct, step } = refreshProgress(state);
+    for (const bar of bars) {
+      bar.setAttribute('aria-valuenow', String(pct));
+      bar.querySelector('.refresh-line-fill, .progress-fill')?.style.setProperty('width', `${pct}%`);
+      if (bar.classList.contains('refresh-line')) {
+        bar.setAttribute('aria-valuetext', step || 'Refreshing grades');
+        bar.setAttribute('title', `Refreshing grades${step ? ` · ${step}` : ''}`);
+      }
+    }
+    const stepEl = root.querySelector('.refreshing-step');
+    if (stepEl) stepEl.textContent = step;
+    return true;
+  }
   function onStorageChanged(changes, area) {
-    if (area === 'local' && changedFor(changes, WATCHED)) render();
+    if (area !== 'local' || !changedFor(changes, WATCHED)) return;
+    const keys = Object.keys(changes);
+    const progressOnly = keys.length === 1 && keys[0].startsWith('refreshState@');
+    if (progressOnly) {
+      const { oldValue, newValue } = changes[keys[0]];
+      if (refreshRunning(oldValue) && refreshRunning(newValue) && patchProgress(newValue)) return;
+    }
+    queueRender();
   }
   browser.storage.onChanged.addListener(onStorageChanged);
 

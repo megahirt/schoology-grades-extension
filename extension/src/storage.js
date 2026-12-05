@@ -138,6 +138,25 @@ export async function storageGet(key, fallback = undefined, site = currentSite) 
   return rawGet(await resolveKey(key, site), fallback);
 }
 
+// Several keys in one storage read: { key: fallback, ... } -> { key: value }.
+// Who is signed in on the site is read once for all of them (storageGet
+// reads it again for every user key). Shared keys and site keys mix freely.
+export async function storageGetMany(defaults, site = currentSite) {
+  const names = Object.keys(defaults);
+  let user;
+  if (site && !uidOfScope(site) && names.some((k) => USER_KEYS.includes(k))) user = await rawGet(siteKey('user', site));
+  const scope = user && user.uid ? scopeOf(site, user.uid) : site;
+  const keys = names.map((k) => (USER_KEYS.includes(k) ? siteKey(k, scope) : siteKey(k, site)));
+  let found = {};
+  if (hasBrowserStorage()) found = (await globalThis.browser.storage.local.get(keys)) || {};
+  else for (const k of keys) if (memoryStore.has(k)) found[k] = memoryStore.get(k);
+  const out = {};
+  names.forEach((name, i) => {
+    out[name] = Object.prototype.hasOwnProperty.call(found, keys[i]) ? found[keys[i]] : defaults[name];
+  });
+  return out;
+}
+
 export async function storageSet(key, value, site = currentSite) {
   const k = await resolveKey(key, site);
   if (hasBrowserStorage()) {
