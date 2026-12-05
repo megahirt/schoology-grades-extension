@@ -1,4 +1,4 @@
-# CI — Grades Dashboard for Schoology (Safari-first, Chrome second)
+# CI — Snoopy's Grades for Schoology (Safari-first, Chrome second)
 #
 # Runs on pushes to main and on pull requests. Job `test` (the required check):
 # lint, unit tests, the builds (prod, dev, Firefox dev, web), the Playwright

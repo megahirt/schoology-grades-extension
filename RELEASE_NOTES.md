@@ -1,6 +1,7 @@
 # Release notes
 
-What's new in each version of Grades Dashboard for Schoology, newest first.
+What's new in each version of Snoopy's Grades for Schoology (called Grades
+Dashboard for Schoology before 2.0), newest first.
 
 The section for a version is written before that version is tagged: it
 becomes the What's new note the extension shows once after updating, the
