@@ -200,7 +200,9 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   badge wording above.
 - `summarizeStudent(courses, settings, turnedInIds?, doneIds?)` -> per-student summary (also `waiting`):
   `{ missingCount, missingItems, lowestClassGrade, lowClasses, dueToday,
-    dueTomorrow, doingWell, notSoGood, verdict }`.
+    dueTomorrow, doingWell, notSoGood, verdict }`. With
+  `settings.hideOldOverdue` (off by default), `overdueItems` leaves out work
+  due more than `OLD_OVERDUE_DAYS` (7) days ago.
 
 ## Real-vs-skip classifier
 
@@ -386,7 +388,8 @@ To a content script (browser.tabs.sendMessage):
   Account (connection, children, Refresh now), Family rules (passing grade,
   Missing limit, GO/NO-GO badge), Display (Doing well / Not so good windows,
   panel on Schoology pages, refresh when Schoology opens = `autoRefresh`, who
-  sees grades, percent/points), Privacy & data (clear saved grades and
+  sees grades, percent/points, hide overdue work older than a week =
+  `hideOldOverdue`), Privacy & data (clear saved grades and
   marks), Developer (dev  builds: data source, live test, demo data). Profile pictures always come
   from Schoology (initials when there is none).
 - `scripts/build.mjs` — `node scripts/build.mjs [--dev]`: bundles `src/*.js`

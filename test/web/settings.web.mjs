@@ -193,6 +193,11 @@ async function autoSavingStudentPage({ browser, base }) {
     await browser.keys('End');
     await see(text, '90%', '#doing-well-percent-out after End', '#doing-well-percent-out');
     await waitFor(browser, async () => (await stored(browser, 'settings'))?.doingWellPercent, 90, 'doingWellPercent saved');
+    // "Hide overdue work older than a week": off by default, a click turns it on.
+    await waitFor(browser, () => browser.execute(() => document.getElementById('hide-old-overdue').getAttribute('aria-checked')), 'false', 'hide-old-overdue off at first');
+    await browser.execute(() => document.getElementById('hide-old-overdue').click());
+    await waitFor(browser, () => browser.execute(() => document.getElementById('hide-old-overdue').getAttribute('aria-checked')), 'true', 'hide-old-overdue on after a click');
+    await waitFor(browser, async () => (await stored(browser, 'settings'))?.hideOldOverdue, true, 'hideOldOverdue saved');
 
     // The popup closes (no extension page but settings is open now).
     await browser.switchToWindow(main);

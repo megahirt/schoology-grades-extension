@@ -68,6 +68,17 @@ function bindSeg(seg, key) {
   });
 }
 
+// An on/off switch (role="switch") for a true/false setting.
+function bindSwitch(id, key) {
+  const btn = $(id);
+  const show = () => btn.setAttribute('aria-checked', String(settings[key] === true));
+  show();
+  btn.addEventListener('click', () => {
+    save({ [key]: settings[key] !== true });
+    show();
+  });
+}
+
 // --- Account -------------------------------------------------------------------
 
 function updatedText(dashboards) {
@@ -249,6 +260,7 @@ async function init() {
   bindSlider('overdue-threshold', 'overdueThreshold', (v) => `${v} items`);
   bindSlider('doing-well-percent', 'doingWellPercent');
   for (const seg of document.querySelectorAll('.seg[data-setting]')) bindSeg(seg, seg.dataset.setting);
+  bindSwitch('hide-old-overdue', 'hideOldOverdue');
   $('credit-logo').src = npcLogo;
   // The logo at the top; on and just before a holiday, its picture
   // (holidays.js), and hovering it names the day.

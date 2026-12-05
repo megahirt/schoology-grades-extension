@@ -437,6 +437,22 @@ describe('Overdue (past due, not graded, not turned in, not marked Missing)', ()
     expect(s.overdueItems[0].courseName).toBe('Biology');
   });
 
+  it('with "Hide overdue work older than a week" on, leaves out work due more than 7 days ago (off by default)', () => {
+    const work = course([
+      { id: '1', title: 'Two Days Ago', status: 'overdue', score: null, due: at(2) },
+      { id: '2', title: 'A Week Ago Tonight', status: 'overdue', score: null, due: at(7) },
+      { id: '3', title: 'Eight Days Ago', status: 'overdue', score: null, due: at(8) },
+      { id: '4', title: 'Senior Selection Piece', status: 'overdue', score: null, due: at(29) },
+      { id: '5', title: 'Old Missing', status: 'missing', score: 0, maxPoints: 10, due: at(20) },
+    ]);
+    expect(DEFAULT_SETTINGS.hideOldOverdue).toBe(false);
+    expect(titles(summarizeStudent(work, settings).overdueItems)).toEqual(['Two Days Ago', 'A Week Ago Tonight', 'Eight Days Ago', 'Senior Selection Piece']);
+    const hidden = summarizeStudent(work, { ...settings, hideOldOverdue: true });
+    expect(titles(hidden.overdueItems)).toEqual(['Two Days Ago', 'A Week Ago Tonight']);
+    // Missing work always shows.
+    expect(titles(hidden.missingItems)).toEqual(['Old Missing']);
+  });
+
   it('leaves out work that is graded, submitted, Missing, excused, incomplete, undated or not due yet', () => {
     const s = summarizeStudent(course([
       { id: '1', title: 'Graded', status: 'graded', score: 9, maxPoints: 10, due: at(1) },
