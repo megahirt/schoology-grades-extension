@@ -114,9 +114,8 @@ await render('promo-marquee-1400x560.png', 1400, 560, page0(1400, 560, `
 
 // Hero screenshot: the marquee's look (Snoopy big, the name) at 1280×800,
 // a screenshot size the Mac App Store accepts (it refuses the 1400×560
-// marquee). It shows the
-// dashboard on a desktop page, not a phone: Mac screenshots should show
-// the app on a Mac.
+// marquee). It shows the dashboard on a desktop page, not a phone: Mac
+// screenshots should show the app on a Mac.
 await render('screenshot-hero.png', 1280, 800, page0(1280, 800, `
   ${pawTrail({ x: 40, y: 560, size: 40, steps: 4, rise: 0.6, color: 'rgba(255,255,255,0.13)' })}
   ${heroBlock({ x: 40, y: 40, w: 1200, h: 330 }, { icon: 300, name: 64, line: 'Know what’s due, what’s missing,<br>and how grades are going.', small: 'For parents and students · Free · Everything stays on your device' })}
