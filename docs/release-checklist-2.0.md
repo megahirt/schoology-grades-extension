@@ -53,8 +53,9 @@ page, do this for **macOS** and again for **iOS**:
   - [ ] marketing URL `https://snoopysgrades.com/`;
   - [ ] privacy policy URL `https://snoopysgrades.com/privacy.html`.
 - [ ] Screenshots: replace the old ones.
-  - [ ] Mac: `store/chrome/screenshot-hero.png` first (the marquee's look
-        at a size Apple takes), then `screenshot-1.png` … `screenshot-6.png`.
+  - [ ] Mac: `store/safari/mac/screenshot-hero.png` first (the marquee's look
+        at a size Apple takes), then `store/chrome/screenshot-1.png` …
+        `screenshot-6.png`.
   - [ ] iPhone 6.3": `store/safari/iphone/screenshot-1.png` … `-4.png`.
   - [ ] iPad 13": `store/safari/ipad/screenshot-1.png` … `-4.png`.
 - [ ] Leave What's New empty. The workflow fills it in from the release
