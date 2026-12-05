@@ -181,6 +181,12 @@ async function openClosesRemembered({ browser, base }) {
   // was (it used to jump back to the top).
   await browser.setWindowSize(1280, 480);
   await see(shownCount, 1, 'United States History toggle shown', '.class button.class-toggle', 'United States History');
+  // Under load the smaller window can take a moment to lay out: wait until
+  // the panel body is short enough to scroll.
+  await see((root) => {
+    const body = root.querySelector('main.body');
+    return Boolean(body) && body.scrollHeight - body.clientHeight > 140;
+  }, true, 'panel body scrollable at 480 px');
   const scrolledTo = await inDashboard(browser, (root, q) => {
     const body = root.querySelector('main.body');
     q('.class', 'United States History')[0].querySelector('button.class-toggle').scrollIntoView({ block: 'nearest' });
