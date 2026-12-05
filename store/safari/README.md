@@ -1,7 +1,7 @@
 # App Store listing kit (Safari on Mac, iPhone and iPad)
 
 Everything to paste into [App Store Connect](https://appstoreconnect.apple.com)
-for **Grades Dashboard for Schoology** (bundle ID
+for **Snoopy's Grades for Schoology** (bundle ID
 `net.hirtfamily.schoology-dashboard`). Check each field's limit in App Store
 Connect when you paste; Apple changes them.
 
@@ -9,17 +9,17 @@ Connect when you paste; Apple changes them.
 
 | Field | Value |
 |---|---|
-| Name (30) | Grades Dashboard for Schoology |
-| Subtitle (30) | Missing work, grades, due soon |
+| Name (30) | Snoopy's Grades for Schoology |
+| Subtitle (30) | Missing assignments & homework |
 | Primary category | Education |
 | Secondary category | Productivity |
 | Content rights | Does not contain third-party content |
 | Age rating | Answer "None" to every question (rating 4+) |
 | Copyright | 2026 Chris Hirt |
 | Price | Free |
-| Privacy policy URL | https://schoology.hirtfamily.net/privacy.html |
+| Privacy policy URL | https://snoopysgrades.com/privacy.html |
 | Support URL | https://github.com/megahirt/schoology-grades-extension/issues |
-| Marketing URL | https://schoology.hirtfamily.net/ |
+| Marketing URL | https://snoopysgrades.com/ |
 
 ## Version information
 
@@ -29,16 +29,19 @@ Connect when you paste; Apple changes them.
 One dashboard on top of Schoology: what's missing, what's due soon and how each class is going. For parents and students. Everything stays on your Mac.
 ```
 
-**Keywords** (100, comma separated, no spaces):
+**Keywords** (100, comma separated, no spaces). Apple already searches the words
+of the name and subtitle (schoology, grades, missing, assignments, homework), so
+they aren't repeated here. Each word once, and no other company's names (App
+Review rejects them):
 
 ```text
-schoology,grades,homework,missing,assignments,parent,student,school,dashboard,due,safari,extension
+parent,student,tracker,planner,gpa,report,card,school,class,kids,due,dates,progress,family,checker
 ```
 
 **Description:**
 
 ```text
-Grades Dashboard is a Safari extension that puts one dashboard on top of Schoology. It shows what's missing, what's due soon, and how each class is going, for parents and students.
+Snoopy's Grades is a Safari extension that puts one dashboard on top of Schoology. It shows what's missing, what's due soon, and how each class is going, for parents and students.
 
 FOR PARENTS
 • See missing work and low grades at a glance, for each of your children.
@@ -61,7 +64,7 @@ PRIVATE BY DESIGN
 
 Works on app.schoology.com.
 
-Grades Dashboard is an independent project. It is not made, endorsed or supported by Schoology or PowerSchool.
+Snoopy's Grades is an independent project. It is not made, endorsed or supported by Schoology or PowerSchool.
 ```
 
 **What's New** (first version):
@@ -124,7 +127,7 @@ Answer "None of the algorithms mentioned above".
 **Notes:**
 
 ```text
-Grades Dashboard is a Safari web extension. To use it: open the app once, turn the extension on in Safari > Settings > Extensions, and allow it on app.schoology.com.
+Snoopy's Grades is a Safari web extension. To use it: open the app once, turn the extension on in Safari > Settings > Extensions, and allow it on app.schoology.com.
 
 The extension shows a dashboard of a student's grades from Schoology (a school learning system by PowerSchool). It needs a Schoology parent or student account, which schools issue to their families; we cannot create a demo account. The toolbar button lists the Schoology addresses where the dashboard appears, and its "See a demo" link opens the dashboard with a "Show demo data" button that shows made-up students.
 

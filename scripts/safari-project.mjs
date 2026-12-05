@@ -33,16 +33,22 @@ function setAll(text, key, change) {
 //   bundleId: the app's bundle ID (the extension gets bundleId + '.Extension')
 //   version:  X.Y.Z shown to users (CFBundleShortVersionString)
 //   build:    build number (CFBundleVersion); new for every upload to Apple
+//   names:    { app, extension } (optional): the names people see. The app's
+//             under its icon (Mac and iPhone home screen, so short), the
+//             extension's in Safari's Extensions settings. The Xcode project
+//             and targets keep the packager's names (the build and upload
+//             scripts find them by those).
 //   teamId:   the Apple developer team that signs BOTH targets (optional).
 //             Without it the Team has to be picked in Xcode on each target
 //             after every regeneration; the app and the extension must match.
-export function fixSafariProject(text, { bundleId, version, build = '1', teamId = '' }) {
+export function fixSafariProject(text, { bundleId, version, build = '1', teamId = '', names = null }) {
   let out = text;
   out = setAll(out, 'PRODUCT_BUNDLE_IDENTIFIER', (old) => (/\.Extension$/.test(old) ? `${bundleId}.Extension` : bundleId));
   out = setAll(out, 'MARKETING_VERSION', () => version);
   out = setAll(out, 'CURRENT_PROJECT_VERSION', () => String(build));
   out = setAll(out, 'MACOSX_DEPLOYMENT_TARGET', () => MIN_MACOS);
   out = setAll(out, 'IPHONEOS_DEPLOYMENT_TARGET', () => MIN_IOS);
+  if (names) out = setAll(out, 'INFOPLIST_KEY_CFBundleDisplayName', (old) => (/ Extension$/.test(old) ? names.extension : names.app));
   if (!out.includes('INFOPLIST_KEY_LSApplicationCategoryType')) {
     // Next to each target's display name (an extra key on the extension is harmless).
     out = out.replace(

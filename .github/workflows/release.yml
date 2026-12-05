@@ -254,7 +254,7 @@ jobs:
           - \`schoology-grades-extension-$VERSION-source.zip\`: the source at this tag (for Mozilla's review of the Firefox version).
           - \`SHA256SUMS.txt\`: checksums.
 
-          Store versions follow after review; see https://schoology.hirtfamily.net/"
+          Store versions follow after review; see https://snoopysgrades.com/"
 
       - name: Redeploy the site with the new version
         run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

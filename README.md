@@ -2,7 +2,7 @@
 
 <img src="site/img/icon.svg" width="72" alt="">
 
-# Grades Dashboard for Schoology
+# Snoopy's Grades for Schoology
 
 **Know what's due, what's missing, and how grades are going.**
 
@@ -13,11 +13,11 @@
 
 [![CI](https://github.com/megahirt/schoology-grades-extension/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/megahirt/schoology-grades-extension/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/megahirt/schoology-grades-extension?sort=semver&label=release)](https://github.com/megahirt/schoology-grades-extension/releases/latest)
-[![Website](https://img.shields.io/badge/website-online-2e7d4f)](https://schoology.hirtfamily.net/)
+[![Website](https://img.shields.io/badge/website-online-2e7d4f)](https://snoopysgrades.com/)
 [![License: MIT](https://img.shields.io/github/license/megahirt/schoology-grades-extension)](LICENSE)
-[![Privacy: no data collected](https://img.shields.io/badge/privacy-no%20data%20collected-2e7d4f)](https://schoology.hirtfamily.net/privacy.html)
+[![Privacy: no data collected](https://img.shields.io/badge/privacy-no%20data%20collected-2e7d4f)](https://snoopysgrades.com/privacy.html)
 
-<img src="site/img/desktop-hero.png" width="820" alt="Schoology's grades page for a Biology class, with the Grades Dashboard panel on the right: Sam has 1 missing assignment, 4 due soon, and 13 of 16 assignments done this week.">
+<img src="site/img/desktop-hero.png" width="820" alt="Schoology's grades page for a Biology class, with the Snoopy's Grades panel on the right: Sam has 1 missing assignment, 4 due soon, and 13 of 16 assignments done this week.">
 
 </div>
 
@@ -37,7 +37,7 @@ shows what's missing, what's due soon, and how each class is going.
 
 Everything stays on your device. There's no account to create, no server,
 and your Schoology password is never stored.
-[Privacy policy](https://schoology.hirtfamily.net/privacy.html).
+[Privacy policy](https://snoopysgrades.com/privacy.html).
 
 ## For developers
 
@@ -45,12 +45,12 @@ Building, testing and releasing: [DEVELOPER.md](DEVELOPER.md).
 
 ## About
 
-[Visit the website](https://schoology.hirtfamily.net/) ·
+[Visit the website](https://snoopysgrades.com/) ·
 [Send feedback](mailto:gradesdashboard@hirtfamily.net?subject=Homework%20Dashboard%20feedback)
 
 Made with ❤️ for North Point Christian families by Chris Hirt.
 
-**Has Grades Dashboard helped your family?** It's free. If you'd like to
+**Has Snoopy's Grades helped your family?** It's free. If you'd like to
 say thanks, you can support my family's mission work, or buy me a coffee.
 
 [Support our mission work](https://www.wycliffe.org/partner/hirt5) ·

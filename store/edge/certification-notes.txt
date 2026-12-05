@@ -1,7 +1,7 @@
 Test credentials can't be provided. Schoology accounts are created by each school for its own enrolled students and their parents; the developer can't create one, and a real account would show a child's grades. Instead, the extension has a built-in demo mode with made-up students that shows every feature.
 
 To test without an account:
-1. Click the Grades Dashboard button in the toolbar, then "See a demo". The full dashboard opens in a tab.
+1. Click the Snoopy's Grades button in the toolbar, then "See a demo". The full dashboard opens in a tab.
 2. Click "Show demo data". Two made-up students appear (a parent's view): missing and overdue work, due dates, grades by class, weekly progress, Share and Print.
    (Also in Settings → Privacy & data → "Show demo data".)
 3. "Exit demo mode" at the bottom clears the demo data.

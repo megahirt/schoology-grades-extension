@@ -223,6 +223,12 @@ const DOCK_STYLE_ID = 'sgd-dock-style';
 const DOCK_CSS = `
 @media (min-width: ${DOCK_MIN_WIDTH}px) {
   html.${DOCK_CLASS} { margin-right: ${PANEL_WIDTH}px !important; transition: margin-right 0.2s ease; }
+  /* The page's own scroll bar stays at the window's edge, which would put it
+     to the right of the docked panel, beside the panel's own: a second bar.
+     Hide it while docked; the page still scrolls with the wheel, trackpad
+     and keys, and the panel reaches the window's edge. */
+  html.${DOCK_CLASS} { scrollbar-width: none; }
+  html.${DOCK_CLASS}::-webkit-scrollbar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { html.${DOCK_CLASS} { transition: none; } }
 `;

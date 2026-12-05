@@ -40,7 +40,7 @@ async function main() {
   // School breaks are found from every child's due dates (rules.js).
   // eslint-disable-next-line no-unsanitized/property -- renderPrintSheet escapes every value from Schoology
   sheet.innerHTML = renderPrintSheet({ d, settings: { ...settings, schoolDueDates: familyDueDates(dashboards) }, marks, isParentView });
-  document.title = `${d.studentName || 'Grades'} – Grades Dashboard`;
+  document.title = `${d.studentName || 'Grades'} – Snoopy's Grades`;
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   const { trimmed, scale } = fitToOnePage(sheet);
   document.body.dataset.fit = JSON.stringify({ trimmed, scale });

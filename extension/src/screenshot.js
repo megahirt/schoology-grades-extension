@@ -35,7 +35,7 @@ function buildCopy(root) {
     // The header is inside .body. No buttons, child tabs or site switch
     // (Parent | student): its pills are buttons, and the empty row would
     // leave a blank band at the top.
-    for (const el of b.querySelectorAll('.head button, .tabs-bar, .close-pin, .sites')) el.remove();
+    for (const el of b.querySelectorAll('.head button, .tabs-bar, .sites')) el.remove();
     for (const el of b.querySelectorAll('button.check-btn, .teacher-chooser, .refreshing, .stale, .gc-hover, .gc-hit, .wk-tip, .chart-link')) el.remove();
     copy.append(b);
   }
@@ -126,7 +126,7 @@ export async function copyImage(blobPromise, win) {
 // only open it right after a click; when drawing the picture took too
 // long for that, the answer is 'needs-click' and a second press shares the
 // finished picture straight away.
-export async function shareImage(blob, win, { fileName = 'grades-dashboard.png', title = 'Grades Dashboard' } = {}) {
+export async function shareImage(blob, win, { fileName = 'snoopys-grades.png', title = "Snoopy's Grades" } = {}) {
   const nav = win.navigator;
   if (typeof nav.share !== 'function' || typeof win.File !== 'function') return 'unsupported';
   const file = new win.File([blob], fileName, { type: 'image/png' });

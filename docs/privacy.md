@@ -1,10 +1,10 @@
-# Privacy Policy: Grades Dashboard for Schoology
+# Privacy Policy: Snoopy's Grades for Schoology
 
 > **DRAFT, not yet published.** Owner to review and set the effective
 > date before this is linked from any store listing.
 
 **Effective date:** _[date of first store release]_
-**Applies to:** the "Grades Dashboard for Schoology students and parents"
+**Applies to:** the "Snoopy's Grades for Schoology students and parents"
 browser extension for Safari (macOS and iOS), Chrome, Edge and Firefox,
 and its Mac/iOS containing app.
 **Publisher:** Chris Hirt (individual developer)

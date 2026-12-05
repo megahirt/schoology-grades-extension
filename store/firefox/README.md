@@ -2,7 +2,7 @@
 
 Everything to paste into the
 [Add-on Developer Hub](https://addons.mozilla.org/developers/) for
-**Grades Dashboard for Schoology**, in the order the submission asks for
+**Snoopy's Grades for Schoology**, in the order the submission asks for
 it. First-time setup (account, phone check, first submission, API keys) is
 in [docs/firefox-amo-setup.md](../../docs/firefox-amo-setup.md).
 
@@ -36,7 +36,7 @@ for the reviewer.
 
 | Field | Value |
 |---|---|
-| Name | Grades Dashboard for Schoology (from the manifest) |
+| Name | Snoopy's Grades for Schoology (from the manifest) |
 | Add-on URL | `grades-dashboard-for-schoology`, if it's free |
 | Experimental | No |
 | Requires payment, non-free services or software, or additional hardware | No |
@@ -56,7 +56,7 @@ See missing work, what's due and how grades are going in Schoology, on one dashb
 **Description** (paste as is):
 
 ```text
-Grades Dashboard puts one dashboard on top of Schoology. It shows what's missing, what's due soon, and how each class is going, for parents and students.
+Snoopy's Grades puts one dashboard on top of Schoology. It shows what's missing, what's due soon, and how each class is going, for parents and students.
 
 FOR PARENTS
 • See missing work and low grades at a glance, for each of your children.
@@ -79,11 +79,11 @@ PRIVATE BY DESIGN
 
 Works on app.schoology.com. Support for schools that use their own address for Schoology is coming soon.
 
-Grades Dashboard is an independent project. It is not made, endorsed or supported by Schoology or PowerSchool.
+Snoopy's Grades is an independent project. It is not made, endorsed or supported by Schoology or PowerSchool.
 ```
 
 **Privacy policy:** tick "This add-on has a privacy policy" and paste the
-text of <https://schoology.hirtfamily.net/privacy.html>
+text of <https://snoopysgrades.com/privacy.html>
 (source: `docs/privacy.md`). Mozilla requires one only when data leaves the
 device, and none does, but the other stores have ours and it costs nothing
 to show it here too.

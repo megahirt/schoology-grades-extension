@@ -1,4 +1,4 @@
-/* Grades Dashboard promo site: one shared stylesheet, no framework. */
+/* Snoopy's Grades promo site: one shared stylesheet, no framework. */
 :root {
   --bg: #f6f7f9;
   --surface: #ffffff;
@@ -206,3 +206,50 @@ ol.refs .why { display: block; color: var(--muted); font-size: 15px; margin-top:
 .via { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; background: #fff; border: 1px solid #cbd2db; color: #6b7280; font: 600 11.5px/1 system-ui, -apple-system, sans-serif; }
 .via.none { border-style: dashed; }
 .spotlight .feature-media img { box-shadow: 0 12px 28px rgba(15, 23, 42, .10); }
+
+/* Home page FAQ: plain <details>, one per question. */
+.faq { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+.faq-item { background: #fff; border-radius: var(--radius); box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.faq-item summary { cursor: pointer; padding: 14px 20px; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after { content: "+"; font-size: 22px; line-height: 1; color: var(--accent-ink); }
+.faq-item[open] summary::after { content: "–"; }
+.faq-item summary:focus-visible { outline: 3px solid #93b4f5; outline-offset: 2px; }
+.faq-item h3 { margin: 0; font-size: 17px; }
+.faq-item p { margin: 0; padding: 0 20px 16px; }
+
+/* Guide pages: one readable column. */
+.guide { max-width: 760px; }
+.guide h2 { margin-top: 32px; }
+.guide .steps { padding-left: 22px; }
+.guide .steps li { margin: 8px 0; }
+.guide-cta { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* Meet Snoopy: photos and the drawing. */
+.snoopy-photo { margin: 24px 0; }
+.snoopy-photo img { border-radius: 14px; }
+.snoopy-photo figcaption { color: var(--muted, #64748b); font-size: 14px; margin-top: 8px; }
+.snoopy-drawing { float: right; width: 140px; margin: 0 0 12px 20px; }
+.snoopy-drawing img { border-radius: 22%; }
+
+/* Meet Snoopy: small snapshots beside the story, alternating sides. */
+.story { max-width: 860px; }
+.story-row { display: grid; grid-template-columns: 1fr 240px; gap: 36px; align-items: center; margin: 28px 0; }
+.story-row.flip { grid-template-columns: 240px 1fr; }
+.story-row.flip > .snap { order: -1; }
+.snap { margin: 0; background: #fff; padding: 10px 10px 8px; border-radius: 6px; box-shadow: 0 10px 24px rgba(15, 23, 42, .14), 0 1px 3px rgba(15, 23, 42, .08); transition: transform .2s ease; }
+.snap img { border-radius: 3px; width: 100%; }
+.snap figcaption { text-align: center; font-size: 14px; color: var(--muted); margin-top: 8px; }
+.snap.tilt-l { transform: rotate(-2.5deg); }
+.snap.tilt-r { transform: rotate(2deg); }
+.snap:hover { transform: rotate(0) scale(1.03); }
+.snap-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin: 36px 0 40px; align-items: center; }
+@media (max-width: 700px) {
+  .story-row, .story-row.flip { grid-template-columns: 1fr; gap: 18px; }
+  .story-row.flip > .snap { order: 0; }
+  .story-row > .snap { max-width: 260px; justify-self: center; }
+  .snap-strip { grid-template-columns: 1fr 1fr; gap: 16px; }
+  .snap-strip .snap:last-child { grid-column: 1 / -1; max-width: 60%; justify-self: center; }
+}
+@media (prefers-reduced-motion: reduce) { .snap { transition: none; } }
+.snap-strip .snap img { aspect-ratio: 4 / 3; object-fit: cover; }

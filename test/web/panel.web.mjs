@@ -41,9 +41,9 @@ const clickTab = (root) => {
   tab?.click();
   return Boolean(tab);
 };
-// The heading "Hi, Alex" (exact) is shown in the panel.
+// The heading "Hi Alex" (exact) is shown in the panel.
 const HEADING = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
-const helloShown = (root, q, sel) => root !== document && q(sel).some((e) => e.textContent.trim() === 'Hi, Alex' && shown(e));
+const helloShown = (root, q, sel) => root !== document && q(sel).some((e) => e.textContent.trim() === 'Hi Alex' && shown(e));
 
 async function windowWidth(browser, w, h) {
   await browser.setWindowSize(w, h);
@@ -65,7 +65,7 @@ async function narrowScreenLink({ browser, base }) {
     const inner = await windowWidth(browser, 400, 800);
     assert.ok(inner <= NARROW_MAX && inner < DOCK_MIN_WIDTH, `window.innerWidth ${inner} is not narrow (<= ${NARROW_MAX} px)`);
     await browser.refresh();
-    await see(helloShown, true, 'Hi, Alex heading shown in the panel', HEADING);
+    await see(helloShown, true, 'Hi Alex heading shown in the panel', HEADING);
     await realClickDashboard(browser, '.missing-card a.item-title', { hasText: 'Persuasive Essay Draft', navigatesTo: /\/assignment\/5101$/ });
     assert.match(await browser.getUrl(), /\/assignment\/5101$/);
     // The dashboard closed as the link opened, and stays closed on the next
@@ -89,7 +89,7 @@ async function openClosesRemembered({ browser, base }) {
   await refreshNow(browser, base);
 
   // Open by default.
-  await see(helloShown, true, 'Hi, Alex heading shown in the panel', HEADING);
+  await see(helloShown, true, 'Hi Alex heading shown in the panel', HEADING);
   await see(visible, true, 'Missing · 1 shown', 'Missing · 1');
   await see((root, q) => q('.card .card-name').map((e) => e.textContent.trim()), ['Alex Student'], 'card name');
   // The panel hides the demo button (demo data is a popup feature).
@@ -112,7 +112,7 @@ async function openClosesRemembered({ browser, base }) {
   await see(tabText, '1', 'tab Missing count', '.kid-m'); // Schoology Missing icon + 1
   await see(tabCount, 0, 'no NO-GO circle in the tab', '.nogo-circle');
   await see(clickTab, true, 'no edge tab to click');
-  await see(helloShown, true, 'Hi, Alex heading shown after reopening', HEADING);
+  await see(helloShown, true, 'Hi Alex heading shown after reopening', HEADING);
 
   // Share copies a picture of the whole dashboard (taller than the visible
   // panel) to the clipboard. Adapted: WebDriver has no portable way to read
@@ -249,7 +249,7 @@ async function phoneFullScreen({ browser, base }) {
   const scale = await browser.execute(() => visualViewport.scale);
   assert.ok(scale < 0.6, `the page is zoomed out on the phone (scale ${scale})`);
   await see((root) => root !== document && root.getRootNode().querySelector('.wrap').classList.contains('phone'), true, 'the panel is in its phone layout');
-  await see(helloShown, true, 'Hi, Alex heading shown in the panel', HEADING);
+  await see(helloShown, true, 'Hi Alex heading shown in the panel', HEADING);
   // The sheet covers what the screen shows (in page pixels), within a pixel or two.
   await see((root) => {
     if (root === document) return null;
@@ -265,7 +265,7 @@ async function phoneFullScreen({ browser, base }) {
   await see(tabAttr, 'false', 'tab aria-expanded after ×', 'aria-expanded');
   await see((root) => root !== document && shown(root.getRootNode().querySelector('.edge-tab')), true, 'edge tab shown');
   await see(clickTab, true, 'no edge tab to tap');
-  await see(helloShown, true, 'Hi, Alex heading shown after reopening', HEADING);
+  await see(helloShown, true, 'Hi Alex heading shown after reopening', HEADING);
 
   // Tapping an assignment closes the dashboard as the page loads.
   await realClickDashboard(browser, '.missing-card a.item-title', { hasText: 'Persuasive Essay Draft', navigatesTo: /\/assignment\/5101$/ });

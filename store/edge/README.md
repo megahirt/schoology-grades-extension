@@ -2,7 +2,7 @@
 
 Everything to paste into
 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview)
-for **Grades Dashboard for Schoology**, in the order Partner Center asks for
+for **Snoopy's Grades for Schoology**, in the order Partner Center asks for
 it. First-time setup (account, first submission, API key) is in
 [docs/edge-add-ons-setup.md](../../docs/edge-add-ons-setup.md).
 
@@ -24,7 +24,7 @@ not a local build. Edge takes this ZIP as is.
 
 | Field | Value |
 |---|---|
-| Name | Grades Dashboard for Schoology (from the manifest) |
+| Name | Snoopy's Grades for Schoology (from the manifest) |
 | Short description | From the manifest `description`; it can't be edited in Partner Center |
 
 ## 2. Availability
@@ -39,7 +39,7 @@ not a local build. Edge takes this ZIP as is.
 | Field | Value |
 |---|---|
 | Category | Education (or the closest one offered) |
-| Website | https://schoology.hirtfamily.net/ |
+| Website | https://snoopysgrades.com/ |
 | Support contact | https://github.com/megahirt/schoology-grades-extension/issues |
 | Mature content | No (leave unticked) |
 
@@ -88,14 +88,14 @@ device, tick personally identifiable information (student names) and
 website content (grades). Tick the certifications that you don't sell or
 transfer user data.
 
-**Privacy policy URL:** https://schoology.hirtfamily.net/privacy.html
+**Privacy policy URL:** https://snoopysgrades.com/privacy.html
 
 ## 5. Store listings (English, United States)
 
 **Description** (250 to 10,000 characters; paste as is):
 
 ```text
-Grades Dashboard puts one dashboard on top of Schoology. It shows what's missing, what's due soon, and how each class is going, for parents and students.
+Snoopy's Grades puts one dashboard on top of Schoology. It shows what's missing, what's due soon, and how each class is going, for parents and students.
 
 FOR PARENTS
 • See missing work and low grades at a glance, for each of your children.
@@ -118,7 +118,7 @@ PRIVATE BY DESIGN
 
 Works on app.schoology.com. Support for schools that use their own address for Schoology is coming soon.
 
-Grades Dashboard is an independent project. It is not made, endorsed or supported by Schoology or PowerSchool.
+Snoopy's Grades is an independent project. It is not made, endorsed or supported by Schoology or PowerSchool.
 ```
 
 | Field | File |

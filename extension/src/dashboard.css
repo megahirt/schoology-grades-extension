@@ -20,6 +20,16 @@
 .sgd .head { flex: 0 0 auto; padding: 16px 18px 12px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--line-2); }
 .sgd .head-row { display: flex; align-items: center; gap: 10px; }
 .sgd .head-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
+/* The greeting and the Updated time, each on one line. The Updated time
+   switches to its short form ("Today, 4:42 PM") when there isn't room for
+   "Updated today, 4:42 PM"; past that it's cut off with an ellipsis. */
+.sgd .head-row > .grow { container-type: inline-size; }
+.sgd .head .title, .sgd .upd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sgd .upd-short { display: none; }
+@container (max-width: 172px) {
+  .sgd .upd-long { display: none; }
+  .sgd .upd-short { display: inline; }
+}
 /* Phones: the greeting and Updated time get the whole first row (beside the
    ×), and the buttons move to a row of their own under them. .phone is the
    in-page panel on a phone (panel.js); the width is the dashboard page. */
@@ -73,11 +83,11 @@
 .sgd .head:has(+ .tabs-bar) { border-bottom: none; padding-bottom: 4px; }
 .sgd .tabs-bar { position: sticky; top: 0; z-index: 5; flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 18px; background: #fff; border-bottom: 1px solid var(--line-2); }
 .sgd .tabs-bar .tabs { flex: 1 1 auto; min-width: 0; }
-/* No child tabs: Close is pinned to the top-right corner, and the header
-   leaves room for it. */
-.sgd .close-pin { position: sticky; top: 0; z-index: 6; height: 0; flex: 0 0 auto; }
-.sgd .close-pin .close { position: absolute; top: 16px; right: 18px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25); }
-.sgd .close-pin + .head .head-row { padding-right: 46px; }
+/* No child tabs (a student, in the panel): Close is the last header button,
+   in line with the others, and the header stays at the top so it's always
+   on screen. The buttons sit a little closer to leave room for the name. */
+.sgd .head.pinned { position: sticky; top: 0; z-index: 6; background: #fff; }
+.sgd .head.pinned .head-actions { gap: 8px; }
 .sgd .content { padding: 16px 18px; display: flex; flex-direction: column; gap: 18px; }
 .sgd .avatar { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; background: #e7ecf3; color: #334155; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; }
 .sgd svg.nogo-circle { display: block; background: none; }
@@ -335,7 +345,6 @@
 @media (pointer: coarse) {
   .sgd .icon-btn, .sgd .check-btn { width: 44px; height: 44px; }
   .sgd .overdue-row .check-btn, .sgd .due-row .check-btn { width: 36px; height: 36px; }
-  .sgd .close-pin + .head .head-row { padding-right: 54px; }
   .sgd .tab { height: 44px; font-size: 14px; }
   .sgd .btn { height: 40px; }
 }
@@ -359,22 +368,26 @@
 .sgd .wk-part.left { background: #fff; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.10); }
 .sgd .wk-tip { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; background: #1f2933; color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; pointer-events: none; z-index: 2; }
 .sgd .wk-tip[hidden] { display: none; }
-/* The emoji points up and to the right; turned 45° it flies along the bar. */
-.sgd .wk-rocket { position: absolute; top: 50%; left: calc((100% - 28px) * var(--done, 0)); width: 28px; height: 28px; margin-top: -14px; display: flex; align-items: center; justify-content: center; font-size: 24px; line-height: 1; transform: rotate(45deg); pointer-events: none; z-index: 1; }
-/* The done count went up: the rocket flies from where it was to where it
-   is now, with a small hop on landing. Plays once. */
-.sgd .wk-rocket.fly { animation: sgd-rocket-fly 5s ease-out 0.15s both; }
-/* 5 s in all, so it's noticed: about 2 s of flight, then it hops on the spot. */
-@keyframes sgd-rocket-fly {
-  0% { left: calc((100% - 28px) * var(--from, 0)); transform: rotate(45deg) scale(1); animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
-  40% { left: calc((100% - 28px) * var(--done, 0)); transform: rotate(45deg) scale(1.35); }
-  50% { left: calc((100% - 28px) * var(--done, 0)); transform: rotate(45deg) scale(1); }
-  62% { left: calc((100% - 28px) * var(--done, 0)); transform: rotate(45deg) scale(1.25); }
-  74% { left: calc((100% - 28px) * var(--done, 0)); transform: rotate(45deg) scale(1); }
-  86% { left: calc((100% - 28px) * var(--done, 0)); transform: rotate(45deg) scale(1.15); }
-  100% { left: calc((100% - 28px) * var(--done, 0)); transform: rotate(45deg) scale(1); }
+/* Snoopy's paw prints on the bar, a dark grey that shows on every segment
+   colour, with a thin white edge so they stand out on the dark blue. */
+.sgd .wk-paws { position: absolute; top: 50%; left: calc((100% - 28px) * var(--done, 0)); width: 28px; height: 28px; margin-top: -14px; display: flex; align-items: center; justify-content: center; line-height: 1; pointer-events: none; z-index: 1; }
+.sgd .wk-paws svg { display: block; fill: #334155; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+/* The done count went up: the paws walk from where they were to where they
+   are now, with a little bounce in each step, then a happy wiggle. Plays once. */
+.sgd .wk-paws.walk { animation: sgd-paws-walk 5s ease-out 0.15s both; }
+.sgd .wk-paws.walk svg { animation: sgd-paws-step 0.25s ease-in-out 0.15s 8 alternate; }
+/* 5 s in all, so it's noticed: about 2 s of walking, then a wiggle on the spot. */
+@keyframes sgd-paws-walk {
+  0% { left: calc((100% - 28px) * var(--from, 0)); transform: scale(1); animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
+  40% { left: calc((100% - 28px) * var(--done, 0)); transform: scale(1.3); }
+  50% { left: calc((100% - 28px) * var(--done, 0)); transform: scale(1) rotate(0); }
+  62% { left: calc((100% - 28px) * var(--done, 0)); transform: scale(1.15) rotate(-10deg); }
+  74% { left: calc((100% - 28px) * var(--done, 0)); transform: scale(1) rotate(10deg); }
+  86% { left: calc((100% - 28px) * var(--done, 0)); transform: scale(1.1) rotate(-6deg); }
+  100% { left: calc((100% - 28px) * var(--done, 0)); transform: scale(1) rotate(0); }
 }
-@media (prefers-reduced-motion: reduce) { .sgd .wk-rocket.fly { animation: none; } }
+@keyframes sgd-paws-step { from { transform: translateY(-2px); } to { transform: translateY(2px); } }
+@media (prefers-reduced-motion: reduce) { .sgd .wk-paws.walk, .sgd .wk-paws.walk svg { animation: none; } }
 .sgd .wk-count { flex: 0 0 auto; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 .sgd .wk-count b { font-size: 13px; font-weight: 700; color: var(--ink); }
 .sgd .up-pill { flex: 0 0 auto; align-self: center; padding: 1px 7px; border-radius: 999px; background: var(--go-bg); color: var(--go); font-size: 11px; font-weight: 700; white-space: nowrap; }

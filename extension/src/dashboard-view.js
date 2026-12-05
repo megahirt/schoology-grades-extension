@@ -1,7 +1,7 @@
 // dashboard-view.js — the dashboard UI, shared by the toolbar popup
 // (popup/popup.js) and the in-page panel on Schoology pages (src/panel.js).
 // Layout follows the "Schoology Dashboard Panel" design:
-//   header (title or "Hi, <name>", updated time, refresh, close in the panel)
+//   header ("<child>'s Grades" for parents or "Hi <name>", updated time, refresh, close in the panel)
 //   → child switcher (parents with 2+ children)
 //   → verdict card (GO/NO-GO pill when settings.showGoNoGo, reason, numbers)
 //   → Missing (grey ✓ "Mark as turned in") → Overdue (grey ✓ "Mark as turned in", parents too)
@@ -131,6 +131,15 @@ async function toggleMark(get, set, uid, aid, on) {
 // siteSwitch (the toolbar popup): when more than one Schoology site has data
 // (a parent on app.schoology.com and a student on the school's address),
 // show a switch between them above the dashboard.
+// The Updated line stays on one line. Where the header is too narrow for
+// "Updated today, 4:42 PM" (a student's panel, with Close among the buttons),
+// dashboard.css shows the short form instead: "Today, 4:42 PM".
+function updatedHtml(label) {
+  const rest = label.replace(/^Updated /, '');
+  const short = rest.charAt(0).toUpperCase() + rest.slice(1);
+  return `<span class="upd-long">${escapeHtml(label)}</span><span class="upd-short" title="${escapeHtml(label)}">${escapeHtml(short)}</span>`;
+}
+
 export function mountDashboard(container, { browser, showDemo = true, openOptions, onClose, openLinksInActiveTab = false, siteSwitch = false, whatsNew = WHATS_NEW } = {}) {
   const root = container.ownerDocument.createElement('div');
   root.className = 'sgd';
@@ -250,39 +259,42 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     for (const el of fresh) newWatcher.observe(el);
   }
 
-  // The rocket flies along the week's bar when the done count has gone up
+  // The paw prints walk along the week's bar when the done count has gone up
   // since this person last saw it: just now (something was marked done) or
   // since the dashboard was last open (new grades came in). What was last
   // seen is kept on this device: weekSeen = { [uid]: { week, n, frac } }.
   let weekSeen = null;
-  let flying = null; // { uid, n, from, start } while a flight is playing
+  let flying = null; // { uid, n, from, start } while a walk is playing
   const FLY_MS = 5150; // the animation's delay plus its length (dashboard.css)
-  async function flyRocket(uid) {
-    const rocket = root.querySelector('.wk-rocket');
-    if (!rocket || !uid) return;
-    const n = Number(rocket.dataset.done);
-    const frac = Number(rocket.style.getPropertyValue('--done'));
+  async function walkPaws(uid) {
+    const paws = root.querySelector('.wk-paws');
+    if (!paws || !uid) return;
+    const n = Number(paws.dataset.done);
+    const frac = Number(paws.style.getPropertyValue('--done'));
     if (!Number.isFinite(n) || !Number.isFinite(frac)) return;
     const week = weekRange(Date.now()).from;
     if (!weekSeen) weekSeen = (await storageGet('weekSeen', null).catch(() => null)) || {};
     const prev = weekSeen[uid];
     if (prev && prev.week === week && prev.n === n && prev.frac === frac) {
-      // Redrawn in the middle of a flight (the view redraws when storage
-      // changes): carry on from where the flight had got to.
+      // Redrawn in the middle of a walk (the view redraws when storage
+      // changes): carry on from where the walk had got to.
       const elapsed = flying && flying.uid === uid && flying.n === n ? Date.now() - flying.start : FLY_MS;
-      if (elapsed < FLY_MS && rocket.isConnected) {
-        rocket.style.setProperty('--from', String(flying.from));
-        rocket.style.animationDelay = `${(150 - elapsed) / 1000}s`;
-        rocket.classList.add('fly');
+      if (elapsed < FLY_MS && paws.isConnected) {
+        paws.style.setProperty('--from', String(flying.from));
+        paws.style.animationDelay = `${(150 - elapsed) / 1000}s`;
+        // The steps too, so they stop with the walk instead of starting over.
+        const steps = paws.querySelector('svg');
+        if (steps) steps.style.animationDelay = paws.style.animationDelay;
+        paws.classList.add('walk');
       }
       return;
     }
     weekSeen[uid] = { week, n, frac };
     storageSet('weekSeen', weekSeen).catch(() => {});
     // Only forward, within the same week, and only if it's still on screen.
-    if (!prev || prev.week !== week || !(n > prev.n) || !(frac > prev.frac) || !rocket.isConnected) return;
-    rocket.style.setProperty('--from', String(prev.frac));
-    rocket.classList.add('fly');
+    if (!prev || prev.week !== week || !(n > prev.n) || !(frac > prev.frac) || !paws.isConnected) return;
+    paws.style.setProperty('--from', String(prev.frac));
+    paws.classList.add('walk');
     flying = { uid, n, from: prev.frac, start: Date.now() };
   }
 
@@ -420,14 +432,19 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       if (d.updatedAt && (!latest || d.updatedAt > latest)) latest = d.updatedAt;
     }
     const stale = latest && Date.now() - new Date(latest).getTime() > STALE_MS;
-    const heading = isParentView || !current
-      ? '<h1 class="title">Grades Dashboard</h1>'
-      : `<h1 class="title">Hi, ${escapeHtml(firstName(current.studentName))}</h1>`;
+    // A student sees "Hi Sam"; a parent sees the picked child's name, which
+    // changes with the child tabs ("Sam's Grades"). No name yet: the app's.
+    const named = Boolean(current && String(current.studentName || '').trim());
+    const heading = !current || (isParentView && !named)
+      ? '<h1 class="title">Snoopy&#39;s Grades</h1>'
+      : isParentView
+        ? `<h1 class="title">${escapeHtml(firstName(current.studentName))}&#39;s Grades</h1>`
+        : `<h1 class="title">Hi ${escapeHtml(firstName(current.studentName))}</h1>`;
 
     const holiday = holidayFor(Date.now());
     const holidaySrc = holiday ? holidayLogoUrl(browser, holiday.slug) : null;
     let header = `<header class="head">${siteSwitch && !demo ? await siteSwitchHtml() : ''}<div class="head-row">${headLogoHtml(holiday, holidaySrc)}<div class="grow">${heading}` +
-      `<div class="muted">${hideData ? 'Signed out' : latest ? escapeHtml(updatedLabel(latest)) : 'Not updated yet'}</div></div>` +
+      `<div class="muted upd">${hideData ? 'Signed out' : latest ? updatedHtml(updatedLabel(latest)) : 'Not updated yet'}</div></div>` +
       // On phones these move to their own row under the greeting (dashboard.css).
       '<div class="head-actions">' +
       (running
@@ -436,9 +453,10 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       (current ? `<button class="icon-btn" type="button" data-act="share" aria-label="${SHARE_LABEL}" title="${SHARE_LABEL}">${shareIcon()}</button>` : '') +
       (current ? `<button class="icon-btn" type="button" data-act="print" aria-label="${PRINT_LABEL}" title="${PRINT_LABEL}">${ICON.printer}</button>` : '') +
       `<button class="icon-btn" type="button" data-act="options" aria-label="Settings" title="Settings">${ICON.cog}</button>` +
-      '</div></div>';
-    // Close (the panel only) stays on screen while the header scrolls away:
-    // beside the child tabs when there are any, else pinned to the corner.
+      '<!--close--></div></div>';
+    // Close (the panel only) stays on screen while the rest scrolls away:
+    // beside the child tabs when there are any; else (a student) it's the
+    // last header button, and the header stays at the top instead.
     const closeBtn = onClose
       ? `<button class="icon-btn close" type="button" data-act="close" aria-label="Close dashboard panel" title="Close">${ICON.close}</button>`
       : '';
@@ -457,8 +475,10 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       });
       tabsBar = `<div class="tabs-bar"><div class="tabs" role="tablist" aria-label="Choose a child" style="grid-template-columns:repeat(${uids.length}, minmax(0, 1fr))">${tabs.join('')}</div>${closeBtn}</div>`;
     }
+    const pinHeader = Boolean(closeBtn && !tabsBar);
+    header = header.replace('<!--close-->', pinHeader ? closeBtn : '');
+    if (pinHeader) header = header.replace('<header class="head">', '<header class="head pinned">');
     header += '</header>';
-    const closePin = closeBtn && !tabsBar ? `<div class="close-pin">${closeBtn}</div>` : '';
 
     let body;
     if (hideData) {
@@ -506,7 +526,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       ? '<div class="dev-row"><span class="dev-tag">DEV</span><span class="grow">Data: ' +
         `<b>${usingMock ? 'Mock server (localhost:8123)' : escapeHtml((() => { try { return new URL(settings.schoologyBase).host; } catch { return 'Real Schoology'; } })())}</b>` +
         (buildStamp ? `<span class="dev-build"> · built ${escapeHtml(buildStamp)} UTC</span>` : '') + '</span>' +
-        '<button class="btn btn-sm" type="button" data-act="replay-cues" title="Play the new-item and rocket animations again">Replay animations</button>' +
+        '<button class="btn btn-sm" type="button" data-act="replay-cues" title="Play the new-item and paw-print animations again">Replay animations</button>' +
         `<button class="btn btn-sm" type="button" data-act="switch-source">${usingMock ? 'Use real Schoology' : 'Use mock server'}</button></div>`
       : '';
     const footer = '<footer class="foot">' +
@@ -529,7 +549,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     const bodyTop = prevBody ? prevBody.scrollTop : 0;
     const pageTop = win ? win.scrollY : 0;
     // eslint-disable-next-line no-unsanitized/property -- built by the render helpers, which escape every value from Schoology
-    root.innerHTML = `<main class="body">${closePin}${header}${tabsBar}<div class="content">${body}</div></main>` + footer + markNoticeHtml() + whatsNewHtml();
+    root.innerHTML = `<main class="body">${header}${tabsBar}<div class="content">${body}</div></main>` + footer + markNoticeHtml() + whatsNewHtml();
     // A holiday picture that can't load: the plain logo instead.
     const holidayImg = root.querySelector('img.head-logo.holiday');
     // eslint-disable-next-line no-unsanitized/property -- headLogoHtml builds fixed markup
@@ -539,7 +559,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     if (win && pageTop && win.scrollY !== pageTop) win.scrollTo(win.scrollX, pageTop);
     // A profile picture that fails to load falls back to the initials.
     drawChooser();
-    flyRocket(pickedUid).catch(() => {});
+    walkPaws(pickedUid).catch(() => {});
     showNew(pickedUid).catch(() => {});
     for (const img of root.querySelectorAll('img.avatar')) {
       img.addEventListener('error', () => {
@@ -575,8 +595,8 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     const date = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
     const slug = first.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     return {
-      fileName: `grades-dashboard${slug ? `-${slug}` : ''}-${date}.png`,
-      title: first ? `Grades Dashboard: ${first}` : 'Grades Dashboard',
+      fileName: `snoopys-grades${slug ? `-${slug}` : ''}-${date}.png`,
+      title: first ? `Snoopy's Grades: ${first}` : "Snoopy's Grades",
     };
   }
 
@@ -807,7 +827,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     } else if (act === 'replay-cues' && IS_DEV) {
       // Dev only: forget what this person has seen, so every animation plays
       // again: items fade in (and every piece of good news celebrates, not
-      // just one) as they scroll into view, and the rocket flies from the
+      // just one) as they scroll into view, and the paw prints walk from the
       // start of the bar.
       const who = pickedUid;
       if (!seenItems) seenItems = (await storageGet('seenItems', null).catch(() => null)) || {};

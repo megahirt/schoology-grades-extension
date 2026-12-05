@@ -23,7 +23,7 @@ test('student persona: 1 Missing, no verdict shown to students, quarter grades',
     // Alex Student's data: Algebra 2 at 68% (below 75) is a low class, and
     // American Literature has 1 Missing item. The student's name comes from
     // the home page (data-user-name).
-    await see(shownText, 'Hi, Alex', 'heading shown', 'h1, h2, h3, [role="heading"]', 'Hi, Alex');
+    await see(shownText, 'Hi Alex', 'heading shown', 'h1, h2, h3, [role="heading"]', 'Hi Alex');
     // The same card as parents get, without the GO/NO-GO verdict (parents only).
     await see(text, 'Alex Student', 'card name', '.card .card-name');
     await see(text, /^1\s*Missing$/, 'Missing stat', '.card .stat', 'Missing');
@@ -87,8 +87,8 @@ test('student persona: 1 Missing, no verdict shown to students, quarter grades',
     await see(visible, true, 'not marked yet', 'Missing · 1');
     await clickDashboard(browser, 'button', { hasText: 'I understand' });
     await see(count, 0, 'notice closed', '[role="alertdialog"]');
-    // The week's done count went up, so the rocket flies along the bar.
-    await see((root, q) => q('.wk-rocket').some((e) => e.classList.contains('fly')), true, 'rocket flies');
+    // The week's done count went up, so the paw prints walk along the bar.
+    await see((root, q) => q('.wk-paws').some((e) => e.classList.contains('walk')), true, 'paws walk');
     // It stays where it is, struck through, with Undo; the counts go down.
     await see((root, q, s, h) => q(s, h)[0]?.classList.contains('marked') ?? null, true, 'essay marked', essay, ESSAY);
     await see(visible, true, 'Missing · 0', 'Missing · 0');
@@ -168,7 +168,7 @@ test('student persona: 1 Missing, no verdict shown to students, quarter grades',
     await see(shownCount, 1, 'header logo shown', '.head-row img.head-logo');
     // Footer: a small About link to the promo site, in a new tab.
     await see(text, 'About', 'About link', '.credit .about-link');
-    await see(attr, 'https://schoology.hirtfamily.net/', 'About href', '.credit .about-link', null, 'href');
+    await see(attr, 'https://snoopysgrades.com/', 'About href', '.credit .about-link', null, 'href');
     await see(attr, '_blank', 'About target', '.credit .about-link', null, 'target');
   });
 });

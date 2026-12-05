@@ -45,6 +45,15 @@ export function section(title, inner, emoji) {
   return `<section class="sec">${sectionHeading(title, emoji)}${inner}</section>`;
 }
 
+// Two paw prints, toes pointing right (the way the bar fills), one a step
+// ahead of the other: the marker on the week's progress bar.
+const PAW = '<ellipse cx="12" cy="15.5" rx="5" ry="4.3"/><ellipse cx="5.6" cy="9.6" rx="2.1" ry="2.5" transform="rotate(-25 5.6 9.6)"/>' +
+  '<ellipse cx="9.8" cy="6" rx="2.2" ry="2.6" transform="rotate(-8 9.8 6)"/><ellipse cx="14.2" cy="6" rx="2.2" ry="2.6" transform="rotate(8 14.2 6)"/>' +
+  '<ellipse cx="18.4" cy="9.6" rx="2.1" ry="2.5" transform="rotate(25 18.4 9.6)"/>';
+const PAWS_SVG = '<svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">' +
+  `<g transform="translate(1 13) scale(0.55) rotate(90 12 12)">${PAW}</g>` +
+  `<g transform="translate(13 2) scale(0.55) rotate(90 12 12)">${PAW}</g></svg>`;
+
 // "New since you last looked" (see mountDashboard's showNew): an item that
 // can be new carries data-new="<kind>:<id…>", and good news also carries
 // data-cue (which small celebration plays): star, tada or rocket.
@@ -531,10 +540,10 @@ export function weekBar(w, span) {
   ].filter((p) => p.n > 0);
   const segs = parts.map((p) => `<span class="wk-part ${p.cls}" data-tip="${escapeHtml(p.tip)}" style="flex-grow:${p.n}"></span>`).join('');
   return `<div class="wk-progress" role="img" aria-label="${escapeHtml(label)}">` +
-    // The rocket rides the bar: at the start with nothing done, at the far
-    // end when everything is.
+    // Snoopy's paw prints ride the bar: at the start with nothing done, at
+    // the far end when everything is.
     `<div class="wk-bar" aria-hidden="true">${segs}<div class="wk-tip" hidden></div>` +
-    `<span class="wk-rocket" data-done="${n}" style="--done:${(n / w.total).toFixed(4)}">🚀</span></div>` +
+    `<span class="wk-paws" data-done="${n}" style="--done:${(n / w.total).toFixed(4)}">${PAWS_SVG}</span></div>` +
     `<div class="wk-count" aria-hidden="true"><b>${n} of ${w.total}</b> done · ${escapeHtml(span)}</div></div>`;
 }
 
@@ -571,7 +580,7 @@ export function renderRecords(records, showGrades, now) {
 
 export const FEEDBACK_EMAIL = 'gradesdashboard@hirtfamily.net';
 // The promo site (footer "About" link).
-export const ABOUT_URL = 'https://schoology.hirtfamily.net/';
+export const ABOUT_URL = 'https://snoopysgrades.com/';
 export const RELEASE_NOTES_URL = 'https://github.com/megahirt/schoology-grades-extension/blob/main/RELEASE_NOTES.md';
 export const COFFEE_URL = 'https://buymeacoffee.com/megahirt';
 
@@ -582,7 +591,7 @@ export function feedbackHref(browser) {
   try { version = browser.runtime.getManifest().version || ''; } catch { version = ''; }
   const ua = (globalThis.navigator && navigator.userAgent) || '';
   const name = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'browser';
-  const subject = `Grades Dashboard feedback (${['v' + version, name].filter((x) => x && x !== 'v').join(', ')})`;
+  const subject = `Snoopy's Grades feedback (${['v' + version, name].filter((x) => x && x !== 'v').join(', ')})`;
   return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}`;
 }
 

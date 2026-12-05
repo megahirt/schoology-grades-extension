@@ -129,7 +129,7 @@ try {
     });
   });
   await page.locator('#sgd-panel-host button.edge-tab').click();
-  await sheet.getByRole('heading', { name: 'Hi, Alex' }).waitFor();
+  await sheet.getByRole('heading', { name: 'Hi Alex' }).waitFor();
   await page.waitForTimeout(300);
   await shot(page, '06-student');
 

@@ -87,6 +87,6 @@ try {
   console.error(`Could not start Firefox: ${err && err.message ? err.message : err}`);
   process.exit(1);
 }
-console.log(`\nDev Firefox is open with "Grades Dashboard (Dev)" ${builtName} loaded.`);
+console.log(`\nDev Firefox is open with "Snoopy's Grades (Dev)" ${builtName} loaded.`);
 console.log('Sign in to Schoology in that window if asked; the panel is on the right edge.');
 console.log('Every `npm run build:firefox` reloads it here. Press R to reload by hand; Ctrl-C to stop.');

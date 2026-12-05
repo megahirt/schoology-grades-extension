@@ -63,8 +63,14 @@ const dev = process.argv.includes('--dev');
 // The real App Store bundle ID (permanent; registered in the Apple
 // Developer portal). The packager appends .Extension for the extension target.
 const BUNDLE_ID = 'net.hirtfamily.schoology-dashboard';
-// The App Store name (30-char limit). The Xcode project and app are named after it.
+// The Xcode project's and targets' name (the packager's --app-name; the
+// upload script finds the schemes by it). It was the first App Store name;
+// what people see now is DISPLAY_NAMES, so this stays as it is.
 const APP_NAME = 'Grades Dashboard for Schoology';
+// Under the app's icon (short: the iPhone home screen cuts long names), and
+// the extension in Safari's settings (the App Store name, set in App Store
+// Connect, is the same as the extension's).
+const DISPLAY_NAMES = { app: "Snoopy's Grades", extension: "Snoopy's Grades for Schoology" };
 const SAFARI_DIR = path.join(repoRoot, 'safari');
 
 function run(command, args, options = {}) {
@@ -222,7 +228,7 @@ if (packager) {
     console.error(`ERROR: APPLE_TEAM_ID "${teamId}" is not a 10-character Apple team ID.`);
     process.exit(1);
   }
-  writeFileSync(projectFile, fixSafariProject(readFileSync(projectFile, 'utf8'), { bundleId: BUNDLE_ID, version, build, teamId }), 'utf8');
+  writeFileSync(projectFile, fixSafariProject(readFileSync(projectFile, 'utf8'), { bundleId: BUNDLE_ID, version, build, teamId, names: DISPLAY_NAMES }), 'utf8');
   console.log(`Fixed the project: bundle ID ${BUNDLE_ID}, version ${version} (build ${build}), ${teamId ? `team ${teamId} on all four targets` : 'no team (set APPLE_TEAM_ID, or pick the Team on each target in Xcode)'}.`);
   // The containing app: our screen in place of the packager's template, and
   // a privacy manifest in all four targets (scripts/safari-app.mjs).
