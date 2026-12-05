@@ -23,7 +23,7 @@ test('student persona: 1 Missing, no verdict shown to students, quarter grades',
     // Alex Student's data: Algebra 2 at 68% (below 75) is a low class, and
     // American Literature has 1 Missing item. The student's name comes from
     // the home page (data-user-name).
-    await see(shownText, 'Hi, Alex', 'heading shown', 'h1, h2, h3, [role="heading"]', 'Hi, Alex');
+    await see(shownText, 'Hi Alex', 'heading shown', 'h1, h2, h3, [role="heading"]', 'Hi Alex');
     // The same card as parents get, without the GO/NO-GO verdict (parents only).
     await see(text, 'Alex Student', 'card name', '.card .card-name');
     await see(text, /^1\s*Missing$/, 'Missing stat', '.card .stat', 'Missing');

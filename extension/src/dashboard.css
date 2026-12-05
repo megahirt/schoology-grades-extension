@@ -20,6 +20,16 @@
 .sgd .head { flex: 0 0 auto; padding: 16px 18px 12px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--line-2); }
 .sgd .head-row { display: flex; align-items: center; gap: 10px; }
 .sgd .head-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
+/* The greeting and the Updated time, each on one line. The Updated time
+   switches to its short form ("Today, 4:42 PM") when there isn't room for
+   "Updated today, 4:42 PM"; past that it's cut off with an ellipsis. */
+.sgd .head-row > .grow { container-type: inline-size; }
+.sgd .head .title, .sgd .upd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sgd .upd-short { display: none; }
+@container (max-width: 152px) {
+  .sgd .upd-long { display: none; }
+  .sgd .upd-short { display: inline; }
+}
 /* Phones: the greeting and Updated time get the whole first row (beside the
    ×), and the buttons move to a row of their own under them. .phone is the
    in-page panel on a phone (panel.js); the width is the dashboard page. */

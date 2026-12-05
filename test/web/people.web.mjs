@@ -75,14 +75,14 @@ test('each person signed in on a site has their own data; signed out shows only 
     // Someone else signs in: their own data, none of the first student's.
     await signIn(browser, base, 'student2');
     await waitFor(() => names('3000002'), ['Riley Student'], "Riley's data saved under her own id", 30_000);
-    await heading('Hi, Riley', 'Hi, Riley heading shown', 15_000);
+    await heading('Hi Riley', 'Hi Riley heading shown', 15_000);
     await see(count, 0, 'no signed-out banner for Riley', { args: ['.signed-out'] });
     await see(count, 0, "none of Alex's classes", { args: ['*', 'American Literature'] });
     assert.deepEqual(await names('3000001'), ['Alex Student'], "Alex's data untouched");
 
     // The first student back: their data is still there.
     await signIn(browser, base, 'student');
-    await heading('Hi, Alex', 'Hi, Alex heading shown again', 15_000);
+    await heading('Hi Alex', 'Hi Alex heading shown again', 15_000);
     await see(visible, true, 'Missing · 1 shown for Alex again', { args: ['Missing · 1'] });
   });
 });

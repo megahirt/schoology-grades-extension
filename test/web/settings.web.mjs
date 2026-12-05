@@ -171,7 +171,7 @@ async function autoSavingStudentPage({ browser, base }) {
     // The popup: the dashboard page, in the first window.
     await browser.switchToWindow(main);
     await browser.url(`${base}${POPUP}`);
-    await see(headingShown, true, 'Hi, Alex heading shown in the popup', HEADINGS, 'Hi, Alex');
+    await see(headingShown, true, 'Hi Alex heading shown in the popup', HEADINGS, 'Hi Alex');
     await see(count, 0, 'no Advisory 11 class', '.class', 'Advisory 11');
     // Passing line at the default 75%: Algebra 2 (68%) is below it,
     // American Literature (82%) is not. A low grade is a red pill on the grade itself.
@@ -183,7 +183,7 @@ async function autoSavingStudentPage({ browser, base }) {
     await inDashboard(browser, (root, q) => { q('main.body')[0]?.setAttribute('data-sgd-mark', '1'); });
     await updateSettings(browser, { gradeThreshold: 85 });
     await see((root, q) => { const m = q('main.body')[0]; return Boolean(m && !m.hasAttribute('data-sgd-mark')); }, true, 'the popup re-rendered after the settings change');
-    await see(headingShown, true, 'Hi, Alex heading shown after the change', HEADINGS, 'Hi, Alex');
+    await see(headingShown, true, 'Hi Alex heading shown after the change', HEADINGS, 'Hi Alex');
     await see(countIn, 0, 'American Literature still not low at a saved 85%', '.class', 'American Literature', '.low');
 
     // A Display choice still saves automatically. The slider: End jumps to

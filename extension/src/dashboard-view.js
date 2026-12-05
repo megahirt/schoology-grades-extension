@@ -1,7 +1,7 @@
 // dashboard-view.js — the dashboard UI, shared by the toolbar popup
 // (popup/popup.js) and the in-page panel on Schoology pages (src/panel.js).
 // Layout follows the "Schoology Dashboard Panel" design:
-//   header ("<child>'s Grades" for parents or "Hi, <name>", updated time, refresh, close in the panel)
+//   header ("<child>'s Grades" for parents or "Hi <name>", updated time, refresh, close in the panel)
 //   → child switcher (parents with 2+ children)
 //   → verdict card (GO/NO-GO pill when settings.showGoNoGo, reason, numbers)
 //   → Missing (grey ✓ "Mark as turned in") → Overdue (grey ✓ "Mark as turned in", parents too)
@@ -131,6 +131,15 @@ async function toggleMark(get, set, uid, aid, on) {
 // siteSwitch (the toolbar popup): when more than one Schoology site has data
 // (a parent on app.schoology.com and a student on the school's address),
 // show a switch between them above the dashboard.
+// The Updated line stays on one line. Where the header is too narrow for
+// "Updated today, 4:42 PM" (a student's panel, with Close among the buttons),
+// dashboard.css shows the short form instead: "Today, 4:42 PM".
+function updatedHtml(label) {
+  const rest = label.replace(/^Updated /, '');
+  const short = rest.charAt(0).toUpperCase() + rest.slice(1);
+  return `<span class="upd-long">${escapeHtml(label)}</span><span class="upd-short" title="${escapeHtml(label)}">${escapeHtml(short)}</span>`;
+}
+
 export function mountDashboard(container, { browser, showDemo = true, openOptions, onClose, openLinksInActiveTab = false, siteSwitch = false, whatsNew = WHATS_NEW } = {}) {
   const root = container.ownerDocument.createElement('div');
   root.className = 'sgd';
@@ -420,19 +429,19 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       if (d.updatedAt && (!latest || d.updatedAt > latest)) latest = d.updatedAt;
     }
     const stale = latest && Date.now() - new Date(latest).getTime() > STALE_MS;
-    // A student sees "Hi, Sam"; a parent sees the picked child's name, which
+    // A student sees "Hi Sam"; a parent sees the picked child's name, which
     // changes with the child tabs ("Sam's Grades"). No name yet: the app's.
     const named = Boolean(current && String(current.studentName || '').trim());
     const heading = !current || (isParentView && !named)
       ? '<h1 class="title">Snoopy&#39;s Grades</h1>'
       : isParentView
         ? `<h1 class="title">${escapeHtml(firstName(current.studentName))}&#39;s Grades</h1>`
-        : `<h1 class="title">Hi, ${escapeHtml(firstName(current.studentName))}</h1>`;
+        : `<h1 class="title">Hi ${escapeHtml(firstName(current.studentName))}</h1>`;
 
     const holiday = holidayFor(Date.now());
     const holidaySrc = holiday ? holidayLogoUrl(browser, holiday.slug) : null;
     let header = `<header class="head">${siteSwitch && !demo ? await siteSwitchHtml() : ''}<div class="head-row">${headLogoHtml(holiday, holidaySrc)}<div class="grow">${heading}` +
-      `<div class="muted">${hideData ? 'Signed out' : latest ? escapeHtml(updatedLabel(latest)) : 'Not updated yet'}</div></div>` +
+      `<div class="muted upd">${hideData ? 'Signed out' : latest ? updatedHtml(updatedLabel(latest)) : 'Not updated yet'}</div></div>` +
       // On phones these move to their own row under the greeting (dashboard.css).
       '<div class="head-actions">' +
       (running
