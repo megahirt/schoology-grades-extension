@@ -26,6 +26,7 @@
 // school's address.
 
 import schoolHostList from './school-hosts.json';
+import { isLoginPath } from './html.js';
 
 export const REAL_SCHOOLOGY = 'https://app.schoology.com';
 
@@ -155,6 +156,6 @@ export function siteForPage(pageUrl, base, addedHosts = []) {
     current = null;
   }
   if (current && page.origin === current.origin) return 'same';
-  if (/\/login(\b|\?|#|$)/i.test(page.pathname + page.search)) return 'ignore';
+  if (isLoginPath(page.pathname + page.search)) return 'ignore';
   return isSchoologySite(page.href, addedHosts) ? 'other' : 'ignore';
 }

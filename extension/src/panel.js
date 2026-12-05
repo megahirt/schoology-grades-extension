@@ -23,7 +23,8 @@
 // (dashboard-view.js). It is only built the first time the panel opens, so
 // a closed panel costs one small button per page.
 
-import { mountDashboard, DASHBOARD_CSS, escapeHtml, initials, isPartial, refreshRunning, MISSING_IMG, noGoCircle } from './dashboard-view.js';
+import { escapeHtml } from './html.js';
+import { mountDashboard, DASHBOARD_CSS, initials, isPartial, refreshRunning, MISSING_IMG, noGoCircle } from './dashboard-view.js';
 import { summarizeStudent, effectiveSettings, isStudentAccount } from './rules.js';
 import { getSettings, getDashboards, getTurnedIn, getMarkedDone, getUser, storageGet, changedFor } from './storage.js';
 import { isDemoMode } from './demo-mode.js';

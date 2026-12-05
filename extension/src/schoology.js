@@ -29,6 +29,7 @@
 import { parseGradesHtml } from './parser.js';
 import { checkOverdueWork, pageChildUid, eachLimited } from './assignment-page.js';
 import { summarizeStudent, DEFAULT_SETTINGS } from './rules.js';
+import { isLoginPath } from './html.js';
 
 const DEFAULT_BASE_URL = 'https://app.schoology.com';
 // Children's reports read at once through preview links (one request each).
@@ -41,7 +42,7 @@ function stripTrailingSlash(u) {
 }
 
 export function isLoginPage(html, finalUrl) {
-  if (finalUrl && /\/login(\b|\?|#|$)/i.test(finalUrl)) return true;
+  if (finalUrl && isLoginPath(finalUrl)) return true;
   if (!html) return false;
   return (
     /<form[^>]+(?:id|class)=["'][^"']*login/i.test(html) ||
@@ -172,7 +173,7 @@ export function createClient({ baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch } =
   async function getParentInfo() {
     const res = await doFetch(`${base}/iapi/parent/info`, { headers: { Accept: 'application/json' } });
     const finalUrl = getFinalUrl(res, `${base}/iapi/parent/info`);
-    if (/\/login(\b|\?|#|$)/i.test(finalUrl)) return { loggedOut: true, status: res.status, viewChild: null, children: [] };
+    if (isLoginPath(finalUrl)) return { loggedOut: true, status: res.status, viewChild: null, children: [] };
     const json = res.status < 400 ? await readJson(res) : null;
     return { status: res.status, ...normalizeParentInfo(json) };
   }

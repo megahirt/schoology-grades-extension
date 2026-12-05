@@ -8,11 +8,11 @@
 // period; a dashed line marks the passing grade. Hover is handled by the
 // dashboard (see chartHover) so the SVG itself stays plain markup.
 
+import { escapeHtml } from './html.js';
+
 export const CHART = { W: 320, H: 156, L: 30, R: 314, T: 10, B: 132 };
 
-function esc(s) {
-  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
+const esc = escapeHtml;
 
 function fmtDay(t) {
   return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });

@@ -12,14 +12,13 @@
 // into a canvas, so they're swapped for the initials. The extension's own
 // images (Missing icon, NPC logo) are data: URLs and stay.
 
+import { escapeHtml } from './html.js';
+
 const SCALE = 2;
 // A white margin around the picture: apps that show a pasted picture with
 // rounded corners, or trim its edges, would otherwise clip the header.
 const MARGIN = 16;
 
-function escapeXml(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
 
 // A clean copy of the dashboard (no buttons, hover layers or dev footer).
 function buildCopy(root) {
@@ -87,7 +86,7 @@ export async function captureDashboard(root, css) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">` +
     `<foreignObject x="${MARGIN}" y="${MARGIN}" width="${width}" height="${height}">` +
     `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;background:#fff">` +
-    `<style>${escapeXml(css)}</style>${xhtml}</div></foreignObject></svg>`;
+    `<style>${escapeHtml(css)}</style>${xhtml}</div></foreignObject></svg>`;
   const img = new Image();
   img.decoding = 'sync';
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

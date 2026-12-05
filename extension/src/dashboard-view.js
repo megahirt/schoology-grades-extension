@@ -38,6 +38,7 @@ import {
   getUser,
 } from './storage.js';
 import { cleanCourseNames } from './names.js';
+import { escapeHtml, safeUrl } from './html.js';
 import { gradeHistory } from './grade-history.js';
 import { renderGradeChart, chartHover, chartUnhover, smoothPath, linePoints } from './grade-chart.js';
 import { quarterChange, isNewRecord, classHighScore, classWeek, weekRange, dueThisWeek, WEEK_DONE } from './rewards.js';
@@ -98,14 +99,9 @@ function friendlyRefreshError(error) {
   return `Couldn’t refresh: ${error || 'unknown error'}`;
 }
 
-export function escapeHtml(s) {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+// escapeHtml lives in html.js; re-exported for the modules that import it
+// from here.
+export { escapeHtml };
 
 // Line icons (stroke = currentColor), decorative: the buttons carry labels.
 const ICON = {
@@ -278,8 +274,9 @@ function newAttr(kind, parts, cue = '') {
 }
 
 function titleLink(a, cls = 'item-title') {
-  return a.url
-    ? `<a class="${cls}" href="${escapeHtml(a.url)}">${escapeHtml(a.title)}</a>`
+  const url = safeUrl(a.url);
+  return url
+    ? `<a class="${cls}" href="${escapeHtml(url)}">${escapeHtml(a.title)}</a>`
     : `<span class="${cls}">${escapeHtml(a.title)}</span>`;
 }
 
@@ -625,7 +622,8 @@ function renderClasses(courses, settings, showGrades, uid, openClass = null, { m
     if (open && showGrades) {
       const svg = renderGradeChart(history, { threshold: t, name: c.name });
       if (svg) drawnCharts.set(key, { history, gradeDisplay: settings.gradeDisplay });
-      const link = c.url ? `<a class="chart-link" href="${escapeHtml(c.url)}">Open ${escapeHtml(c.name)} in Schoology</a>` : '';
+      const classUrl = safeUrl(c.url);
+      const link = classUrl ? `<a class="chart-link" href="${escapeHtml(classUrl)}">Open ${escapeHtml(c.name)} in Schoology</a>` : '';
       chart = `<div class="chart-box" data-key="${escapeHtml(key)}">` +
         (svg || '<p class="empty">No graded assignments with dates yet.</p>') +
         (svg ? `<div class="chart-legend"><span><i class="lg-dot ok"></i>${t}% or above</span><span><i class="lg-dot low"></i>below ${t}%</span><span><i class="lg-size"><i></i><i></i></i>bigger dot, more points</span><span><i class="lg-line"></i>class grade</span><span><i class="lg-pass"></i>${t}%</span></div>` : '') +
@@ -1049,7 +1047,7 @@ async function loadState() {
 // (storage.js loginUrlFor: the one last seen there, else /login).
 export function signedOutHtml(loginUrl) {
   return '<div class="signed-out" role="alert">' +
-    `<b>You're signed out of Schoology.</b> <a href="${escapeHtml(loginUrl)}">Log in to Schoology</a> to see your grades.</div>`;
+    `<b>You're signed out of Schoology.</b> <a href="${escapeHtml(safeUrl(loginUrl) || '')}">Log in to Schoology</a> to see your grades.</div>`;
 }
 
 // The popup's switch between Schoology sites with data: "Parent" for a
@@ -1298,7 +1296,11 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
   async function openCompose({ uid, courseId, result, course, a, d }, teacherUid) {
     const [tidy] = cleanCourseNames([course]);
     const msg = composeMessage({ studentName: d.studentName, parentName: result.parentName || '', title: a.title, courseName: tidy.name, dueText: a.due ? shortDate(a.due) : a.dueText || '' });
-    const url = (teacherUid ? composeUrlFor(result.url, teacherUid) : result.url) + composeHash(msg);
+    // Only ever a message page on this Schoology site (the drafted message
+    // goes in the link).
+    const compose = safeUrl(result.url, { origin: getSite() || REAL_SCHOOLOGY });
+    if (!compose) { setStatus('Couldn’t open a message: the link is not on this Schoology site.'); return; }
+    const url = (teacherUid ? composeUrlFor(compose, teacherUid) : compose) + composeHash(msg);
     if (teacherUid && (result.admins || []).length > 1) {
       const all = (await storageGet('classTeacher', null)) || {};
       all[String(courseId)] = teacherUid;

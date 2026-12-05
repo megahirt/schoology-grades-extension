@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS, hasGradeData } from '../src/rules.js';
 import { getSettings, setSettings, getDashboards, getAccount, getLiveTest, setSite, changedFor } from '../src/storage.js';
 import { loadDemo, initials, feedbackHref, ABOUT_URL, REAL_SCHOOLOGY, MOCK_SCHOOLOGY } from '../src/dashboard-view.js';
 import { holidayFor } from '../src/holidays.js';
+import { escapeHtml } from '../src/html.js';
 import { enterDemoMode, exitDemoMode, isDemoMode, hasNoSavedData } from '../src/demo-mode.js';
 import npcLogo from '../icons/npc_icon_tiny.png';
 
@@ -16,9 +17,6 @@ const $ = (id) => document.getElementById(id);
 
 let settings = { ...DEFAULT_SETTINGS, schoologyBase: REAL_SCHOOLOGY };
 
-function escapeHtml(s) {
-  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
 
 // --- Saving -----------------------------------------------------------------
 

@@ -52,6 +52,16 @@ describe('parseSchoologyDate', () => {
   });
 });
 
+describe('parseGradesHtml — links', () => {
+  it('keeps http(s) assignment links and drops a javascript: one (teacher-written content)', () => {
+    const html = LIVE_SHAPE.replace('href="/assignment/7008"', 'href="javascript:alert(document.cookie)"');
+    const [course] = parseGradesHtml(html, { now: NOW, baseUrl: 'https://app.schoology.com' }).courses;
+    const byTitle = Object.fromEntries(course.assignments.map((a) => [a.title, a]));
+    expect(byTitle['Map Project'].url).toBeNull();
+    expect(byTitle['Warm-up 1'].url).toBe('https://app.schoology.com/assignment/7001');
+  });
+});
+
 describe('parseGradesHtml — live Schoology markup', () => {
   const { courses, parseWarnings, error } = parseGradesHtml(LIVE_SHAPE, { now: NOW });
   const [course] = courses;
