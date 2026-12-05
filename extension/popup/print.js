@@ -6,7 +6,7 @@
 // storage as the dashboard.
 
 import browser from 'webextension-polyfill';
-import { renderPrintSheet, fitToOnePage, PRINT_CSS } from '../src/print-view.js';
+import { renderPrintSheet, balanceColumns, fitToOnePage, PRINT_CSS } from '../src/print-view.js';
 import { setSite, getSettings, getDashboards, getTurnedIn, getMarkedDone, storageGet } from '../src/storage.js';
 import { effectiveSettings, isStudentAccount, familyDueDates } from '../src/rules.js';
 
@@ -42,6 +42,7 @@ async function main() {
   sheet.innerHTML = renderPrintSheet({ d, settings: { ...settings, schoolDueDates: familyDueDates(dashboards) }, marks, isParentView });
   document.title = `${d.studentName || 'Grades'} – Snoopy's Grades`;
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  balanceColumns(sheet);
   const { trimmed, scale } = fitToOnePage(sheet);
   document.body.dataset.fit = JSON.stringify({ trimmed, scale });
   if (trimmed) document.getElementById('bar-text').textContent = 'One page, Letter size. Some long lists are cut short to fit.';
