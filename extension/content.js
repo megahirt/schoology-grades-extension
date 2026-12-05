@@ -79,11 +79,6 @@ function init() {
 }
 
 browser.runtime.onMessage.addListener((message) => {
-  if (message && message.type === 'scrape-now') {
-    sent = false;
-    const courses = scrapeGrades();
-    return Promise.resolve({ type: 'grades-scraped', url: window.location.href, courses });
-  }
   // The background's own requests reached Schoology signed out (Safari): it
   // asks this page to make the same read-only request (page-fetch.js).
   if (message && message.type === PAGE_FETCH && window.top === window) {

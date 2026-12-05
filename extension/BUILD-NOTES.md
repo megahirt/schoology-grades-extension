@@ -1,5 +1,13 @@
 # Build notes — Schoology Dashboard extension (core build, 2026-11-06)
 
+> **History.** These notes record the first build as it was on 2026-11-06.
+> The current contract (storage keys, messages, file layout) is SPEC.md.
+> Since then, among other changes: the hidden-tab fallback and its
+> `refresh-via-hidden-tab` message were removed (an open Schoology page
+> answers `page-fetch` instead), `fetchGradesPage` is `fetchPage`,
+> `grades-page-url` and `run-live-probe` work in dev builds only, and
+> `npm run lint` is ESLint.
+
 Safari-first, Chrome second. Shared codebase uses `webextension-polyfill`
 (`browser.*`, Promise-based) everywhere; no `chrome.*` callbacks, no
 offscreen document, no sidePanel, no declarativeNetRequest in the critical

@@ -284,14 +284,78 @@ requests `{ credentials: 'include' }`; endpoints verified live 2026-11-06):
 - Not used: `/iapi/parent/overdue_submissions` (omits teacher-marked Missing
   items, includes non-Missing ones) and `/home/feed` (submission events only).
 
-## Storage keys (chrome.storage.local)
+## Storage keys (browser.storage.local)
 
-- `settings` — the settings object (see rules.js DEFAULT_SETTINGS plus
-  `schoologyBase`).
+Kept per site and per signed-in person (extension/src/storage.js, "PER SITE
+AND PER USER"). A **user key** is stored as `<key>@<origin>#<uid>`, a **site
+key** as `<key>@<origin>`, a **shared key** as it is.
+
+User keys (one person's account on one site):
+
 - `dashboards` — `{ [studentUid]: { studentName, pictureUrl, courses, summary,
   updatedAt, source } }`.
-- `liveTest` — the latest live-probe evidence object.
 - `account` — `{ type, children, detectedAt }`.
+- `records` — personal bests (rewards.js), which only go up.
+- `dailyLog` — one entry a day (daily-log.js), for streaks and records.
+- `turnedIn` — `{ [studentUid]: [assignmentId, ...] }` marked turned in.
+- `markedDone` — `{ [studentUid]: [assignmentId, ...] }` (Due soon) marked done.
+- `classAdmins` — `{ [courseId]: { uids, at } }`, each class's admins, kept a
+  month (Email the teacher).
+- `classTeacher` — `{ [courseId]: uid }`, the teacher last emailed per class.
+- `dashboardChild` — the child last picked in any popup or panel.
+- `noSubmissions` — assignments whose own page says nothing is turned in
+  online (assignment-page.js), left out of Overdue.
+
+Site keys:
+
+- `refreshState` — the running or last refresh: `{ running, reason, done, total,
+  label, startedAt, finishedAt, ok, error }`.
+- `user` — who the site shows: `{ uid, name, type, signedOut, checkedAt }`.
+- `loginUrl` — the site's own sign-in page, as last seen in a tab.
+
+Shared keys:
+
+- `settings` — the settings object (rules.js DEFAULT_SETTINGS plus
+  `schoologyBase`; dev builds also keep `lastGradesUrl`).
+- `sites` — the origins that have data (the popup's site switch, the alarm).
+- `usersSeen` — `{ "<origin>#<uid>": "YYYY-MM-DD" }`, the last day each person
+  was signed in. pruneStaleUsers removes the user keys of anyone not seen
+  for 90 days (except whoever a site shows), on install, update and browser
+  start.
+- `panelOpen` — whether the in-page panel is open.
+- `whatsNewPending` — `{ version, from, at }` after an update, until What's
+  new has been shown.
+- `seenItems`, `weekSeen`, `markNoticeSeen` — what the dashboard has already
+  highlighted (new items, this week's bar, the marks notice).
+- `demoMode` — demo mode is on (demo-mode.js); demo data replaces the rest.
+- `liveTest` — the latest live-probe evidence object (dev builds).
+
+## Messages (browser.runtime.sendMessage)
+
+To the background (background.js `onMessage`). From a content script (a
+Schoology tab) the site is always the tab's own origin, never a value in the
+message; extension pages (popup, options, dashboard) may name a `site`.
+
+- `refresh-now` — start a refresh of the site; answers when it ends.
+- `page-user` — a page's `{ uid }` or `{ signedOut, loginUrl }`: who is signed
+  in on the site.
+- `schoology-page-loaded` — a Schoology page opened (refresh when
+  `autoRefresh` is on and the data is old).
+- `grades-scraped` — `{ url, courses }` read from a Grades page in the tab.
+- `get-dashboards` — the site's saved dashboards.
+- `teacher-compose-url` — `{ courseId, uid }`: Schoology's compose page for
+  the class's teachers (same origin as the site only).
+- `view-child` — `{ uid }`: make the parent's session view that child.
+- `open-print` — open the print sheet for a child.
+- `open-options` — open the settings page (content scripts can't).
+- `run-live-probe` — dev builds, extension pages only.
+- `grades-page-url` — dev builds only: remember the last Grades URL.
+
+To a content script (browser.tabs.sendMessage):
+
+- `page-fetch` — make a read-only same-origin request from the page and
+  return the answer (page-fetch.js), when the background's own requests
+  reach Schoology signed out (Safari).
 
 ## Extension file layout
 
@@ -302,14 +366,15 @@ requests `{ credentials: 'include' }`; endpoints verified live 2026-11-06):
   options_page: `options/options.html`.
 - `extension/background.js` — service worker. Top-level listeners only. Alarm
   `refresh-grades` (every 60 min, only while Chrome runs) + `chrome.runtime.onMessage`
-  (`refresh-now`, `run-live-probe`, `get-dashboards`). Delegates fetching to
+  (see Messages above). Delegates fetching to
   schoology.js and parsing to parser.js; writes results to storage; never holds
   grades in globals.
 - `extension/content.js` — runs on Schoology Grades pages (document_idle + a
   MutationObserver wait for the grades table). Scrapes the RENDERED DOM with the
   same multi-signal Missing detection as the parser, sends `{ type: 'grades-scraped',
-  url, courses }` to the background, and also reports the current page URL so the
-  probe can capture the exact Grades URL pattern. Must not modify the page.
+  url, courses }` to the background, reports who is signed in (`page-user`),
+  and answers `page-fetch`. Dev builds also report the page URL for the live
+  probe. Adds only the dashboard panel to the page.
 - `extension/popup/` — dashboard UI. Reads `dashboards` + `settings` from
   storage on open. Parent view: one section per child + GO/NO-GO badge with
   reason. Student view: just their own dashboard, Schoology avatar

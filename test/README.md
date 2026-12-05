@@ -185,7 +185,6 @@ automation", and run `sudo safaridriver --enable`. Then:
 - The web build's background dies when its page navigates away, so a
   refresh cut short can leave `refreshState.running = true` until the stuck
   timeout (the real extension never does this).
-- The hidden-tab fallback (`refresh-via-hidden-tab`) is not exercised.
 - Extension plumbing is out of scope: permissions, content-script
   registration, the background's cookies, the toolbar popup. Playwright
   checks the wiring in Chromium and Firefox (next section); Safari's is

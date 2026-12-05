@@ -93,7 +93,7 @@ Full Safari pipeline (TestFlight, App Store, review):
 ## Tests
 
 ```bash
-npm run lint          # node --check on the extension sources
+npm run lint          # ESLint (with eslint-plugin-no-unsanitized) over the repo
 npm test              # unit tests (vitest)
 npm run build:dev     # dev build: localhost permission for the mock server
 npm run build:firefox # Firefox dev build (reloads a running `npm run firefox`)
