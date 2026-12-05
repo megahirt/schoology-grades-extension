@@ -14,6 +14,7 @@ import { readComposeHash } from './src/teacher-email.js';
 import { isSchoologySite, looksLikeSchoology } from './src/sites.js';
 import { extractUserUid } from './src/schoology.js';
 import { PAGE_FETCH, answerPageFetch } from './src/page-fetch.js';
+import { isLoginPath } from './src/html.js';
 
 // Same parser as the service worker (parser-core.js), run on the live DOM.
 function scrapeGrades() {
@@ -39,8 +40,11 @@ function sendScrape() {
   return true;
 }
 
-// Report the current page URL so the probe can capture the exact Grades URL.
+// Dev builds: report the page URL, for the live probe's Grades URL (a
+// store build keeps no record of the pages visited).
+const IS_DEV = typeof __DEV__ !== 'undefined' && __DEV__;  
 function reportUrl() {
+  if (!IS_DEV) return;
   browser.runtime
     .sendMessage({ type: 'grades-page-url', url: window.location.href })
     .catch(() => {});
@@ -75,11 +79,6 @@ function init() {
 }
 
 browser.runtime.onMessage.addListener((message) => {
-  if (message && message.type === 'scrape-now') {
-    sent = false;
-    const courses = scrapeGrades();
-    return Promise.resolve({ type: 'grades-scraped', url: window.location.href, courses });
-  }
   // The background's own requests reached Schoology signed out (Safari): it
   // asks this page to make the same read-only request (page-fetch.js).
   if (message && message.type === PAGE_FETCH && window.top === window) {
@@ -95,7 +94,7 @@ function pageUser() {
   const scripts = [...document.scripts].map((s) => s.textContent || '').join('\n');
   const uid = extractUserUid(scripts);
   if (uid) return { uid };
-  const login = /\/login(\b|\?|#|$)/i.test(window.location.pathname) ||
+  const login = isLoginPath(window.location.pathname) ||
     document.querySelector('form[id*="login" i], form[class*="login" i]') !== null;
   // The sign-in page's address too: where the dashboard sends people to sign in.
   return login ? { signedOut: true, loginUrl: window.location.href } : {};

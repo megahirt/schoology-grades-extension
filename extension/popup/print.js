@@ -38,6 +38,7 @@ async function main() {
   const marks = { turnedIn: ((await getTurnedIn()) || {})[uid], done: ((await getMarkedDone()) || {})[uid] };
   const d = dashboards[uid];
   // School breaks are found from every child's due dates (rules.js).
+  // eslint-disable-next-line no-unsanitized/property -- renderPrintSheet escapes every value from Schoology
   sheet.innerHTML = renderPrintSheet({ d, settings: { ...settings, schoolDueDates: familyDueDates(dashboards) }, marks, isParentView });
   document.title = `${d.studentName || 'Grades'} – Grades Dashboard`;
   if (document.fonts && document.fonts.ready) await document.fonts.ready;

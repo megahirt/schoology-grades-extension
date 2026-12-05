@@ -8,17 +8,15 @@ import { DEFAULT_SETTINGS, hasGradeData } from '../src/rules.js';
 import { getSettings, setSettings, getDashboards, getAccount, getLiveTest, setSite, changedFor } from '../src/storage.js';
 import { loadDemo, initials, feedbackHref, ABOUT_URL, REAL_SCHOOLOGY, MOCK_SCHOOLOGY } from '../src/dashboard-view.js';
 import { holidayFor } from '../src/holidays.js';
+import { escapeHtml } from '../src/html.js';
 import { enterDemoMode, exitDemoMode, isDemoMode, hasNoSavedData } from '../src/demo-mode.js';
 import npcLogo from '../icons/npc_icon_tiny.png';
 
-const IS_DEV = typeof __DEV__ !== 'undefined' && __DEV__; // eslint-disable-line no-undef
+const IS_DEV = typeof __DEV__ !== 'undefined' && __DEV__;  
 const $ = (id) => document.getElementById(id);
 
 let settings = { ...DEFAULT_SETTINGS, schoologyBase: REAL_SCHOOLOGY };
 
-function escapeHtml(s) {
-  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
 
 // --- Saving -----------------------------------------------------------------
 
@@ -108,6 +106,7 @@ async function renderAccount() {
         : 'Not signed in to Schoology';
   const who = account && account.type === 'parent' ? ` · ${kids.length} ${kids.length === 1 ? 'child' : 'children'}` : '';
   $('account-detail').textContent = `${site}${who} · ${updatedText(dashboards)}`;
+  // eslint-disable-next-line no-unsanitized/property -- every value from Schoology goes through escapeHtml above
   $('kids').innerHTML = kids.map(([, d]) => {
     // Classes with grades posted (the ones the dashboard shows).
     const shown = (d.courses || []).filter((c) => hasGradeData(c)).length;

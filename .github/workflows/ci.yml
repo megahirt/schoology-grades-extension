@@ -1,6 +1,6 @@
 # CI — Grades Dashboard for Schoology (Safari-first, Chrome second)
 #
-# Runs on every push and pull request. Job `test` (the required check):
+# Runs on pushes to main and on pull requests. Job `test` (the required check):
 # lint, unit tests, the builds (prod, dev, Firefox dev, web), the Playwright
 # extension-wiring tests in Chromium and Firefox, then the web feature suite
 # (test/web/) in Chrome and Firefox. Job `safari`: the same web feature suite
@@ -10,9 +10,23 @@
 
 name: CI
 
+# Pushes to main (the release checks these runs: release.yml, verify) and
+# pull requests. Not every push to a PR branch as well: that ran every job,
+# Safari's macOS one included, twice.
 on:
   push:
+    branches: [main]
   pull_request:
+
+# Read-only token: CI publishes nothing.
+permissions:
+  contents: read
+
+# A newer push to the same pull request cancels the run it replaces (main's
+# runs all finish: each commit's result is what a release checks).
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -20,10 +34,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out
-        uses: actions/checkout@v7
-
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node 24
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           # Caches the npm cache (node_modules is rebuilt by `npm ci`
@@ -94,10 +107,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out
-        uses: actions/checkout@v7
-
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node 24
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm

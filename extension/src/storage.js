@@ -12,7 +12,7 @@
 // module and exercise the same get/set surface.
 //
 // Storage keys (SPEC.md): settings, dashboards, liveTest, account, records,
-// dailyLog.
+// dailyLog, usersSeen (see pruneStaleUsers).
 // Extra key: turnedIn — { [studentUid]: [assignmentId, ...] } for items
 // manually marked as turned in.
 //
@@ -138,6 +138,25 @@ export async function storageGet(key, fallback = undefined, site = currentSite) 
   return rawGet(await resolveKey(key, site), fallback);
 }
 
+// Several keys in one storage read: { key: fallback, ... } -> { key: value }.
+// Who is signed in on the site is read once for all of them (storageGet
+// reads it again for every user key). Shared keys and site keys mix freely.
+export async function storageGetMany(defaults, site = currentSite) {
+  const names = Object.keys(defaults);
+  let user;
+  if (site && !uidOfScope(site) && names.some((k) => USER_KEYS.includes(k))) user = await rawGet(siteKey('user', site));
+  const scope = user && user.uid ? scopeOf(site, user.uid) : site;
+  const keys = names.map((k) => (USER_KEYS.includes(k) ? siteKey(k, scope) : siteKey(k, site)));
+  let found = {};
+  if (hasBrowserStorage()) found = (await globalThis.browser.storage.local.get(keys)) || {};
+  else for (const k of keys) if (memoryStore.has(k)) found[k] = memoryStore.get(k);
+  const out = {};
+  names.forEach((name, i) => {
+    out[name] = Object.prototype.hasOwnProperty.call(found, keys[i]) ? found[keys[i]] : defaults[name];
+  });
+  return out;
+}
+
 export async function storageSet(key, value, site = currentSite) {
   const k = await resolveKey(key, site);
   if (hasBrowserStorage()) {
@@ -201,7 +220,91 @@ export const getMarkedDone = (site = currentSite) => storageGet('markedDone', {}
 export const setMarkedDone = (v, site = currentSite) => storageSet('markedDone', v, site);
 // Who is signed in on a site (see PER SITE AND PER USER above).
 export const getUser = (site = currentSite) => storageGet('user', null, originOf(site));
-export const setUser = (v, site = currentSite) => storageSet('user', v, originOf(site));
+export async function setUser(v, site = currentSite) {
+  await storageSet('user', v, originOf(site));
+  if (v && v.uid && !v.signedOut) await markUserSeen(scopeOf(site, v.uid));
+}
+
+// --- Forgetting people who stopped using this browser -----------------------
+//
+// On a shared laptop, one child's grades stay after another signs in (that
+// is the point: each person's data is kept apart). Someone who hasn't been
+// signed in here for STALE_USER_DAYS is forgotten: their user keys are
+// removed. `usersSeen` = { "<origin>#<uid>": ISO date last seen signed in }.
+// 90 days outlasts a summer break.
+export const STALE_USER_DAYS = 90;
+
+async function markUserSeen(scope, now = new Date()) {
+  if (!uidOfScope(scope)) return;
+  const seen = (await rawGet('usersSeen', {})) || {};
+  const day = now.toISOString().slice(0, 10);
+  if (seen[scope] === day) return;
+  await rawSet({ usersSeen: { ...seen, [scope]: day } });
+}
+
+async function rawSet(items) {
+  if (hasBrowserStorage()) return globalThis.browser.storage.local.set(items);
+  for (const [k, v] of Object.entries(items)) memoryStore.set(k, v);
+}
+
+async function rawAll() {
+  if (hasBrowserStorage()) return (await globalThis.browser.storage.local.get(null)) || {};
+  return Object.fromEntries(memoryStore);
+}
+
+async function rawRemove(keys) {
+  if (!keys.length) return;
+  if (hasBrowserStorage()) return globalThis.browser.storage.local.remove(keys);
+  for (const k of keys) memoryStore.delete(k);
+}
+
+// Removes the data of everyone not seen signed in for `days`, except whoever
+// a site shows now (`user@<origin>`, signed in or the last to sign out).
+// Someone with data but no date yet (saved before this existed) is dated
+// today, so nobody is forgotten the day this ships. Returns the scopes
+// removed.
+export async function pruneStaleUsers({ days = STALE_USER_DAYS, now = new Date() } = {}) {
+  const all = await rawAll();
+  const seen = { ...(all.usersSeen || {}) };
+  const today = now.toISOString().slice(0, 10);
+  const cutoff = new Date(now.getTime() - days * 86400000).toISOString().slice(0, 10);
+  const byScope = {};
+  for (const k of Object.keys(all)) {
+    const at = k.indexOf('@');
+    if (at < 0 || !USER_KEYS.includes(k.slice(0, at))) continue;
+    const scope = k.slice(at + 1);
+    if (!uidOfScope(scope)) continue;
+    (byScope[scope] ||= []).push(k);
+  }
+  const removed = [];
+  const remove = [];
+  let changed = false;
+  for (const [scope, keys] of Object.entries(byScope)) {
+    const current = all[`user@${originOf(scope)}`];
+    if (current && String(current.uid) === uidOfScope(scope)) continue;
+    if (!seen[scope]) {
+      seen[scope] = today;
+      changed = true;
+      continue;
+    }
+    if (seen[scope] >= cutoff) continue;
+    remove.push(...keys);
+    delete seen[scope];
+    removed.push(scope);
+    changed = true;
+  }
+  await rawRemove(remove);
+  if (changed) {
+    // Someone may have signed in while this ran (markUserSeen): keep the
+    // later date of the two for everyone not removed.
+    const latest = (await rawGet('usersSeen', {})) || {};
+    for (const [scope, day] of Object.entries(latest)) {
+      if (!removed.includes(scope) && !(seen[scope] >= day)) seen[scope] = day;
+    }
+    await rawSet({ usersSeen: seen });
+  }
+  return removed;
+}
 // The site's own sign-in page, as last seen in a tab (content.js): a school
 // that signs in through Microsoft or Google starts somewhere other than
 // /login. Kept per site, not per person.

@@ -10,7 +10,7 @@
 // that names no site is about the last one used (settings.schoologyBase).
 
 import browser from 'webextension-polyfill';
-import { createClient, isLoginPage, courseIdsOf } from './src/schoology.js';
+import { createClient, courseIdsOf } from './src/schoology.js';
 import { pageFetchVia, firstTabSender, readableTabs } from './src/page-fetch.js';
 import {
   REAL_SCHOOLOGY,
@@ -19,7 +19,6 @@ import {
   addedSchoolHosts,
   originPattern,
 } from './src/sites.js';
-import { parseGradesHtml } from './src/parser.js';
 import { syncSchoolScripts } from './src/school-access.js';
 import { isDemoMode } from './src/demo-mode.js';
 import { summarizeStudent, DEFAULT_SETTINGS, effectiveSettings, isStudentAccount } from './src/rules.js';
@@ -40,9 +39,12 @@ import {
   getSites,
   getUser,
   setUser,
+  pruneStaleUsers,
   scopeOf,
   originOf,
 } from './src/storage.js';
+import { isLoginPath, safeUrl } from './src/html.js';
+import { fromExtensionPage as isExtensionSender, requestedSite as siteForSender } from './src/senders.js';
 
 const ALARM_NAME = 'refresh-grades';
 const REFRESH_PERIOD_MINUTES = 60;
@@ -61,6 +63,15 @@ async function siteOf(site) {
     return REAL_SCHOOLOGY;
   }
 }
+
+// Dev builds (scripts/build.mjs --dev defines __DEV__): the live probe and
+// the Grades-URL capture it uses. Store builds answer neither.
+const IS_DEV = typeof __DEV__ !== 'undefined' && __DEV__;  
+
+// The extension's own pages are under this base URL (src/senders.js).
+const EXTENSION_BASE = browser.runtime.getURL('');
+const fromExtensionPage = (sender) => isExtensionSender(sender, EXTENSION_BASE);
+const requestedSite = (named, sender) => siteForSender(named, sender, EXTENSION_BASE);
 
 // The family's settings as they apply to that site's account, with
 // schoologyBase set to the site.
@@ -132,11 +143,11 @@ async function refreshGrades(site, progress = () => {}) {
     if (JSON.stringify(before || null) === started) {
       await setUser({ ...(before || { uid: null, name: null }), signedOut: true, checkedAt: now }, site);
     }
-    return { ok: false, accountType: 'loggedOut', error: 'NOT_LOGGED_IN', fallback: 'hidden-tab' };
+    return { ok: false, accountType: 'loggedOut', error: 'NOT_LOGGED_IN' };
   }
   // A network or server error says nothing about who is signed in.
   if (account.type !== 'parent' && account.type !== 'student') {
-    return { ok: false, accountType: account.type, error: 'SCHOOLOGY_UNAVAILABLE', fallback: 'hidden-tab' };
+    return { ok: false, accountType: account.type, error: 'SCHOOLOGY_UNAVAILABLE' };
   }
   const uid = String(account.userUid || (before && before.uid) || '') || null;
   await setUser({ uid, name: account.type === 'student' ? account.studentName : (before && before.uid === uid && before.name) || null, type: account.type, signedOut: false, checkedAt: now }, site);
@@ -193,10 +204,10 @@ async function refreshGrades(site, progress = () => {}) {
     if (result.error === 'LOGGED_OUT') {
       // Signed out between the account check and the grades page.
       await setUser({ ...((await getUser(site)) || { uid, name: null }), signedOut: true, checkedAt: new Date().toISOString() }, site);
-      return { ok: false, accountType: 'student', error: 'LOGGED_OUT', fallback: 'hidden-tab' };
+      return { ok: false, accountType: 'student', error: 'LOGGED_OUT' };
     }
     if (result.error === 'PARSE_EMPTY' || result.error === 'NO_GRADES') {
-      return { ok: false, accountType: 'student', error: result.error, fallback: 'hidden-tab' };
+      return { ok: false, accountType: 'student', error: result.error };
     }
     const summary = summarizeStudent(result.courses, settings, turnedIn.self, markedDone.self);
     const self = account.children?.[0]?.uid || 'self';
@@ -301,7 +312,7 @@ async function maybeAutoRefresh(pageUrl) {
   const where = siteForPage(pageUrl, base, await addedHosts());
   if (where === 'ignore') return { started: false, reason: 'other site' };
   // The sign-in page: nothing to read (content.js marks the site signed out).
-  if (/\/login(\b|\?|#|$)/i.test(new URL(pageUrl).pathname)) return { started: false, reason: 'sign-in page' };
+  if (isLoginPath(new URL(pageUrl).pathname)) return { started: false, reason: 'sign-in page' };
   const site = new URL(pageUrl).origin;
   if (running.has(site)) return { started: false, reason: 'already running' };
   // The last-used site follows real Schoology pages (a dev build pointed at
@@ -326,7 +337,7 @@ async function maybeAutoRefresh(pageUrl) {
 // sign-in page, mark the site signed out (the dashboard then shows only a
 // "Log in" link, to that sign-in page) and remember the page's address.
 async function handlePageUser(message, sender) {
-  const url = message.url || (sender && sender.tab && sender.tab.url) || '';
+  const url = requestedSite(message.url, sender) || '';
   const site = originOf(url);
   if (!site) return { ok: false };
   if (site !== (await siteOf(null)) && !isSchoologySite(url, await addedHosts())) return { ok: false, ignored: 'other site' };
@@ -356,62 +367,14 @@ async function handlePageUser(message, sender) {
   return { ok: true, changed: true };
 }
 
-// ---------------------------------------------------------------------------
-// HIDDEN-TAB FALLBACK (only on demand, never silent mass tab opening).
-// If the fetch path returns loggedOut or PARSE_EMPTY, open the Grades page
-// in an inactive tab, let the content script scrape the RENDERED DOM, then
-// close the tab. The tab IS visible in the tab strip while open; this is a
-// fallback, not the primary path. The caller must supply the exact Grades
-// URL captured from the logged-in UI — never a guessed URL.
-// ---------------------------------------------------------------------------
-let pendingScrape = null; // { url, resolve, reject, timer, tabId }
-
-function refreshViaHiddenTab(url, timeoutMs = 30000) {
-  return new Promise((resolve, reject) => {
-    if (pendingScrape) {
-      reject(new Error('A hidden-tab scrape is already running'));
-      return;
-    }
-    const timer = setTimeout(() => {
-      finish(new Error('Hidden-tab scrape timed out'));
-    }, timeoutMs);
-    const state = { url, resolve, reject, timer, tabId: null };
-    pendingScrape = state;
-    async function finish(result, isError = false) {
-      if (pendingScrape !== state) return;
-      pendingScrape = null;
-      clearTimeout(timer);
-      if (state.tabId !== null) {
-        try {
-          await browser.tabs.remove(state.tabId);
-        } catch {
-          // Tab already gone; nothing to do.
-        }
-      }
-      if (isError) reject(result);
-      else resolve(result);
-    }
-    state.finish = finish;
-    browser.tabs
-      .create({ url, active: false })
-      .then((tab) => {
-        state.tabId = tab.id;
-      })
-      .catch((err) => finish(err, true));
-  });
-}
-
-// Content script reports a scrape from the hidden tab; resolve the waiter.
+// A content script scraped a Grades page it is showing (content.js).
 async function handleGradesScraped(message, sender) {
-  const tabId = sender && sender.tab ? sender.tab.id : null;
   const courses = Array.isArray(message.courses) ? message.courses : [];
-  const site = await siteOf(message.url || (sender && sender.tab && sender.tab.url));
+  const site = await siteOf(requestedSite(message.url, sender));
   // A parent browsing a child's Grades page must not create a bogus
-  // "Student" dashboard: only store page scrapes for student accounts or
-  // for a hidden-tab fallback scrape this worker asked for.
+  // "Student" dashboard: only store page scrapes for student accounts.
   const account = await getAccount(site);
-  const expected = pendingScrape && (tabId === null || pendingScrape.tabId === tabId);
-  if (!expected && account && account.type === 'parent') return { ok: true, ignored: 'parent-account' };
+  if (account && account.type === 'parent') return { ok: true, ignored: 'parent-account' };
   const settings = await loadSettings(site);
   const turnedIn = (await getTurnedIn(site)) || {};
   const markedDone = (await getMarkedDone(site)) || {};
@@ -433,9 +396,6 @@ async function handleGradesScraped(message, sender) {
     summary,
     source: existing ? existing.source : 'page-scrape',
   }, site);
-  if (pendingScrape && (tabId === null || pendingScrape.tabId === tabId)) {
-    pendingScrape.finish({ ok: true, via: 'hidden-tab', courses: courses.length });
-  }
   return { ok: true };
 }
 
@@ -486,6 +446,16 @@ browser.permissions.onRemoved.addListener(() => {
   syncSchoolScripts(browser).catch((e) => console.warn('Grades Dashboard: could not remove the school address:', e));
 });
 
+// Someone not signed in on this browser for 90 days is forgotten (storage.js,
+// pruneStaleUsers): on a shared laptop, their grades don't stay forever.
+async function forgetStaleUsers() {
+  try {
+    await pruneStaleUsers();
+  } catch (e) {
+    console.warn('Grades Dashboard: could not forget old accounts:', e);
+  }
+}
+
 // --- Top-level listeners only ------------------------------------------------
 
 browser.runtime.onInstalled.addListener(async (details) => {
@@ -498,6 +468,7 @@ browser.runtime.onInstalled.addListener(async (details) => {
   }
   await browser.alarms.create(ALARM_NAME, { periodInMinutes: REFRESH_PERIOD_MINUTES });
   await syncSchoolScripts(browser).catch(() => {});
+  await forgetStaleUsers();
   // Save the stored settings with any new defaults filled in (never the
   // effective, per-account values: those are worked out on each read).
   await setSettings({ ...DEFAULT_SETTINGS, schoologyBase: REAL_SCHOOLOGY, ...((await getSettings()) || {}) });
@@ -506,6 +477,7 @@ browser.runtime.onInstalled.addListener(async (details) => {
 browser.runtime.onStartup.addListener(async () => {
   await browser.alarms.create(ALARM_NAME, { periodInMinutes: REFRESH_PERIOD_MINUTES });
   await syncSchoolScripts(browser).catch(() => {});
+  await forgetStaleUsers();
 });
 
 browser.alarms.onAlarm.addListener(async (alarm) => {
@@ -539,21 +511,17 @@ browser.alarms.onAlarm.addListener(async (alarm) => {
 // { uids, at } }), kept a month, for guessing which admin teaches a class.
 const ADMINS_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
-// A Schoology page's HTML as the signed-in user.
+// A Schoology page's HTML as the signed-in user: the client's fetchPage,
+// and, when this worker looks signed out, the same read through an open
+// Schoology page (see pageFetchFor and refreshGrades).
 async function fetchSchoologyPage(base, url) {
-  let res = await fetch(url, { credentials: 'include' });
-  let html = res.ok ? await res.text() : '';
-  if (res.ok && isLoginPage(html, res.url)) {
-    // Signed out as far as this worker can tell: read it from an open
-    // Schoology page instead (see pageFetchFor).
+  let page = await createClient({ baseUrl: base }).fetchPage(url);
+  if (page.status >= 200 && page.status < 300 && !page.loggedIn) {
     const pageFetch = await pageFetchFor(base);
-    if (pageFetch) {
-      res = await pageFetch(url, {});
-      html = res.ok ? await res.text() : '';
-    }
+    if (pageFetch) page = await createClient({ baseUrl: base, fetchImpl: pageFetch }).fetchPage(url);
   }
-  if (!res.ok) throw new Error(`Schoology answered ${res.status}`);
-  return html;
+  if (!(page.status >= 200 && page.status < 300)) throw new Error(`Schoology answered ${page.status}`);
+  return page.html;
 }
 
 function fetchCoursePage(base, isParent, uid, courseId) {
@@ -631,7 +599,11 @@ async function teacherComposeUrl({ uid, courseId, site }) {
       });
       likely = likelyTeacher(admins, counts);
     }
-    return { ok: true, url: new URL(href, base + '/').href, admins, likely, parentName: isParent ? findParentName(html) : '' };
+    // The compose page must be on this site: the dashboard puts the drafted
+    // message in its link.
+    const url = safeUrl(href, { base: base + '/', origin: base });
+    if (!url) return { ok: false, error: 'No teacher to message for this class' };
+    return { ok: true, url, admins, likely, parentName: isParent ? findParentName(html) : '' };
   } catch (e) {
     return { ok: false, error: String(e && e.message ? e.message : e) };
   }
@@ -641,7 +613,7 @@ async function teacherComposeUrl({ uid, courseId, site }) {
 // Demo mode (src/demo-mode.js): every message that would read Schoology, or
 // write what a Schoology page reports, does nothing. Refresh says it worked,
 // so the dashboard shows no error.
-const READS_SCHOOLOGY = new Set(['refresh-now', 'page-user', 'schoology-page-loaded', 'run-live-probe', 'grades-scraped', 'grades-page-url', 'teacher-compose-url', 'view-child', 'refresh-via-hidden-tab']);
+const READS_SCHOOLOGY = new Set(['refresh-now', 'page-user', 'schoology-page-loaded', 'run-live-probe', 'grades-scraped', 'grades-page-url', 'teacher-compose-url', 'view-child']);
 
 browser.runtime.onMessage.addListener(async (message, sender) => {
   if (!message || typeof message.type !== 'string') return undefined;
@@ -650,15 +622,17 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
   }
   switch (message.type) {
     case 'refresh-now': {
-      return startRefresh('manual', await siteOf(message.site));
+      return startRefresh('manual', await siteOf(requestedSite(message.site, sender)));
     }
     case 'page-user': {
       return handlePageUser(message, sender);
     }
     case 'schoology-page-loaded': {
-      return maybeAutoRefresh(message.url || (sender && sender.tab && sender.tab.url) || '');
+      return maybeAutoRefresh(requestedSite(message.url, sender) || '');
     }
     case 'run-live-probe': {
+      // Dev builds, from the Settings page only.
+      if (!IS_DEV || !fromExtensionPage(sender)) return undefined;
       const client = createClient({ baseUrl: await siteOf(message.url || message.site) });
       const evidence = await client.runLiveProbe(message.url, {
         assignmentTitle: message.assignmentTitle || null,
@@ -669,7 +643,7 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
     case 'open-print': {
       // The dashboard's Print button: one child's dashboard on one page
       // (popup/print.html), in a new tab next to this one.
-      const site = await siteOf(message.site);
+      const site = await siteOf(requestedSite(message.site, sender));
       const q = new URLSearchParams({ site, uid: String(message.uid || '') });
       const opts = { url: browser.runtime.getURL(`popup/print.html?${q}`) };
       if (sender && sender.tab && typeof sender.tab.index === 'number') opts.index = sender.tab.index + 1;
@@ -682,14 +656,16 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
       return { ok: true };
     }
     case 'get-dashboards': {
-      const site = await siteOf(message.site);
+      const site = await siteOf(requestedSite(message.site, sender));
       return { dashboards: (await getDashboards(site)) || {}, settings: await loadSettings(site) };
     }
     case 'grades-scraped': {
       return handleGradesScraped(message, sender);
     }
     case 'grades-page-url': {
-      // Probe URL capture: remember the exact Grades URL the user visited.
+      // Dev builds only: remember the last Grades URL visited, for the live
+      // probe. (A store build keeps no trail of the pages visited.)
+      if (!IS_DEV) return { ok: true };
       const settings = (await getSettings()) || {};
       if (message.url && message.url !== settings.lastGradesUrl) {
         await setSettings({ ...settings, lastGradesUrl: message.url });
@@ -697,24 +673,12 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
       return { ok: true };
     }
     case 'teacher-compose-url': {
-      return teacherComposeUrl(message);
+      return teacherComposeUrl({ ...message, site: requestedSite(message.site, sender) });
     }
     case 'view-child': {
-      return viewChild(message);
-    }
-    case 'refresh-via-hidden-tab': {
-      if (!message.url) return { ok: false, error: 'No Grades URL supplied' };
-      try {
-        return await refreshViaHiddenTab(message.url);
-      } catch (e) {
-        return { ok: false, error: String(e && e.message ? e.message : e) };
-      }
+      return viewChild({ ...message, site: requestedSite(message.site, sender) });
     }
     default:
       return undefined;
   }
 });
-
-// Re-exported for the build's sake (keeps the parser import used in this
-// module's dependency graph explicit for bundlers that tree-shake).
-export { parseGradesHtml };

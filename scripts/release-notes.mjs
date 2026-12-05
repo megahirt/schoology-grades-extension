@@ -83,6 +83,7 @@ export function toPlain(release) {
 // App Store What's New: the same lines without emoji, which Apple refuses
 // there (HTTP 409 "can't contain the following character(s)"). Each item's
 // leading emoji becomes a bullet.
+// eslint-disable-next-line no-misleading-character-class -- joiners and skin tones are matched one by one on purpose
 const EMOJI = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}\u200D\uFE0E\uFE0F\u20E3])+/gu;
 export const noEmoji = (text) => text.replace(EMOJI, '').replace(/[ \t]{2,}/g, ' ').trim();
 export function toAppStore(release) {

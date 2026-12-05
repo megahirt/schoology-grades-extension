@@ -83,3 +83,15 @@ export function renderPage(title, bodyHtml) {
   return `<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>${esc(title)} | Schoology</title></head>` +
     `<body><div id="main-inner"><h1 class="page-title">${esc(title)}</h1>${bodyHtml}</div></body></html>\n`;
 }
+
+// Assignment pages, as live Schoology draws them (see ASSIGNMENT_PAGES in
+// personas.js).
+export function googlePage(id) {
+  return renderPage('Assignment', `<script>window.siteNavigationUiProps={"props":{"assignmentId":${id},"hasSubmissionsEnabled":true,"launchUrl":"https:\\/\\/lti-submission-google.app.schoology.com\\/lti\\/assignment"}}</script>`);
+}
+export function assignmentPage(id, kind) {
+  const box = kind === 'none' ? '' : '<div class="drop-items"><div class="right-block-big-wrapper drop-item-display-own"><h3 class="h3-med-flat">Submissions</h3><div class="right-block-big">' +
+    (kind === 'submitted' ? `<div id="dropbox-revisions" class="dropbox-revisions"><ul><li><a href="/assignment/${id}/dropbox/view/1?revision=1" class="dropbox-view-link">Assignment submitted</a></li></ul></div>` : `<form action="/assignment/${id}/info" method="post"></form>`) +
+    '</div></div></div>';
+  return renderPage('Assignment', `<div class="assignment-details"><p>Due date and instructions.</p></div>${box}`);
+}

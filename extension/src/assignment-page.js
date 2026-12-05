@@ -119,7 +119,7 @@ function testAttempts(html) {
 // or "Deltamath - Extra Practice" is DeltaMath.
 export function viaFor(info, title) {
   if (!info || !info.via) return null;
-  if (info.page === 'tool' && /\bdelta\s?math\b|^\s*DM\s*[:\-]/i.test(title || '')) return 'deltamath';
+  if (info.page === 'tool' && /\bdelta\s?math\b|^\s*DM\s*[:-]/i.test(title || '')) return 'deltamath';
   return info.via;
 }
 

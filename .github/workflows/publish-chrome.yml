@@ -48,13 +48,12 @@ jobs:
       VERSION: ${{ inputs.version }}
     steps:
       - name: Check out
-        uses: actions/checkout@v7
-
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the version, its Release and the approval gate
         run: .github/scripts/publish-preflight.sh
 
       - name: Set up Node 24
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -71,7 +70,9 @@ jobs:
     environment: release-approval
     steps:
       - name: Approved
-        run: echo "Approved for Chrome Web Store, version ${{ inputs.version }}."
+        env:
+          VERSION: ${{ inputs.version }}
+        run: echo "Approved for Chrome Web Store, version $VERSION."
 
   submit:
     needs: approve
@@ -82,10 +83,9 @@ jobs:
       VERSION: ${{ inputs.version }}
     steps:
       - name: Check out
-        uses: actions/checkout@v7
-
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node 24
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 

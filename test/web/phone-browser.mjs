@@ -84,9 +84,6 @@ export async function phoneBrowser() {
     async execute(fn, ...args) {
       return current.evaluate(([src, a]) => new Function(src).apply(null, a), [script(fn), args]);
     },
-    async executeAsync(fn, ...args) {
-      return current.evaluate(([src, a]) => new Promise((done) => new Function(src).apply(null, [...a, done])), [script(fn), args]);
-    },
     // webdriverio's waitUntil: poll until the condition is truthy. An error in
     // the condition fails the wait at once (so a [web-wait] error stays one),
     // except a page navigating away mid-script, which is asked again.

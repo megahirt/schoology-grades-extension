@@ -61,13 +61,12 @@ jobs:
       VERSION: ${{ inputs.version }}
     steps:
       - name: Check out
-        uses: actions/checkout@v7
-
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the version, its Release and the approval gate
         run: .github/scripts/publish-preflight.sh
 
       - name: Set up Node 24
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -84,7 +83,9 @@ jobs:
     environment: release-approval
     steps:
       - name: Approved
-        run: echo "Approved for App Store, version ${{ inputs.version }}."
+        env:
+          VERSION: ${{ inputs.version }}
+        run: echo "Approved for App Store, version $VERSION."
 
   submit:
     needs: approve
@@ -98,7 +99,7 @@ jobs:
           echo "BUILD_NUMBER=$(( (1000 + ${{ github.run_number }}) * 100 + ${{ github.run_attempt }} ))" >> "$GITHUB_ENV"
 
       - name: Check out the version's tag
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: v${{ inputs.version }}
           fetch-depth: 0
@@ -110,14 +111,17 @@ jobs:
           xcodebuild -version
 
       - name: Set up Node 24
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
 
+      # --ignore-scripts: no package's install script runs in a job that
+      # holds store keys. esbuild runs from its platform package without its
+      # own install step; Playwright's browser is installed explicitly.
       - name: Install dependencies
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npx playwright install chromium
 
       - name: Build the Xcode project

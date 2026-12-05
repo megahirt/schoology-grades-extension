@@ -45,7 +45,12 @@ storage on your device** (`storage.local`):
 - The result of the optional connection test.
 
 None of this is sent anywhere. It isn't synced to other devices by the
-extension. It's deleted when you remove the extension. You can also clear
+extension. It's deleted when you remove the extension.
+
+On a shared computer, each person who signs in to Schoology gets their
+own saved data, kept apart from the others'. Someone who hasn't signed in
+on this browser for 90 days is forgotten: their saved grades, marks and
+records are removed automatically. You can also clear
 the saved grades and marks at any time with **Clear data…** on the
 extension's settings page (your settings are kept).
 
@@ -63,10 +68,8 @@ extension's settings page (your settings are kept).
 ### Background refresh
 
 To keep the dashboard current, the extension refreshes about once an hour
-while your browser is open. If Schoology's page can't be read directly,
-it may briefly open a Schoology page in a background tab, read it, and
-close it. This is the same data you could see yourself, read the same
-way, and it stays on your device.
+while your browser is open, by reading the same Schoology pages you could
+open yourself. What it reads stays on your device.
 
 ## Store statistics
 
@@ -94,7 +97,7 @@ does, because its source code is public:
 | Access to `*.schoology.com` | Read your grades and assignments from Schoology. No other site. |
 | `storage` | Save the dashboard and your settings on your device. |
 | `alarms` | Schedule the hourly refresh. |
-| `tabs`, `scripting` | Open Schoology links from the dashboard, show the dashboard panel on Schoology pages, and the background-tab fallback described above. |
+| `tabs`, `scripting` | Open Schoology links from the dashboard, and show the dashboard panel on Schoology pages. |
 
 ## Changes to this policy
 

@@ -33,6 +33,8 @@
 // Missing = ONLY the teacher's Missing exception. NEVER inferred from a 0
 // score, from overdue, or from the absence of a submission.
 
+import { safeUrl } from './html.js';
+
 const ELEMENT = 1;
 const TEXT = 3;
 
@@ -101,13 +103,10 @@ function parsePeriodRange(title) {
   return start && end ? { start, end } : null;
 }
 
+// An http(s) link only: a javascript: (or any other) link on a Schoology
+// page is dropped, never shown as a link in the dashboard.
 function absoluteUrl(href, baseUrl) {
-  if (!href) return null;
-  try {
-    return new URL(href, baseUrl || 'https://app.schoology.com').toString();
-  } catch {
-    return null;
-  }
+  return safeUrl(href, { base: baseUrl || 'https://app.schoology.com' });
 }
 
 function rowGrade(row) {

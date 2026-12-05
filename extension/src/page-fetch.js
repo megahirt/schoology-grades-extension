@@ -13,6 +13,8 @@
 //
 // No browser APIs here (both sides are injected), so it is unit-tested.
 
+import { isLoginPath } from './html.js';
+
 export const PAGE_FETCH = 'page-fetch';
 
 // --- Content-script side ----------------------------------------------------
@@ -105,7 +107,7 @@ export function readableTabs(tabs, site) {
     .filter((t) => {
       try {
         const u = new URL(t.url);
-        return u.origin === site && !/^\/login(\/|$)/i.test(u.pathname);
+        return u.origin === site && !isLoginPath(u.pathname);
       } catch {
         return false;
       }

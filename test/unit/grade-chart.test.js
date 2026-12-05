@@ -4,15 +4,15 @@ import { smoothPath, linePoints, renderGradeChart, dotRadius, DOT_R, hoverText }
 // Sample a cubic Bézier path "M…C…C…" at many t values.
 function samples(d) {
   const nums = d.match(/-?\d+(\.\d+)?/g).map(Number);
-  let [x0, y0] = nums.slice(0, 2);
+  let y0 = nums[1];
   const out = [];
   for (let i = 2; i < nums.length; i += 6) {
-    const [x1, y1, x2, y2, x3, y3] = nums.slice(i, i + 6);
+    const [, y1, , y2, , y3] = nums.slice(i, i + 6);
     for (let k = 0; k <= 20; k++) {
       const t = k / 20; const u = 1 - t;
       out.push({ seg: (i - 2) / 6, y: u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3 });
     }
-    x0 = x3; y0 = y3;
+    y0 = y3;
   }
   return out;
 }

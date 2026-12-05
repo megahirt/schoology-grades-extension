@@ -77,16 +77,6 @@ function toolAvailable(tool) {
   return found.status === 0;
 }
 
-function convertCommand(tool, inputDir) {
-  return (
-    `xcrun ${tool} --copy-resources "${inputDir}" \\\n` +
-    `  --project-location "${SAFARI_DIR}" \\\n` +
-    `  --app-name "${APP_NAME}" \\\n` +
-    `  --bundle-identifier ${BUNDLE_ID} \\\n` +
-    `  --swift --no-open`
-  );
-}
-
 function writeConvertScript(inputDir) {
   mkdirSync(SAFARI_DIR, { recursive: true });
   // Keep the path relative to the repo root so the generated script is
@@ -104,6 +94,10 @@ function writeConvertScript(inputDir) {
 #
 # BUNDLE ID: net.hirtfamily.schoology-dashboard (extension: net.hirtfamily.schoology-dashboard.Extension).
 #   Real and permanent; bundle IDs can never be reused or changed later.
+#
+# The copy in the repo is kept in step with scripts/build-safari.mjs, which
+# writes it; on a Mac with Xcode, npm run build:safari runs the packager
+# itself and this script isn't needed.
 set -e
 cd "$(dirname "$0")/.."
 INPUT="${relativeInput}"
@@ -124,10 +118,9 @@ xcrun "$TOOL" --copy-resources "$INPUT" \\
   --swift --no-open
 echo ""
 echo "Done. Next steps (see docs/safari.md):"
-echo "  - Open safari/*.xcodeproj, set the Team on EVERY target (app + extension)."
-echo "  - Verify each target's bundle ID (converter sometimes mangles the .Extension suffix)."
-echo "  - Strip browser_specific_settings / key / side_panel / offscreen from the manifest if present."
-echo "  - Build the containing app's help/settings screen (Guideline 4.4 — it must not be blank)."
+echo "  - npm run build:safari on this Mac does the rest: the app's screen and"
+echo "    privacy manifest (scripts/safari-app.mjs), and the Team (APPLE_TEAM_ID)."
+echo "  - Verify each target's bundle ID in Xcode (the packager sometimes mangles the .Extension suffix)."
 `;
   const scriptPath = path.join(SAFARI_DIR, 'convert.sh');
   writeFileSync(scriptPath, script, 'utf8');

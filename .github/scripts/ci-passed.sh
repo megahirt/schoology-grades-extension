@@ -4,7 +4,8 @@
 #   ci-passed.sh <sha> <check name>...
 #
 # For each check name (a CI job: `test`, `safari`), the newest check run of
-# that name on <sha> must have succeeded. Pull requests don't need Safari
+# that name on <sha> from GitHub Actions must have succeeded (another app
+# posting a check of the same name doesn't count). Pull requests don't need Safari
 # to merge (its macOS runners are slow and sometimes flaky), so this is
 # where a Safari failure stops a release: before any build or upload.
 #
@@ -24,7 +25,7 @@ for name in "$@"; do
   # The newest run is the highest id (a queued re-run has no start time
   # yet, so not by start time); "-" when there is no run of that name.
   latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=$name&filter=all&per_page=100" \
-    -q '[.check_runs[]] | sort_by(.id) | reverse | (.[0] // {}) | "\(.status // "-") \(.conclusion // "-") \(.html_url // "-")"')
+    -q '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.id) | reverse | (.[0] // {}) | "\(.status // "-") \(.conclusion // "-") \(.html_url // "-")"')
   read -r status conclusion url <<<"$latest"
   if [[ "$status" == "-" ]]; then
     echo "::error::CI's '$name' check never ran on ${sha:0:7}. Tag a commit on main whose CI run finished."

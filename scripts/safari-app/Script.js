@@ -1,7 +1,9 @@
+/* global webkit */
 // The containing app's screen. ViewController.swift calls show() once it
 // knows whether the extension is on, and answers the messages posted here.
 
 // platform is "mac" or "ios": the page shows that platform's steps.
+// eslint-disable-next-line no-unused-vars -- called by ViewController.swift
 function show(platform, enabled, useSettingsInsteadOfPreferences) {
     document.body.classList.add(`platform-${platform}`);
     if (useSettingsInsteadOfPreferences) {

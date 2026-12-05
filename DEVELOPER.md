@@ -93,7 +93,7 @@ Full Safari pipeline (TestFlight, App Store, review):
 ## Tests
 
 ```bash
-npm run lint          # node --check on the extension sources
+npm run lint          # ESLint (with eslint-plugin-no-unsanitized) over the repo
 npm test              # unit tests (vitest)
 npm run build:dev     # dev build: localhost permission for the mock server
 npm run build:firefox # Firefox dev build (reloads a running `npm run firefox`)
@@ -113,9 +113,13 @@ once, on the web build, in Safari, Chrome and Firefox; Playwright keeps a
 few tests of the real extension's wiring. Details: [test/README.md](test/README.md).
 
 CI ([`ci.yml`](.github/workflows/ci.yml)) runs the lint, builds and tests
-on every push and pull request: job `test` on Linux (Chromium, Chrome and
-Firefox), job `safari` on macOS (the feature suite in Safari). `main`
-requires the CI `test` and `safari` checks, and PRs auto-merge once both pass.
+on pull requests and on pushes to `main`: job `test` on Linux (Chromium,
+Chrome, Firefox and the iPhone run), job `safari` on macOS (the feature
+suite in Safari). `main` requires the `test` check, and PRs auto-merge once
+it passes. Safari doesn't block a merge; a release requires it to have
+passed on the tagged commit. Actions are pinned to commit SHAs, and
+Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) opens
+weekly PRs to update them and npm packages.
 
 Site screenshots: `npm run build:dev && npm run site:screenshots` (on a
 Mac), then commit `site/img/`.
