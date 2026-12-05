@@ -294,7 +294,15 @@ export async function pruneStaleUsers({ days = STALE_USER_DAYS, now = new Date()
     changed = true;
   }
   await rawRemove(remove);
-  if (changed) await rawSet({ usersSeen: seen });
+  if (changed) {
+    // Someone may have signed in while this ran (markUserSeen): keep the
+    // later date of the two for everyone not removed.
+    const latest = (await rawGet('usersSeen', {})) || {};
+    for (const [scope, day] of Object.entries(latest)) {
+      if (!removed.includes(scope) && !(seen[scope] >= day)) seen[scope] = day;
+    }
+    await rawSet({ usersSeen: seen });
+  }
   return removed;
 }
 // The site's own sign-in page, as last seen in a tab (content.js): a school

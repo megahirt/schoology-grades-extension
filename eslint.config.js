@@ -14,7 +14,7 @@ export default [
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',
-      globals: { ...globals.browser, ...globals.webextensions, ...globals.node, __DEV__: 'readonly', __WHATS_NEW__: 'readonly', __WEB_ROLE__: 'readonly', __WEB_MANIFEST__: 'readonly' },
+      globals: { ...globals.browser, ...globals.webextensions, __DEV__: 'readonly', __WHATS_NEW__: 'readonly', __WEB_ROLE__: 'readonly', __WEB_MANIFEST__: 'readonly' },
     },
     rules: {
       'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', varsIgnorePattern: '^_' }],
@@ -22,6 +22,11 @@ export default [
       // `let x = fallback; try { x = … }` reads fine; not worth flagging.
       'no-useless-assignment': 'off',
     },
+  },
+  // Node only outside the extension (the extension runs in browsers).
+  {
+    files: ['scripts/**', 'test/**', '*.js', '*.mjs'],
+    languageOptions: { globals: { ...globals.node } },
   },
   {
     files: ['extension/**/*.js'],

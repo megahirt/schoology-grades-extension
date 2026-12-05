@@ -44,6 +44,7 @@ import {
   originOf,
 } from './src/storage.js';
 import { isLoginPath, safeUrl } from './src/html.js';
+import { fromExtensionPage as isExtensionSender, requestedSite as siteForSender } from './src/senders.js';
 
 const ALARM_NAME = 'refresh-grades';
 const REFRESH_PERIOD_MINUTES = 60;
@@ -67,25 +68,10 @@ async function siteOf(site) {
 // the Grades-URL capture it uses. Store builds answer neither.
 const IS_DEV = typeof __DEV__ !== 'undefined' && __DEV__;  
 
-// The extension's own pages (popup, dashboard, print, settings) share this
-// origin; anything else that messages the worker is a content script on a
-// web page.
-const EXTENSION_ORIGIN = originOf(browser.runtime.getURL('/'));
-
-// Whether a message came from one of the extension's own pages.
-function fromExtensionPage(sender) {
-  const url = sender && (sender.url || (sender.tab && sender.tab.url));
-  if (!url) return true; // no page at all: the worker's own callers
-  return originOf(url) === EXTENSION_ORIGIN;
-}
-
-// The site (or page URL) a message may act on. An extension page names
-// it; a content script only ever acts on the page it runs in, whatever the
-// message says, so a Schoology page can't steer the worker to another site.
-function requestedSite(named, sender) {
-  if (fromExtensionPage(sender)) return named || null;
-  return (sender && (sender.url || (sender.tab && sender.tab.url))) || null;
-}
+// The extension's own pages are under this base URL (src/senders.js).
+const EXTENSION_BASE = browser.runtime.getURL('');
+const fromExtensionPage = (sender) => isExtensionSender(sender, EXTENSION_BASE);
+const requestedSite = (named, sender) => siteForSender(named, sender, EXTENSION_BASE);
 
 // The family's settings as they apply to that site's account, with
 // schoologyBase set to the site.
