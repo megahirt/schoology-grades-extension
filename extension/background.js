@@ -10,7 +10,7 @@
 // that names no site is about the last one used (settings.schoologyBase).
 
 import browser from 'webextension-polyfill';
-import { createClient, isLoginPage, courseIdsOf } from './src/schoology.js';
+import { createClient, courseIdsOf } from './src/schoology.js';
 import { pageFetchVia, firstTabSender, readableTabs } from './src/page-fetch.js';
 import {
   REAL_SCHOOLOGY,
@@ -157,11 +157,11 @@ async function refreshGrades(site, progress = () => {}) {
     if (JSON.stringify(before || null) === started) {
       await setUser({ ...(before || { uid: null, name: null }), signedOut: true, checkedAt: now }, site);
     }
-    return { ok: false, accountType: 'loggedOut', error: 'NOT_LOGGED_IN', fallback: 'hidden-tab' };
+    return { ok: false, accountType: 'loggedOut', error: 'NOT_LOGGED_IN' };
   }
   // A network or server error says nothing about who is signed in.
   if (account.type !== 'parent' && account.type !== 'student') {
-    return { ok: false, accountType: account.type, error: 'SCHOOLOGY_UNAVAILABLE', fallback: 'hidden-tab' };
+    return { ok: false, accountType: account.type, error: 'SCHOOLOGY_UNAVAILABLE' };
   }
   const uid = String(account.userUid || (before && before.uid) || '') || null;
   await setUser({ uid, name: account.type === 'student' ? account.studentName : (before && before.uid === uid && before.name) || null, type: account.type, signedOut: false, checkedAt: now }, site);
@@ -218,10 +218,10 @@ async function refreshGrades(site, progress = () => {}) {
     if (result.error === 'LOGGED_OUT') {
       // Signed out between the account check and the grades page.
       await setUser({ ...((await getUser(site)) || { uid, name: null }), signedOut: true, checkedAt: new Date().toISOString() }, site);
-      return { ok: false, accountType: 'student', error: 'LOGGED_OUT', fallback: 'hidden-tab' };
+      return { ok: false, accountType: 'student', error: 'LOGGED_OUT' };
     }
     if (result.error === 'PARSE_EMPTY' || result.error === 'NO_GRADES') {
-      return { ok: false, accountType: 'student', error: result.error, fallback: 'hidden-tab' };
+      return { ok: false, accountType: 'student', error: result.error };
     }
     const summary = summarizeStudent(result.courses, settings, turnedIn.self, markedDone.self);
     const self = account.children?.[0]?.uid || 'self';
@@ -525,21 +525,17 @@ browser.alarms.onAlarm.addListener(async (alarm) => {
 // { uids, at } }), kept a month, for guessing which admin teaches a class.
 const ADMINS_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
-// A Schoology page's HTML as the signed-in user.
+// A Schoology page's HTML as the signed-in user: the client's fetchPage,
+// and, when this worker looks signed out, the same read through an open
+// Schoology page (see pageFetchFor and refreshGrades).
 async function fetchSchoologyPage(base, url) {
-  let res = await fetch(url, { credentials: 'include' });
-  let html = res.ok ? await res.text() : '';
-  if (res.ok && isLoginPage(html, res.url)) {
-    // Signed out as far as this worker can tell: read it from an open
-    // Schoology page instead (see pageFetchFor).
+  let page = await createClient({ baseUrl: base }).fetchPage(url);
+  if (page.status >= 200 && page.status < 300 && !page.loggedIn) {
     const pageFetch = await pageFetchFor(base);
-    if (pageFetch) {
-      res = await pageFetch(url, {});
-      html = res.ok ? await res.text() : '';
-    }
+    if (pageFetch) page = await createClient({ baseUrl: base, fetchImpl: pageFetch }).fetchPage(url);
   }
-  if (!res.ok) throw new Error(`Schoology answered ${res.status}`);
-  return html;
+  if (!(page.status >= 200 && page.status < 300)) throw new Error(`Schoology answered ${page.status}`);
+  return page.html;
 }
 
 function fetchCoursePage(base, isParent, uid, courseId) {

@@ -248,7 +248,7 @@ parser-core.js header.
 `extension/src/schoology.js` (global `fetch`, injectable `fetchImpl`; all
 requests `{ credentials: 'include' }`; endpoints verified live 2026-11-06):
 - `createClient({ baseUrl, fetchImpl })` -> `{ detectAccount(), fetchPage(url),
-  fetchGradesPage(url), fetchStudentDashboard(), fetchParentDashboards(),
+  fetchPage(url), fetchStudentDashboard(), fetchParentDashboards(),
   runLiveProbe(url) }`.
 - `detectAccount()`: `GET /iapi/parent/info` -> `{ response_code, body: {
   session: { view_mode, view_child }, children: { "<uid>": { uid, username,

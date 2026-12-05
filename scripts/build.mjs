@@ -144,8 +144,10 @@ async function main() {
     'popup/print': path.join(extDir, 'popup', 'print.js'),
     'options/options': path.join(extDir, 'options', 'options.js'),
   };
-  for (const [outName, entry] of Object.entries(entries)) {
-    await build({
+  // Each bundle has its own defines (What's new, the web role), so one
+  // build each, all at once.
+  await Promise.all(Object.entries(entries).map(([outName, entry]) =>
+    build({
       entryPoints: [entry],
       bundle: true,
       format: 'iife',
@@ -167,8 +169,8 @@ async function main() {
       banner: FAKE_NOW_BANNER ? { js: FAKE_NOW_BANNER } : undefined,
       loader: { '.css': 'text', '.png': 'dataurl' },
       logLevel: 'info',
-    });
-  }
+    }),
+  ));
 
   await writeFile(path.join(distDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 

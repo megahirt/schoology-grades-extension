@@ -110,17 +110,17 @@ describe('detectAccount', () => {
   });
 });
 
-describe('fetchGradesPage', () => {
+describe('fetchPage', () => {
   it('returns loggedIn true with the grades HTML', async () => {
     const { fetchImpl } = await loginAs('student');
-    const page = await createClient({ baseUrl, fetchImpl }).fetchGradesPage(`${baseUrl}/course/1002/student_grades`);
+    const page = await createClient({ baseUrl, fetchImpl }).fetchPage(`${baseUrl}/course/1002/student_grades`);
     expect(page.loggedIn).toBe(true);
     expect(page.status).toBe(200);
     expect(page.html).toContain('Persuasive Essay Draft');
   });
 
   it('returns loggedIn false when redirected to /login', async () => {
-    const page = await createClient({ baseUrl, fetchImpl: fetch }).fetchGradesPage(`${baseUrl}/course/1002/student_grades`);
+    const page = await createClient({ baseUrl, fetchImpl: fetch }).fetchPage(`${baseUrl}/course/1002/student_grades`);
     expect(page.loggedIn).toBe(false);
     expect(page.finalUrl).toContain('/login');
   });

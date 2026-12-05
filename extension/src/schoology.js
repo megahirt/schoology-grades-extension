@@ -167,8 +167,6 @@ export function createClient({ baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch } =
     const retryAfter = res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : null;
     return { status: res.status, finalUrl, html, loggedIn: !isLoginPage(html, finalUrl), retryAfter };
   }
-  // Kept under its old name for callers (probe, hidden-tab fallback).
-  const fetchGradesPage = fetchPage;
 
   async function getParentInfo() {
     const res = await doFetch(`${base}/iapi/parent/info`, { headers: { Accept: 'application/json' } });
@@ -503,5 +501,5 @@ export function createClient({ baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch } =
     return dashboards;
   }
 
-  return { detectAccount, fetchGradesPage, fetchPage, fetchStudentDashboard, fetchParentDashboards, runLiveProbe };
+  return { detectAccount, fetchPage, fetchStudentDashboard, fetchParentDashboards, runLiveProbe };
 }
