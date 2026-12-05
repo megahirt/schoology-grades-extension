@@ -110,7 +110,7 @@ The Refresh, Share and Settings buttons sit at the top today.
 
 Built so far: anything new fades in as it scrolls into view; good news
 (a good new grade, a new record, a class up since last quarter) gets one
-small celebration per view; paw prints walk along the week's bar when
+small celebration per view; Snoopy's paw print walks along the week's bar when
 the done count goes up. All of it plays once, honors "reduce motion",
 and what has been seen is remembered on the device only.
 
