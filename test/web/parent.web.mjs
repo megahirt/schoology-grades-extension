@@ -35,6 +35,8 @@ async function twoChildren({ browser, base, mock }) {
   await see(tabShown, true, 'Sam tab shown', 'Sam');
   await see(tabSelected, 'true', 'Sam tab selected', 'Sam');
   await see(tabSelected, 'false', 'Jamie tab', 'Jamie');
+  // The heading names the picked child, and changes with the tabs.
+  await see(text, "Sam's Grades", 'heading names Sam', 'h1.title');
   // Sam: 2 Missing + lowest class 55% => NO-GO.
   await see(exactIn, true, 'Sam Rivera on the card', '.card', 'Sam Rivera');
   // NO-GO replaces Sam's picture with the NO-GO circle; no separate badge.
@@ -79,6 +81,7 @@ async function twoChildren({ browser, base, mock }) {
 
   // Jamie: 1 Missing, all classes >= 90 => GO.
   await pickTab(browser, 'Jamie');
+  await see(text, "Jamie's Grades", 'heading follows the tab to Jamie', 'h1.title');
   await see(exactIn, true, 'Jamie Rivera on the card', '.card', 'Jamie Rivera');
   // GO keeps the picture and gets no badge.
   await see(count, 0, 'no pill on Jamie', '.card .pill');

@@ -1,7 +1,7 @@
 // dashboard-view.js — the dashboard UI, shared by the toolbar popup
 // (popup/popup.js) and the in-page panel on Schoology pages (src/panel.js).
 // Layout follows the "Schoology Dashboard Panel" design:
-//   header (title or "Hi, <name>", updated time, refresh, close in the panel)
+//   header ("<child>'s Grades" for parents or "Hi, <name>", updated time, refresh, close in the panel)
 //   → child switcher (parents with 2+ children)
 //   → verdict card (GO/NO-GO pill when settings.showGoNoGo, reason, numbers)
 //   → Missing (grey ✓ "Mark as turned in") → Overdue (grey ✓ "Mark as turned in", parents too)
@@ -420,9 +420,14 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       if (d.updatedAt && (!latest || d.updatedAt > latest)) latest = d.updatedAt;
     }
     const stale = latest && Date.now() - new Date(latest).getTime() > STALE_MS;
-    const heading = isParentView || !current
+    // A student sees "Hi, Sam"; a parent sees the picked child's name, which
+    // changes with the child tabs ("Sam's Grades"). No name yet: the app's.
+    const named = Boolean(current && String(current.studentName || '').trim());
+    const heading = !current || (isParentView && !named)
       ? '<h1 class="title">Snoopy&#39;s Grades</h1>'
-      : `<h1 class="title">Hi, ${escapeHtml(firstName(current.studentName))}</h1>`;
+      : isParentView
+        ? `<h1 class="title">${escapeHtml(firstName(current.studentName))}&#39;s Grades</h1>`
+        : `<h1 class="title">Hi, ${escapeHtml(firstName(current.studentName))}</h1>`;
 
     const holiday = holidayFor(Date.now());
     const holidaySrc = holiday ? holidayLogoUrl(browser, holiday.slug) : null;
