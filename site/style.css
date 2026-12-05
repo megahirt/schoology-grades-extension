@@ -47,6 +47,8 @@ p { margin: 0 0 1em; }
 .nav .here { background: var(--brand-soft); color: var(--brand); font-weight: 600; cursor: default; }
 .nav-ico { width: 16px; height: 16px; fill: currentColor; flex: 0 0 auto; }
 .logo .for { font-weight: 500; color: var(--muted); }
+/* Links to a section (#faq, #real-overdue) stop below the sticky bar. */
+section[id], article[id] { scroll-margin-top: 72px; }
 /* The home page's bar: hidden while the big name and Snoopy are on screen,
    then it slides down and stays at the top (links.js adds .shown). Without
    script it stays where it is, like on the other pages. */
