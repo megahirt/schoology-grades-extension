@@ -87,8 +87,8 @@ test('student persona: 1 Missing, no verdict shown to students, quarter grades',
     await see(visible, true, 'not marked yet', 'Missing · 1');
     await clickDashboard(browser, 'button', { hasText: 'I understand' });
     await see(count, 0, 'notice closed', '[role="alertdialog"]');
-    // The week's done count went up, so the rocket flies along the bar.
-    await see((root, q) => q('.wk-rocket').some((e) => e.classList.contains('fly')), true, 'rocket flies');
+    // The week's done count went up, so the paw prints walk along the bar.
+    await see((root, q) => q('.wk-paws').some((e) => e.classList.contains('walk')), true, 'paws walk');
     // It stays where it is, struck through, with Undo; the counts go down.
     await see((root, q, s, h) => q(s, h)[0]?.classList.contains('marked') ?? null, true, 'essay marked', essay, ESSAY);
     await see(visible, true, 'Missing · 0', 'Missing · 0');

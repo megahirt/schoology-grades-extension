@@ -250,39 +250,39 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     for (const el of fresh) newWatcher.observe(el);
   }
 
-  // The rocket flies along the week's bar when the done count has gone up
+  // The paw prints walk along the week's bar when the done count has gone up
   // since this person last saw it: just now (something was marked done) or
   // since the dashboard was last open (new grades came in). What was last
   // seen is kept on this device: weekSeen = { [uid]: { week, n, frac } }.
   let weekSeen = null;
-  let flying = null; // { uid, n, from, start } while a flight is playing
+  let flying = null; // { uid, n, from, start } while a walk is playing
   const FLY_MS = 5150; // the animation's delay plus its length (dashboard.css)
-  async function flyRocket(uid) {
-    const rocket = root.querySelector('.wk-rocket');
-    if (!rocket || !uid) return;
-    const n = Number(rocket.dataset.done);
-    const frac = Number(rocket.style.getPropertyValue('--done'));
+  async function walkPaws(uid) {
+    const paws = root.querySelector('.wk-paws');
+    if (!paws || !uid) return;
+    const n = Number(paws.dataset.done);
+    const frac = Number(paws.style.getPropertyValue('--done'));
     if (!Number.isFinite(n) || !Number.isFinite(frac)) return;
     const week = weekRange(Date.now()).from;
     if (!weekSeen) weekSeen = (await storageGet('weekSeen', null).catch(() => null)) || {};
     const prev = weekSeen[uid];
     if (prev && prev.week === week && prev.n === n && prev.frac === frac) {
-      // Redrawn in the middle of a flight (the view redraws when storage
-      // changes): carry on from where the flight had got to.
+      // Redrawn in the middle of a walk (the view redraws when storage
+      // changes): carry on from where the walk had got to.
       const elapsed = flying && flying.uid === uid && flying.n === n ? Date.now() - flying.start : FLY_MS;
-      if (elapsed < FLY_MS && rocket.isConnected) {
-        rocket.style.setProperty('--from', String(flying.from));
-        rocket.style.animationDelay = `${(150 - elapsed) / 1000}s`;
-        rocket.classList.add('fly');
+      if (elapsed < FLY_MS && paws.isConnected) {
+        paws.style.setProperty('--from', String(flying.from));
+        paws.style.animationDelay = `${(150 - elapsed) / 1000}s`;
+        paws.classList.add('walk');
       }
       return;
     }
     weekSeen[uid] = { week, n, frac };
     storageSet('weekSeen', weekSeen).catch(() => {});
     // Only forward, within the same week, and only if it's still on screen.
-    if (!prev || prev.week !== week || !(n > prev.n) || !(frac > prev.frac) || !rocket.isConnected) return;
-    rocket.style.setProperty('--from', String(prev.frac));
-    rocket.classList.add('fly');
+    if (!prev || prev.week !== week || !(n > prev.n) || !(frac > prev.frac) || !paws.isConnected) return;
+    paws.style.setProperty('--from', String(prev.frac));
+    paws.classList.add('walk');
     flying = { uid, n, from: prev.frac, start: Date.now() };
   }
 
@@ -506,7 +506,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       ? '<div class="dev-row"><span class="dev-tag">DEV</span><span class="grow">Data: ' +
         `<b>${usingMock ? 'Mock server (localhost:8123)' : escapeHtml((() => { try { return new URL(settings.schoologyBase).host; } catch { return 'Real Schoology'; } })())}</b>` +
         (buildStamp ? `<span class="dev-build"> · built ${escapeHtml(buildStamp)} UTC</span>` : '') + '</span>' +
-        '<button class="btn btn-sm" type="button" data-act="replay-cues" title="Play the new-item and rocket animations again">Replay animations</button>' +
+        '<button class="btn btn-sm" type="button" data-act="replay-cues" title="Play the new-item and paw-print animations again">Replay animations</button>' +
         `<button class="btn btn-sm" type="button" data-act="switch-source">${usingMock ? 'Use real Schoology' : 'Use mock server'}</button></div>`
       : '';
     const footer = '<footer class="foot">' +
@@ -539,7 +539,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     if (win && pageTop && win.scrollY !== pageTop) win.scrollTo(win.scrollX, pageTop);
     // A profile picture that fails to load falls back to the initials.
     drawChooser();
-    flyRocket(pickedUid).catch(() => {});
+    walkPaws(pickedUid).catch(() => {});
     showNew(pickedUid).catch(() => {});
     for (const img of root.querySelectorAll('img.avatar')) {
       img.addEventListener('error', () => {
@@ -807,7 +807,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     } else if (act === 'replay-cues' && IS_DEV) {
       // Dev only: forget what this person has seen, so every animation plays
       // again: items fade in (and every piece of good news celebrates, not
-      // just one) as they scroll into view, and the rocket flies from the
+      // just one) as they scroll into view, and the paw prints walk from the
       // start of the bar.
       const who = pickedUid;
       if (!seenItems) seenItems = (await storageGet('seenItems', null).catch(() => null)) || {};
