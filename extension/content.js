@@ -162,5 +162,5 @@ function isSchoologyPage() {
 if (isSchoologyPage()) {
   fillComposeForm();
   init();
-  setupPanel().catch((e) => console.warn('Grades Dashboard panel failed:', e));
+  setupPanel().catch((e) => console.warn("Snoopy's Grades panel failed:", e));
 }

@@ -87,7 +87,7 @@ await render('logo-300.png', 300, 300, page0(300, 300,
 await render('promo-small-440x280.png', 440, 280, page0(440, 280, `
   <div class="tile">
     <div class="icon">${icon}</div>
-    <div class="name">Grades Dashboard</div>
+    <div class="name">Snoopy&#39;s Grades</div>
     <div class="for">for Schoology</div>
     <div class="line">What's due, what's missing, how it's going</div>
   </div>`, `
@@ -102,7 +102,7 @@ await render('promo-small-440x280.png', 440, 280, page0(440, 280, `
 await render('promo-marquee-1400x560.png', 1400, 560, page0(1400, 560, `
   <div class="words">
     <div class="icon">${icon}</div>
-    <div class="name">Grades Dashboard <span>for Schoology</span></div>
+    <div class="name">Snoopy&#39;s Grades <span>for Schoology</span></div>
     <div class="line">Know what's due, what's missing, and how grades are going.</div>
     <div class="small">For parents and students · Free · Everything stays on your device</div>
   </div>

@@ -421,7 +421,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     }
     const stale = latest && Date.now() - new Date(latest).getTime() > STALE_MS;
     const heading = isParentView || !current
-      ? '<h1 class="title">Grades Dashboard</h1>'
+      ? '<h1 class="title">Snoopy&#39;s Grades</h1>'
       : `<h1 class="title">Hi, ${escapeHtml(firstName(current.studentName))}</h1>`;
 
     const holiday = holidayFor(Date.now());
@@ -576,7 +576,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     const slug = first.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     return {
       fileName: `grades-dashboard${slug ? `-${slug}` : ''}-${date}.png`,
-      title: first ? `Grades Dashboard: ${first}` : 'Grades Dashboard',
+      title: first ? `Snoopy's Grades: ${first}` : "Snoopy's Grades",
     };
   }
 

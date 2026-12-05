@@ -571,7 +571,7 @@ export function renderRecords(records, showGrades, now) {
 
 export const FEEDBACK_EMAIL = 'gradesdashboard@hirtfamily.net';
 // The promo site (footer "About" link).
-export const ABOUT_URL = 'https://schoology.hirtfamily.net/';
+export const ABOUT_URL = 'https://snoopysgrades.com/';
 export const RELEASE_NOTES_URL = 'https://github.com/megahirt/schoology-grades-extension/blob/main/RELEASE_NOTES.md';
 export const COFFEE_URL = 'https://buymeacoffee.com/megahirt';
 
@@ -582,7 +582,7 @@ export function feedbackHref(browser) {
   try { version = browser.runtime.getManifest().version || ''; } catch { version = ''; }
   const ua = (globalThis.navigator && navigator.userAgent) || '';
   const name = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'browser';
-  const subject = `Grades Dashboard feedback (${['v' + version, name].filter((x) => x && x !== 'v').join(', ')})`;
+  const subject = `Snoopy's Grades feedback (${['v' + version, name].filter((x) => x && x !== 'v').join(', ')})`;
   return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}`;
 }
 

@@ -3,7 +3,7 @@
 //   --dev : shows a "Data: Real Schoology / Mock server" switch in the
 //           dashboard footer (default: real Schoology), adds
 //           http://localhost/* to host_permissions (mock server for
-//           Playwright e2e) and renames the extension "Grades Dashboard
+//           Playwright e2e) and renames the extension "Snoopy's Grades
 //           (Dev)". Prod builds NEVER contain localhost permissions.
 //   --firefox : writes a Firefox build to dist-firefox/ instead (combine
 //           with --dev for the e2e tests). Firefox runs MV3 backgrounds as
@@ -108,7 +108,7 @@ async function main() {
   let manifest = JSON.parse(await readFile(path.join(extDir, 'manifest.json'), 'utf8'));
   manifest.version = releaseVersion();
   if (isDev) {
-    manifest.name = 'Grades Dashboard (Dev)';
+    manifest.name = "Snoopy's Grades (Dev)";
     // Build stamp, so a running dev build can be identified (version_name is
     // display-only; Chrome and Safari keep using `version`).
     manifest.version_name = `${manifest.version}-dev.${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}`;

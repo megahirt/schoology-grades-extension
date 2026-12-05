@@ -142,7 +142,7 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
     `<div class="p-name">${escapeHtml(d.studentName || 'Student')}</div>` +
     `<div class="p-meta">Printed ${escapeHtml(printed)} · ${escapeHtml(updated)}</div></div>` +
     (verdict ? `<span class="p-verdict ${verdict === 'GO' ? 'go' : verdict === 'NO-GO' ? 'nogo' : 'unknown'}">${verdict}</span>` : '') +
-    '<div class="p-brand"><b>Grades Dashboard</b><br>for Schoology</div></header>';
+    '<div class="p-brand"><b>Snoopy&#39;s Grades</b><br>for Schoology</div></header>';
   if (partial) html += '<p class="p-none">Only part of the grades loaded. Refresh the dashboard and print again for the full picture.</p>';
 
   const overdueCount = s.overdueItems.length;
@@ -196,7 +196,7 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
   const box = { check: true };
   html += '<div class="p-cols"><div>' + list('Missing', missing, 'missing', box) + list('Overdue', overdue, 'overdue', box) + list('Due soon', due, 'due', box) + '</div>' +
     `<div>${list('Hot off the press', hot, 'hot')}${classes}</div></div>`;
-  html += `<footer class="p-foot">By <b>Grades Dashboard for Schoology</b> · get it at <b>${escapeHtml(SITE_HOST)}</b></footer>`;
+  html += `<footer class="p-foot">By <b>Snoopy&#39;s Grades for Schoology</b> · get it at <b>${escapeHtml(SITE_HOST)}</b></footer>`;
   return html;
 }
 

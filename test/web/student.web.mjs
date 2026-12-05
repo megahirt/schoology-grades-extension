@@ -168,7 +168,7 @@ test('student persona: 1 Missing, no verdict shown to students, quarter grades',
     await see(shownCount, 1, 'header logo shown', '.head-row img.head-logo');
     // Footer: a small About link to the promo site, in a new tab.
     await see(text, 'About', 'About link', '.credit .about-link');
-    await see(attr, 'https://schoology.hirtfamily.net/', 'About href', '.credit .about-link', null, 'href');
+    await see(attr, 'https://snoopysgrades.com/', 'About href', '.credit .about-link', null, 'href');
     await see(attr, '_blank', 'About target', '.credit .about-link', null, 'target');
   });
 });

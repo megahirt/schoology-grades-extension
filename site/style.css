@@ -1,4 +1,4 @@
-/* Grades Dashboard promo site: one shared stylesheet, no framework. */
+/* Snoopy's Grades promo site: one shared stylesheet, no framework. */
 :root {
   --bg: #f6f7f9;
   --surface: #ffffff;
@@ -206,3 +206,21 @@ ol.refs .why { display: block; color: var(--muted); font-size: 15px; margin-top:
 .via { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; background: #fff; border: 1px solid #cbd2db; color: #6b7280; font: 600 11.5px/1 system-ui, -apple-system, sans-serif; }
 .via.none { border-style: dashed; }
 .spotlight .feature-media img { box-shadow: 0 12px 28px rgba(15, 23, 42, .10); }
+
+/* Home page FAQ: plain <details>, one per question. */
+.faq { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+.faq-item { background: #fff; border-radius: var(--radius); box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.faq-item summary { cursor: pointer; padding: 14px 20px; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after { content: "+"; font-size: 22px; line-height: 1; color: var(--accent-ink); }
+.faq-item[open] summary::after { content: "–"; }
+.faq-item summary:focus-visible { outline: 3px solid #93b4f5; outline-offset: 2px; }
+.faq-item h3 { margin: 0; font-size: 17px; }
+.faq-item p { margin: 0; padding: 0 20px 16px; }
+
+/* Guide pages: one readable column. */
+.guide { max-width: 760px; }
+.guide h2 { margin-top: 32px; }
+.guide .steps { padding-left: 22px; }
+.guide .steps li { margin: 8px 0; }
+.guide-cta { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 12px; }

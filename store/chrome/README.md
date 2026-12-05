@@ -2,7 +2,7 @@
 
 Everything to paste into the
 [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)
-for **Grades Dashboard for Schoology**. Images are in this folder; regenerate
+for **Snoopy's Grades for Schoology**. Images are in this folder; regenerate
 them with `npm run store:assets` (after `npm run site:screenshots`).
 
 Upload the **`schoology-grades-extension-<version>-chrome.zip`** from the
@@ -14,7 +14,7 @@ GitHub Release, not a local build.
 
 | Field | Value |
 |---|---|
-| Name | Grades Dashboard for Schoology (from the manifest) |
+| Name | Snoopy's Grades for Schoology (from the manifest) |
 | Summary | See missing work, what's due and how grades are going in Schoology, on one dashboard. Data stays on your device. (manifest `description`, 112 characters: Chrome allows 132, Safari 112) |
 
 ## Store listing tab
@@ -22,7 +22,7 @@ GitHub Release, not a local build.
 **Description** (plain text; paste as is):
 
 ```text
-Grades Dashboard puts one dashboard on top of Schoology. It shows what's missing, what's due soon, and how each class is going, for parents and students.
+Snoopy's Grades puts one dashboard on top of Schoology. It shows what's missing, what's due soon, and how each class is going, for parents and students.
 
 FOR PARENTS
 • See missing work and low grades at a glance, for each of your children.
@@ -45,7 +45,7 @@ PRIVATE BY DESIGN
 
 Works on app.schoology.com. Support for schools that use their own address for Schoology is coming soon.
 
-Grades Dashboard is an independent project. It is not made, endorsed or supported by Schoology or PowerSchool.
+Snoopy's Grades is an independent project. It is not made, endorsed or supported by Schoology or PowerSchool.
 ```
 
 | Field | Value |
@@ -57,7 +57,7 @@ Grades Dashboard is an independent project. It is not made, endorsed or supporte
 | Small promo tile | `promo-small-440x280.png` |
 | Marquee promo tile (optional) | `promo-marquee-1400x560.png` |
 | Official URL | none (needs a verified domain; skip) |
-| Homepage URL | https://schoology.hirtfamily.net/ |
+| Homepage URL | https://snoopysgrades.com/ |
 | Support URL | https://github.com/megahirt/schoology-grades-extension/issues |
 | Mature content | No |
 
@@ -120,7 +120,7 @@ https://app.schoology.com/* and https://schoology.npchristian.org/* : the extens
   - I do not use or transfer user data for purposes that are unrelated to my item's single purpose.
   - I do not use or transfer user data to determine creditworthiness or for lending purposes.
 
-**Privacy policy URL:** https://schoology.hirtfamily.net/privacy.html
+**Privacy policy URL:** https://snoopysgrades.com/privacy.html
 
 ## Distribution tab
 

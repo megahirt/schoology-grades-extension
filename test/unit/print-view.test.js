@@ -32,7 +32,7 @@ describe('print sheet', () => {
     expect(html).not.toContain('Recent low grades');
     expect(html).not.toContain('None');
     expect(html).toContain('<section class="p-sec missing">');
-    expect(html).toMatch(/<footer class="p-foot">By <b>Grades Dashboard for Schoology<\/b> · get it at <b>schoology\.hirtfamily\.net<\/b><\/footer>/);
+    expect(html).toMatch(/<footer class="p-foot">By <b>Snoopy&#39;s Grades for Schoology<\/b> · get it at <b>snoopysgrades\.com<\/b><\/footer>/);
   });
 
   it('shows no verdict to a student and no grades where grades are hidden', () => {

@@ -438,12 +438,12 @@ browser.permissions.onAdded.addListener(async () => {
       }
     }
   } catch (e) {
-    console.warn('Grades Dashboard: could not set up the school address:', e);
+    console.warn("Snoopy's Grades: could not set up the school address:", e);
   }
 });
 
 browser.permissions.onRemoved.addListener(() => {
-  syncSchoolScripts(browser).catch((e) => console.warn('Grades Dashboard: could not remove the school address:', e));
+  syncSchoolScripts(browser).catch((e) => console.warn("Snoopy's Grades: could not remove the school address:", e));
 });
 
 // Someone not signed in on this browser for 90 days is forgotten (storage.js,
@@ -452,7 +452,7 @@ async function forgetStaleUsers() {
   try {
     await pruneStaleUsers();
   } catch (e) {
-    console.warn('Grades Dashboard: could not forget old accounts:', e);
+    console.warn("Snoopy's Grades: could not forget old accounts:", e);
   }
 }
 
@@ -500,7 +500,7 @@ browser.alarms.onAlarm.addListener(async (alarm) => {
     }
   } catch (e) {
     // Alarm refresh is best-effort; the popup shows the stale warning.
-    console.warn('Grades Dashboard refresh failed:', e);
+    console.warn("Snoopy's Grades refresh failed:", e);
   }
 });
 

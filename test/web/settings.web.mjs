@@ -138,17 +138,17 @@ async function autoSavingStudentPage({ browser, base }) {
     await browser.waitUntil(async () => (await browser.getUrl()) === `${base}${OPTIONS}`, {
       timeout: 15_000, interval: 250, timeoutMsg: `${WAIT_PREFIX} the Settings button did not open ${OPTIONS}`,
     });
-    await see(headingShown, true, 'Grades Dashboard settings heading shown', HEADINGS, 'Grades Dashboard settings');
+    await see(headingShown, true, "Snoopy's Grades settings heading shown", HEADINGS, "Snoopy's Grades settings");
     await see(text, 'Connected as a student', '#account-title', '#account-title');
     for (const name of ['Account', 'Display', 'Privacy & data', 'About']) {
       await see(headingShown, true, `${name} heading shown`, HEADINGS, name);
     }
     // The School address section is gone; About links the website and two ways to say thanks.
     await see(headingCount, 0, 'no School address heading', HEADINGS, 'School address');
-    await see(link, (l) => l && l.href === 'https://schoology.hirtfamily.net/', 'Visit the website link', 'Visit the website');
+    await see(link, (l) => l && l.href === 'https://snoopysgrades.com/', 'Visit the website link', 'Visit the website');
     // The thanks box starts closed; opening it shows the two links.
     await see(link, (l) => l && !l.shown, 'Support our mission work hidden while the box is closed', 'Support our mission work');
-    await realClickDashboard(browser, 'summary .strong', { hasText: 'Has Grades Dashboard helped your family?' });
+    await realClickDashboard(browser, 'summary .strong', { hasText: "Has Snoopy's Grades helped your family?" });
     await see(link, (l) => l && l.shown && l.href === 'https://www.wycliffe.org/partner/hirt5', 'Support our mission work link (shown)', 'Support our mission work');
     await see(link, (l) => l && l.href === 'https://buymeacoffee.com/megahirt', 'Buy me a coffee link', 'Buy me a coffee');
     await see(link, (l) => l && l.href === 'mailto:gradesdashboard@hirtfamily.net?subject=A%20note%20of%20encouragement', 'Send an encouraging note link', 'Send an encouraging note');

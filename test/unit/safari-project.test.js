@@ -66,6 +66,17 @@ describe('fixSafariProject', () => {
     expect(out).not.toContain('Grades-Dashboard-for-Schoology');
   });
 
+  it('sets the names people see, keeping the targets\u2019 own names', () => {
+    const out = fixSafariProject(XCPROJ, { ...OPTIONS, names: { app: "Snoopy's Grades", extension: "Snoopy's Grades for Schoology" } });
+    expect(out.match(/"INFOPLIST_KEY_CFBundleDisplayName": "[^"]*"/g)).toEqual([
+      '"INFOPLIST_KEY_CFBundleDisplayName": "Snoopy\'s Grades"',
+      '"INFOPLIST_KEY_CFBundleDisplayName": "Snoopy\'s Grades for Schoology"',
+    ]);
+    expect(out).toContain('"name": "Grades Dashboard for Schoology"');
+    const old = fixSafariProject(PBXPROJ, { ...OPTIONS, names: { app: 'A', extension: 'B' } });
+    expect(old).toContain('INFOPLIST_KEY_CFBundleDisplayName = "A";');
+  });
+
   it('fixes the older project.pbxproj', () => {
     const out = fixSafariProject(PBXPROJ, OPTIONS);
     expect(out).toContain('PRODUCT_BUNDLE_IDENTIFIER = "net.hirtfamily.schoology-dashboard";');

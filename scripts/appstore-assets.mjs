@@ -158,7 +158,7 @@ for (const [i, [theme, , head, sub]] of SCREENS.entries()) {
 function brand(box, line, small, size) {
   return `<div class="brand" style="left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px">
     <div class="icon">${icon}</div>
-    <div class="name" style="font-size:${size}px">Grades Dashboard <span>for Schoology</span></div>
+    <div class="name" style="font-size:${size}px">Snoopy&#39;s Grades <span>for Schoology</span></div>
     <div class="line" style="font-size:${Math.round(size * 0.5)}px">${line}</div>
     <div class="small soft" style="font-size:${Math.round(size * 0.36)}px">${small}</div>
   </div>`;

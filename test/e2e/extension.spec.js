@@ -1,4 +1,4 @@
-// extension.spec.js — Playwright e2e for the Grades Dashboard extension.
+// extension.spec.js — Playwright e2e for the Snoopy's Grades extension.
 //
 // Extension wiring only. The features (dashboard, panel, refresh, people,
 // settings) are tested once, on the web build, in Safari, Chrome and
@@ -70,7 +70,7 @@ test.afterAll(async () => {
   await mock.close();
 });
 
-test.describe('Grades Dashboard extension (mock Schoology)', () => {
+test.describe("Snoopy's Grades extension (mock Schoology)", () => {
   test.beforeEach(async () => {
     if (isFirefox()) test.skip(!HAS_FIREFOX_BUILD, 'Firefox DEV build (dist-firefox/) not present yet — run `npm run build:firefox` first.');
     else test.skip(!HAS_DEV_BUILD, 'DEV build (dist/) not present yet — run `npm run build:dev` first.');
