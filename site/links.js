@@ -1,5 +1,6 @@
-// links.js: every store link in one place, and the home page's "Get it"
-// button for this device. When a store listing goes live, paste its URL here; the buttons
+// links.js: every store link in one place, the home page's "Get it"
+// button for this device, and the home page's menu bar that slides in once
+// the big name has scrolled away. When a store listing goes live, paste its URL here; the buttons
 // switch from "Coming soon" to a real link on every page.
 window.SITE_LINKS = {
   safariMac: 'https://apps.apple.com/app/grades-dashboard-for-schoology/id6833034168', // App Store listing (one listing for Mac, iPhone and iPad)
