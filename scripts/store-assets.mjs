@@ -23,6 +23,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deskBackground, sheet } from './paper-scene.mjs';
+import { heroBlock, pawTrail, HERO_CSS } from './hero-banner.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const IMG = path.join(ROOT, 'site/img');
@@ -83,37 +84,27 @@ await render('logo-300.png', 300, 300, page0(300, 300,
   `<div style="padding:16px">${icon.replace('<svg ', '<svg width="268" height="268" style="display:block" ')}</div>`,
   'body { background: transparent; }'), { transparent: true, dir: EDGE });
 
-// Small promo tile: icon, name, one line.
+// Small promo tile: Snoopy big, the name under him.
 await render('promo-small-440x280.png', 440, 280, page0(440, 280, `
   <div class="tile">
-    <div class="icon">${icon}</div>
+    <img class="snoopy" src="${dataUrl('snoopy-icon.png')}" alt="">
     <div class="name">Snoopy&#39;s Grades</div>
     <div class="for">for Schoology</div>
-    <div class="line">What's due, what's missing, how it's going</div>
   </div>`, `
-  body { background: #4f7356; color: #fff; }
+  body { background: linear-gradient(160deg, #5b8263, #4f7356 45%, #3d5a43); color: #fff; }
   .tile { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-  .icon svg { width: 64px; height: 64px; display: block; border-radius: 14px; box-shadow: 0 0 0 3px rgba(255,255,255,0.9); }
-  .name { font-size: 36px; font-weight: 700; margin-top: 18px; letter-spacing: -0.5px; }
-  .for { font-size: 20px; font-weight: 500; opacity: 0.9; margin-top: 2px; }
-  .line { font-size: 15px; opacity: 0.85; margin-top: 14px; }`));
+  .snoopy { width: 132px; height: 132px; display: block; border-radius: 28px; box-shadow: 0 0 0 4px rgba(255,255,255,0.95), 0 8px 22px rgba(0,0,0,0.3); }
+  .name { font-size: 34px; font-weight: 800; margin-top: 18px; letter-spacing: -0.5px; color: #ffb366; line-height: 1; }
+  .for { font-size: 19px; font-weight: 500; opacity: 0.9; margin-top: 4px; }`));
 
-// Marquee tile: words on the left, the phone shot on the right.
+// Marquee tile: Snoopy big with the name beside him (scripts/hero-banner.mjs),
+// paw prints walking in, and the phone shot on the right.
 await render('promo-marquee-1400x560.png', 1400, 560, page0(1400, 560, `
-  <div class="words">
-    <div class="icon">${icon}</div>
-    <div class="name">Snoopy&#39;s Grades <span>for Schoology</span></div>
-    <div class="line">Know what's due, what's missing, and how grades are going.</div>
-    <div class="small">For parents and students · Free · Everything stays on your device</div>
-  </div>
-  <img class="phone" src="${dataUrl('phone-parent-sam.png')}">`, `
-  body { background: linear-gradient(120deg, #4f7356, #3d5a43); color: #fff; position: relative; }
-  .words { position: absolute; left: 90px; top: 0; bottom: 0; width: 860px; display: flex; flex-direction: column; justify-content: center; }
-  .icon svg { width: 72px; height: 72px; display: block; border-radius: 16px; box-shadow: 0 0 0 3px rgba(255,255,255,0.9); }
-  .name { font-size: 52px; font-weight: 700; letter-spacing: -1px; margin-top: 26px; white-space: nowrap; }
-  .name span { font-weight: 500; opacity: 0.9; }
-  .line { font-size: 26px; margin-top: 14px; opacity: 0.95; }
-  .small { font-size: 18px; margin-top: 22px; opacity: 0.8; }
-  .phone { position: absolute; right: 110px; top: 40px; width: 300px; filter: drop-shadow(0 20px 40px rgba(0,0,0,0.35)); }`));
+  ${pawTrail({ x: 480, y: 470, size: 40, steps: 7, rise: 0.08, color: 'rgba(255,255,255,0.13)' })}
+  ${heroBlock({ x: 60, y: 0, w: 960, h: 560 }, { icon: 360, name: 60, line: 'Know what’s due, what’s missing, and how grades are going.', small: 'For parents and students · Free · Everything stays on your device' })}
+  <img class="phone" src="${dataUrl('phone-parent-sam.png')}">`, `${HERO_CSS}
+  body { background: linear-gradient(160deg, #5b8263, #4f7356 45%, #3d5a43); color: #fff; position: relative; --hero-name: #ffb366; }
+  .hero-words { width: 520px; }
+  .phone { position: absolute; right: 90px; top: 40px; width: 270px; transform: rotate(4deg); filter: drop-shadow(0 20px 40px rgba(0,0,0,0.35)); }`));
 
 await browser.close();

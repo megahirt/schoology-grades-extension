@@ -5,8 +5,8 @@
 //   screenshot-1..3.png      "iPhone with Dynamic Island (medium display)"
 //                            screenshots, 1179×2556 portrait
 //   screenshot-4.png         the print sheet as paper on a desk, same size
-//   header-1..3.png          Header creative asset, 3840×1646 (21:9); the
-//                            words sit inside Apple's art safe area
+//   header-1..3.png          Header creative asset, 3840×1646 (21:9); Snoopy
+//                            and the words sit inside Apple's art safe area
 //                            (1646×661 at x 1097, y 493)
 //   search-results-1..3.png  Search Results creative asset, 3840×2560 (3:2);
 //                            safe area 2168×1030 at x 836, y 765
@@ -32,6 +32,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deskBackground, sheet } from './paper-scene.mjs';
+import { heroBlock, pawTrail, HERO_CSS } from './hero-banner.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'store/safari');
@@ -52,7 +53,6 @@ const raw = (name) => `data:image/png;base64,${readFileSync(path.join(shots, `ph
 const desk = (name) => `data:image/png;base64,${readFileSync(path.join(shots, `${name}.png`)).toString('base64')}`;
 const DESK = { jamie: desk('parent-jamie'), sam: desk('parent-sam'), student: desk('student-sam') };
 const SHOT = { jamie: raw('parent-jamie'), sam: raw('parent-sam'), student: raw('student-sam') };
-const icon = readFileSync(path.join(ROOT, 'site/img/icon.svg'), 'utf8');
 
 // Single quotes inside: the list is also used in style="…" attributes.
 const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif";
@@ -153,52 +153,40 @@ for (const [i, [theme, , head, sub]] of SCREENS.entries()) {
   }
 }
 
-// The name, icon and one line: everything that must stay readable. `box`
-// is Apple's art safe area; the block is centred inside it.
-function brand(box, line, small, size) {
-  return `<div class="brand" style="left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px">
-    <div class="icon">${icon}</div>
-    <div class="name" style="font-size:${size}px">Snoopy&#39;s Grades <span>for Schoology</span></div>
-    <div class="line" style="font-size:${Math.round(size * 0.5)}px">${line}</div>
-    <div class="small soft" style="font-size:${Math.round(size * 0.36)}px">${small}</div>
-  </div>`;
-}
-const BRAND_CSS = (iconPx) => `
-  .brand { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; }
-  .icon svg { width: ${iconPx}px; height: ${iconPx}px; display: block; border-radius: ${Math.round(iconPx * 0.22)}px; box-shadow: 0 0 0 ${Math.round(iconPx * 0.04)}px rgba(255,255,255,0.9), 0 12px 40px rgba(0,0,0,0.2); }
-  .name { font-weight: 700; letter-spacing: -2px; margin-top: 0.35em; white-space: nowrap; line-height: 1.1; }
-  .name span { font-weight: 500; opacity: 0.9; }
-  .line { font-weight: 500; margin-top: 0.5em; line-height: 1.25; }
-  .small { margin-top: 0.9em; }`;
-
 const LINES = [
   ['Know what’s due, what’s missing, and how grades are going.', 'For parents and students · Free · Everything stays on your device'],
   ['Missing work, due dates and grades on one dashboard.', 'A Safari extension for iPhone and Mac · Free'],
   ['What’s due, what’s missing, how it’s going.', 'No account, no ads · Everything stays on your device'],
 ];
+// Jamie's list is short (blank screen below it), so the phones show Sam.
 const SETS = [
-  ['green', SHOT.jamie, SHOT.sam],
-  ['light', SHOT.sam, SHOT.student],
-  ['deep', SHOT.student, SHOT.jamie],
+  ['green', SHOT.sam],
+  ['light', SHOT.student],
+  ['deep', SHOT.sam],
 ];
+// The name in the site's orange on the dark themes, its darker ink on light.
+const NAME_COLOR = { green: '#ffb366', light: '#a8540f', deep: '#f6a04d' };
+const PAWS = { green: 'rgba(255,255,255,0.13)', light: 'rgba(79,115,86,0.16)', deep: 'rgba(255,255,255,0.1)' };
+const heroCss = (theme) => `${HERO_CSS} body { --hero-name: ${NAME_COLOR[theme]}; }`;
 
-// ---- Header: 3840×1646, safe area 1646×661 at (1097, 493). The phones
-// sit outside it, left and right, running off the bottom edge. ----
-for (const [i, [theme, left, right]] of SETS.entries()) {
-  const W = 3840, H = 1646, PW = 640;
+// ---- Header: 3840×1646, safe area 1646×661 at (1097, 493). Snoopy and
+// the name fill the safe area; paw prints walk in from the left and one
+// phone stands outside it on the right, running off the bottom edge. ----
+for (const [i, [theme, shot]] of SETS.entries()) {
+  const W = 3840, H = 1646, PW = 620;
   await render(`iphone/header-${i + 1}.png`, W, H, page0(W, H, THEMES[theme], `
-    ${phone(left, PW, `left:250px;top:150px;transform:rotate(-4deg)`)}
-    ${phone(right, PW, `left:${W - 250 - PW - 46}px;top:150px;transform:rotate(4deg)`)}
-    ${brand({ x: 1097, y: 493, w: 1646, h: 661 }, LINES[i][0], LINES[i][1], 112)}`, BRAND_CSS(150)));
+    ${pawTrail({ x: 120, y: 1180, size: 120, steps: 6, color: PAWS[theme] })}
+    ${phone(shot, PW, `left:${W - 260 - PW}px;top:250px;transform:rotate(4deg)`)}
+    ${heroBlock({ x: 1097, y: 493, w: 1646, h: 661 }, { icon: 600, name: 118, line: LINES[i][0] })}`, heroCss(theme)));
 }
 
 // ---- Search Results: 3840×2560, safe area 2168×1030 at (836, 765). ----
-for (const [i, [theme, left, right]] of SETS.entries()) {
-  const W = 3840, H = 2560, PW = 620;
+for (const [i, [theme, shot]] of SETS.entries()) {
+  const W = 3840, H = 2560, PW = 600;
   await render(`iphone/search-results-${i + 1}.png`, W, H, page0(W, H, THEMES[theme], `
-    ${phone(left, PW, `left:90px;top:560px;transform:rotate(-4deg)`)}
-    ${phone(right, PW, `left:${W - 90 - PW - 44}px;top:560px;transform:rotate(4deg)`)}
-    ${brand({ x: 836, y: 765, w: 2168, h: 1030 }, LINES[i][0], LINES[i][1], 150)}`, BRAND_CSS(230)));
+    ${pawTrail({ x: 90, y: 2120, size: 150, steps: 5, color: PAWS[theme] })}
+    ${phone(shot, PW, `left:${W - 110 - PW}px;top:700px;transform:rotate(4deg)`)}
+    ${heroBlock({ x: 836, y: 765, w: 2168, h: 1030 }, { icon: 880, name: 146, line: LINES[i][0], small: LINES[i][1] })}`, heroCss(theme)));
 }
 
 await browser.close();
