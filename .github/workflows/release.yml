@@ -1,4 +1,4 @@
-# Release — Grades Dashboard for Schoology
+# Release — Snoopy's Grades for Schoology
 #
 # Trigger: pushing a tag vX.Y.Z (e.g. v1.4.0) that points at a commit on
 # main. The tag is the ONLY source of the version: the build writes it into

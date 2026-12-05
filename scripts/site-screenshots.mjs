@@ -451,7 +451,9 @@ try {
       }
 
       // Closed: just the tab at the page's edge, with each child's counts.
-      await sheet.getByRole('button', { name: 'Close dashboard panel' }).click();
+      // On a desktop-wide page the panel closes from that tab (the × shows
+      // only on phones and narrow windows).
+      await page.locator('#sgd-panel-host button.edge-tab').click();
       await page.waitForTimeout(500);
       await save(page, 'closed-tab');
       await page.locator('#sgd-panel-host button.edge-tab').click();

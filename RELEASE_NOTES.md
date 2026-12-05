@@ -1,11 +1,29 @@
 # Release notes
 
-What's new in each version of Grades Dashboard for Schoology, newest first.
+What's new in each version of Snoopy's Grades for Schoology (called Grades
+Dashboard for Schoology before 2.0), newest first.
 
 The section for a version is written before that version is tagged: it
 becomes the What's new note the extension shows once after updating, the
 App Store's What's New, the Firefox release notes and the top of the
 GitHub release. Format: `scripts/release-notes.mjs`.
+
+## 2.0.0 — December 5, 2026
+
+### ✨ New
+
+- 🐶 A new name and a new face: Grades Dashboard for Schoology is now **Snoopy's Grades for Schoology**, with Snoopy, our helpful family dog, as the icon. Everything else works just as before.
+- 🙈 A new setting hides Overdue work more than a week past its due date, for teachers who leave up assignments that don't apply. It's off unless you turn it on.
+- 🖨️ The printed page has Snoopy at the top and uses the space better: when one side has little to show, the sections even out so the page stays balanced.
+- 🐾 This week's progress shows one bigger paw print walking across.
+- 🌐 The website moved to snoopysgrades.com, with a Meet Snoopy page and a few how-to guides.
+
+### 🛠️ Fixed
+
+- ✖️ On a computer the panel closes with its arrow tab; the × shows only on phones and narrow windows.
+- 🔒 Links from teacher-written Schoology content open only if they are ordinary web links.
+- 🧹 The extension forgets people who haven't signed in on this browser for 90 days.
+- ⚡ The dashboard reads its saved data once per update, so it redraws faster.
 
 ## 1.8.0 — December 4, 2026
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // holiday-icons.mjs — `npm run holiday:icons`
 //
-// Draws the holiday versions of the Grades Dashboard icon into
+// Draws the holiday versions of the Snoopy's Grades icon into
 // extension/icons/holidays/<slug>.webp (drawn as SVG, saved as a transparent
 // WebP, quality 90, by Chromium, so the lighting and brush texture are baked
 // in and every browser shows the same picture). The files are web-accessible
