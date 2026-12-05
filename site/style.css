@@ -228,7 +228,28 @@ ol.refs .why { display: block; color: var(--muted); font-size: 15px; margin-top:
 /* Meet Snoopy: photos and the drawing. */
 .snoopy-photo { margin: 24px 0; }
 .snoopy-photo img { border-radius: 14px; }
-.snoopy-photo.small { max-width: 420px; }
 .snoopy-photo figcaption { color: var(--muted, #64748b); font-size: 14px; margin-top: 8px; }
 .snoopy-drawing { float: right; width: 140px; margin: 0 0 12px 20px; }
 .snoopy-drawing img { border-radius: 22%; }
+
+/* Meet Snoopy: small snapshots beside the story, alternating sides. */
+.story { max-width: 860px; }
+.story-row { display: grid; grid-template-columns: 1fr 240px; gap: 36px; align-items: center; margin: 28px 0; }
+.story-row.flip { grid-template-columns: 240px 1fr; }
+.story-row.flip > .snap { order: -1; }
+.snap { margin: 0; background: #fff; padding: 10px 10px 8px; border-radius: 6px; box-shadow: 0 10px 24px rgba(15, 23, 42, .14), 0 1px 3px rgba(15, 23, 42, .08); transition: transform .2s ease; }
+.snap img { border-radius: 3px; width: 100%; }
+.snap figcaption { text-align: center; font-size: 14px; color: var(--muted); margin-top: 8px; }
+.snap.tilt-l { transform: rotate(-2.5deg); }
+.snap.tilt-r { transform: rotate(2deg); }
+.snap:hover { transform: rotate(0) scale(1.03); }
+.snap-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin: 36px 0 40px; align-items: center; }
+@media (max-width: 700px) {
+  .story-row, .story-row.flip { grid-template-columns: 1fr; gap: 18px; }
+  .story-row.flip > .snap { order: 0; }
+  .story-row > .snap { max-width: 260px; justify-self: center; }
+  .snap-strip { grid-template-columns: 1fr 1fr; gap: 16px; }
+  .snap-strip .snap:last-child { grid-column: 1 / -1; max-width: 60%; justify-self: center; }
+}
+@media (prefers-reduced-motion: reduce) { .snap { transition: none; } }
+.snap-strip .snap img { aspect-ratio: 4 / 3; object-fit: cover; }
