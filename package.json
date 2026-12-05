@@ -37,6 +37,8 @@
     "store:assets": "node scripts/store-assets.mjs",
     "appstore:assets": "node scripts/appstore-assets.mjs",
     "holiday:icons": "node scripts/holiday-icons.mjs",
+    "icons:svg": "node scripts/icon-svg.mjs",
+    "icons": "node scripts/render-icons.mjs",
     "test:e2e:safari": "node --test test/safari/smoke.safari.mjs",
     "test:web": "BROWSER=chrome node --test --test-force-exit --test-concurrency=1 'test/web/*.web.mjs'",
     "test:web:firefox": "BROWSER=firefox node --test --test-force-exit --test-concurrency=1 'test/web/*.web.mjs'",
