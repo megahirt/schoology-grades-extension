@@ -252,8 +252,13 @@ Store Connect's Submit buttons do, from the version's tag:
    review. The version is released **automatically** once Apple approves
    it, so approving the job is the go-live decision.
 
-**What's New** is the version's section of
-[`RELEASE_NOTES.md`](../RELEASE_NOTES.md), as plain text.
+**What's New** comes from [`RELEASE_NOTES.md`](../RELEASE_NOTES.md), as
+plain text: every version since the one live on that platform, merged
+under one New and one Fixed heading, newest first. A version that never
+reached the App Store (1.8.0 went to the other stores only) is still
+announced. Over Apple's 4000 characters it falls back to the version's
+own section. Preview it with
+`node scripts/release-notes.mjs --version 2.0.0 --format appstore --since 1.7.0`.
 
 Settings (Settings → Environments → `release`): the secrets
 `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID` and `ASC_API_KEY_P8_B64` (the
