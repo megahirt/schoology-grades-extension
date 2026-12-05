@@ -75,10 +75,11 @@ First release for Safari on the Mac.
 
 ## Screenshots
 
-Mac screenshots must be 1280×800, 1440×900, 2560×1600 or 2880×1800. Upload
-the six in `store/chrome/` (`screenshot-1.png` … `screenshot-6.png`, in that
-order). They are 1280×800, show no browser window frame, and use made-up
-students only.
+Mac screenshots must be 1280×800, 1440×900, 2560×1600 or 2880×1800 (the
+1400×560 marquee is refused). Upload seven from `store/chrome/`, all
+1280×800, in this order: `screenshot-hero.png` (Snoopy and the name over the
+dashboard on a desktop page, the marquee's look), then `screenshot-1.png` …
+`screenshot-6.png`. They use made-up students only.
 
 ## iPhone and iPad
 

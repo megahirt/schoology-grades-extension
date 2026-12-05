@@ -4,6 +4,10 @@
 // screenshots (site/img/, made by `npm run site:screenshots` from made-up
 // students) plus two promo tiles drawn here:
 //   screenshot-1..5.png        1280×800 (the store's required size)
+//   screenshot-hero.png        1280×800: the marquee's look (Snoopy and the
+//                              name, over the dashboard on a desktop page) as
+//                              a screenshot, for the Mac App Store (which
+//                              refuses the marquee's size)
 //   screenshot-6.png           1280×800: the print sheet as paper on a desk
 //                              (Chrome takes 5 screenshots; Edge, Firefox
 //                              and the Mac App Store take more)
@@ -106,5 +110,22 @@ await render('promo-marquee-1400x560.png', 1400, 560, page0(1400, 560, `
   body { background: linear-gradient(160deg, #5b8263, #4f7356 45%, #3d5a43); color: #fff; position: relative; --hero-name: #ffb366; }
   .hero-words { width: 520px; }
   .phone { position: absolute; right: 90px; top: 40px; width: 270px; transform: rotate(4deg); filter: drop-shadow(0 20px 40px rgba(0,0,0,0.35)); }`));
+
+// Hero screenshot: the marquee's look (Snoopy big, the name) at 1280×800,
+// a screenshot size the Mac App Store accepts (it refuses the 1400×560
+// marquee); Chrome and Edge take it as a screenshot too. It shows the
+// dashboard on a desktop page, not a phone: Mac screenshots should show
+// the app on a Mac.
+await render('screenshot-hero.png', 1280, 800, page0(1280, 800, `
+  ${pawTrail({ x: 40, y: 560, size: 40, steps: 4, rise: 0.6, color: 'rgba(255,255,255,0.13)' })}
+  ${heroBlock({ x: 40, y: 40, w: 1200, h: 330 }, { icon: 300, name: 64, line: 'Know what’s due, what’s missing,<br>and how grades are going.', small: 'For parents and students · Free · Everything stays on your device' })}
+  <div class="window"><div class="bar"><i></i><i></i><i></i></div><img src="${dataUrl('desktop-hero.png')}"></div>`, `${HERO_CSS}
+  body { background: linear-gradient(160deg, #5b8263, #4f7356 45%, #3d5a43); color: #fff; position: relative; --hero-name: #ffb366; }
+  .hero-words { width: 700px; }
+  .window { position: absolute; left: 50%; top: 400px; width: 760px; transform: translateX(-50%); border-radius: 12px 12px 0 0; overflow: hidden; background: #fff; box-shadow: 0 24px 60px rgba(0,0,0,0.4); }
+  .window .bar { height: 26px; background: #e8e9eb; display: flex; align-items: center; gap: 7px; padding-left: 12px; }
+  .window .bar i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+  .window .bar i + i { background: #febc2e; } .window .bar i + i + i { background: #28c840; }
+  .window img { display: block; width: 760px; }`));
 
 await browser.close();
