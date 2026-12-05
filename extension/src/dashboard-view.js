@@ -259,7 +259,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     for (const el of fresh) newWatcher.observe(el);
   }
 
-  // The paw prints walk along the week's bar when the done count has gone up
+  // The paw print walks along the week's bar when the done count has gone up
   // since this person last saw it: just now (something was marked done) or
   // since the dashboard was last open (new grades came in). What was last
   // seen is kept on this device: weekSeen = { [uid]: { week, n, frac } }.
@@ -828,7 +828,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     } else if (act === 'replay-cues' && IS_DEV) {
       // Dev only: forget what this person has seen, so every animation plays
       // again: items fade in (and every piece of good news celebrates, not
-      // just one) as they scroll into view, and the paw prints walk from the
+      // just one) as they scroll into view, and the paw print walks from the
       // start of the bar.
       const who = pickedUid;
       if (!seenItems) seenItems = (await storageGet('seenItems', null).catch(() => null)) || {};

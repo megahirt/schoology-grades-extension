@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_SETTINGS } from '../../extension/src/rules.js';
-import { renderPrintSheet, fitToOnePage, PAGE, PRINT_CSS } from '../../extension/src/print-view.js';
+import { renderPrintSheet, balanceColumns, fitToOnePage, PAGE, PRINT_CSS } from '../../extension/src/print-view.js';
 
 // The made-up demo family (anchored on 2026-11-06).
 const demo = JSON.parse(readFileSync(new URL('../../extension/popup/demo-data.json', import.meta.url), 'utf8')).dashboards;
@@ -32,6 +32,7 @@ describe('print sheet', () => {
     expect(html).not.toContain('Recent low grades');
     expect(html).not.toContain('None');
     expect(html).toContain('<section class="p-sec missing">');
+    expect(html).toMatch(/<div class="p-brand"><div><b>Snoopy&#39;s Grades<\/b><br>for Schoology<\/div><img class="p-logo" src="[^"]+" alt="" width="40" height="40"><\/div><\/header>/);
     expect(html).toMatch(/<footer class="p-foot">By <b>Snoopy&#39;s Grades for Schoology<\/b> · get it at <b>snoopysgrades\.com<\/b><\/footer>/);
   });
 
@@ -107,5 +108,46 @@ describe('fitToOnePage', () => {
     expect(r.scale).toBeLessThan(1);
     expect(sheet.scrollHeight * r.scale).toBeLessThanOrEqual(979);
     expect(sheet.style.zoom).toBe(String(r.scale));
+  });
+});
+
+// A stand-in for the two columns: sections are { name, h } with h the height.
+function fakeCols(left, right) {
+  const col = (secs) => {
+    const c = { children: [] };
+    c.append = (...els) => { for (const el of els) { for (const o of cols.children) { const i = o.children.indexOf(el); if (i >= 0) o.children.splice(i, 1); } c.children.push(el); } };
+    c.children = secs.map(([name, h]) => ({ name, getBoundingClientRect: () => ({ height: h }) }));
+    return c;
+  };
+  const classes = new Set();
+  const cols = { children: [col(left), col(right)], classList: { add: (c) => classes.add(c) }, classes };
+  const names = () => cols.children.map((c) => c.children.map((s) => s.name));
+  return { sheet: { querySelector: () => cols }, cols, names };
+}
+
+describe('balanceColumns', () => {
+  it('keeps the to-do lists on the left when that is already the most even', () => {
+    const f = fakeCols([['missing', 120], ['due', 120]], [['hot', 300], ['classes', 150]]);
+    balanceColumns(f.sheet);
+    expect(f.names()).toEqual([['missing', 'due'], ['hot', 'classes']]);
+  });
+
+  it('fills both columns when the to-do lists are left out (nothing missing, overdue or due)', () => {
+    const f = fakeCols([], [['hot', 800], ['classes', 200]]);
+    balanceColumns(f.sheet);
+    expect(f.names()).toEqual([['hot'], ['classes']]);
+  });
+
+  it('moves a section across, in reading order, when one side is much taller', () => {
+    const f = fakeCols([['missing', 600], ['overdue', 100], ['due', 200]], [['classes', 150]]);
+    balanceColumns(f.sheet);
+    expect(f.names()).toEqual([['missing'], ['overdue', 'due', 'classes']]);
+  });
+
+  it('gives a lone section the full width', () => {
+    const f = fakeCols([], [['classes', 150]]);
+    balanceColumns(f.sheet);
+    expect(f.names()).toEqual([['classes'], []]);
+    expect(f.cols.classes.has('one')).toBe(true);
   });
 });

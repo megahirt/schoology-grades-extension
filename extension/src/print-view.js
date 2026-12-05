@@ -15,6 +15,7 @@ import { cleanCourseNames } from './names.js';
 import { escapeHtml } from './html.js';
 import { fullGradeText, gradeTier, dueLabel, updatedLabel, ptsText, byPointsDesc, dueSoonOrder, gradeColumns, isPartial } from './dashboard-format.js';
 import { visibleCourses, SECTION_EMOJI, ABOUT_URL } from './dashboard-sections.js';
+import appLogo from '../icons/icon128.png';
 
 // Letter paper, with 0.4 in margins, in CSS pixels (96 per inch).
 export const PAGE = { width: Math.round(7.7 * 96), height: Math.round(10.2 * 96) };
@@ -39,7 +40,8 @@ body { font: 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
 .p-head .grow { flex: 1 1 auto; min-width: 0; }
 .p-name { font-size: 22px; font-weight: 800; line-height: 1.15; }
 .p-meta { color: #5f6b7a; margin-top: 2px; }
-.p-brand { color: #5f6b7a; font-size: 11px; text-align: right; }
+.p-brand { display: flex; align-items: center; gap: 8px; color: #5f6b7a; font-size: 11px; text-align: right; }
+.p-logo { display: block; width: 40px; height: 40px; border-radius: 9px; }
 .p-brand b { color: #1d4ed8; }
 .p-verdict { font-size: 14px; font-weight: 800; padding: 3px 10px; border-radius: 999px; color: #fff; }
 .p-verdict.go { background: #1b7a3e; } .p-verdict.nogo { background: #b42318; } .p-verdict.unknown { background: #f2b84b; color: #3d2c00; }
@@ -53,6 +55,7 @@ body { font: 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
 .p-stat .e { font-size: 12px; }
 .missing-icon { width: 14px; height: 12px; vertical-align: -1px; }
 .p-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 8px; }
+.p-cols.one { grid-template-columns: 1fr; }
 .p-sec { margin-top: 12px; break-inside: avoid; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; }
 .p-sec h2 { display: flex; align-items: center; gap: 6px; margin: 0; padding: 5px 10px; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; color: #3b4652; background: #f6f7f9; border-bottom: 1px solid #e5e7eb; }
 .p-sec h2 .e { font-size: 14px; letter-spacing: 0; }
@@ -142,7 +145,7 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
     `<div class="p-name">${escapeHtml(d.studentName || 'Student')}</div>` +
     `<div class="p-meta">Printed ${escapeHtml(printed)} · ${escapeHtml(updated)}</div></div>` +
     (verdict ? `<span class="p-verdict ${verdict === 'GO' ? 'go' : verdict === 'NO-GO' ? 'nogo' : 'unknown'}">${verdict}</span>` : '') +
-    '<div class="p-brand"><b>Snoopy&#39;s Grades</b><br>for Schoology</div></header>';
+    `<div class="p-brand"><div><b>Snoopy&#39;s Grades</b><br>for Schoology</div><img class="p-logo" src="${appLogo}" alt="" width="40" height="40"></div></header>`;
   if (partial) html += '<p class="p-none">Only part of the grades loaded. Refresh the dashboard and print again for the full picture.</p>';
 
   const overdueCount = s.overdueItems.length;
@@ -198,6 +201,35 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
     `<div>${list('Hot off the press', hot, 'hot')}${classes}</div></div>`;
   html += `<footer class="p-foot">By <b>Snoopy&#39;s Grades for Schoology</b> · get it at <b>${escapeHtml(SITE_HOST)}</b></footer>`;
   return html;
+}
+
+// balanceColumns(sheet) — even out the two columns. The sections are laid
+// out in reading order (Missing, Overdue, Due soon, then Hot off the press
+// and Classes) and split where the taller column is shortest, so when some
+// sections are left out (nothing missing or overdue, say) the rest fill both
+// columns instead of leaving one empty. A lone section gets the full width.
+// Run it before fitToOnePage, which then cuts lists to fit.
+export function balanceColumns(sheet) {
+  const cols = sheet.querySelector('.p-cols');
+  if (!cols || cols.children.length !== 2) return;
+  const [left, right] = cols.children;
+  const secs = [...left.children, ...right.children];
+  if (secs.length < 2) {
+    left.append(...secs);
+    cols.classList.add('one');
+    return;
+  }
+  const h = secs.map((sec) => sec.getBoundingClientRect().height);
+  if (!h.some((n) => n > 0)) return; // not laid out: leave it as it is
+  const sum = (from, to) => h.slice(from, to).reduce((t, n) => t + n, 0);
+  let split = 1;
+  let best = Infinity;
+  for (let k = 1; k < secs.length; k++) {
+    const tallest = Math.max(sum(0, k), sum(k, secs.length));
+    if (tallest < best) { best = tallest; split = k; }
+  }
+  left.append(...secs.slice(0, split));
+  right.append(...secs.slice(split));
 }
 
 // fitToOnePage(sheet, height) — make the sheet fit one page: while it is too
