@@ -102,6 +102,11 @@ const PANEL_CSS = `
 .sheet .sgd > .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .grip { display: none; }
 .backdrop { display: none; }
+/* The × is only for when the edge tab is hidden (narrow windows and phones,
+   below); elsewhere the tab's arrow closes the panel, so there is no ×, and
+   a student's header no longer needs to stay at the top for it. */
+.sheet .sgd .icon-btn.close { display: none; }
+.sheet .sgd .head.pinned { position: static; }
 .edge-tab {
   position: fixed; right: 0; top: 96px; z-index: 2147483647;
   width: 48px; padding: 10px 0 12px; box-sizing: border-box;
@@ -131,6 +136,8 @@ const PANEL_CSS = `
 @media (max-width: 600px) {
   .wrap { top: auto; left: 0; width: 100%; height: 85vh; transform: translateY(100%); }
 ${SHEET_RULES('')}
+  .sheet .sgd .icon-btn.close { display: flex; }
+  .sheet .sgd .head.pinned { position: sticky; }
 }
 /* Phones (.phone is set from script, see phoneMetrics): Schoology has no
    mobile layout, so a phone lays the page out about 980 px wide and zooms
@@ -151,6 +158,8 @@ ${SHEET_RULES('')}
 .phone.wrap.open { transform: none; }
 .phone.wrap .sheet { zoom: var(--s); height: 100%; pointer-events: auto; border-left: none; border-radius: 0; box-shadow: none; }
 .phone.wrap .grip, .phone.backdrop { display: none; }
+.phone.wrap .sheet .sgd .icon-btn.close { display: flex; }
+.phone.wrap .sheet .sgd .head.pinned { position: sticky; }
 .tab-pos { display: contents; }
 .phone.tab-pos { display: block; position: fixed; right: var(--vr); top: calc(var(--vy) + 96px * var(--s)); z-index: 2147483647; }
 .phone.edge-tab { position: static; zoom: var(--s); }
