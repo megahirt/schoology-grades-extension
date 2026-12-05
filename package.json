@@ -1,19 +1,20 @@
 {
   "dependencies": {
-    "parse5": "^7.3.0",
+    "parse5": "^8.1.1",
     "webextension-polyfill": "^0.12.0"
   },
   "description": "Browser extension (Safari-first, then Chrome) that turns Schoology Grades into a clean homework dashboard with a GO/NO-GO verdict — local data only, no server, no Schoology password stored.",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.49.0",
-    "esbuild": "^0.24.0",
+    "@playwright/test": "^1.65.2",
+    "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "eslint-plugin-no-unsanitized": "^4.1.5",
     "globals": "^17.15.0",
-    "vitest": "^2.1.8",
-    "web-ext": "10.8.0",
-    "webdriverio": "^9.32.0"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "web-ext": "^10.9.0",
+    "webdriverio": "^10.2.0"
   },
   "name": "schoology-grades-extension",
   "private": true,

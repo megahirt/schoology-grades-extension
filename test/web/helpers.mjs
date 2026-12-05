@@ -417,13 +417,14 @@ export async function switchToNewWindow(browser, before, { timeout = 15_000 } = 
 // check the product's own "Couldn't make the picture" message instead of
 // the picture, and say so in the log (and as a CI warning).
 export async function pictureLimit(browser) {
-  const ok = await browser.executeAsync((done) => {
+  // A script that returns a promise is waited for (WebDriver's executeScript).
+  const ok = await browser.execute(() => new Promise((done) => {
     const c = document.createElement('canvas');
     c.width = 940;
     c.height = 1800;
     c.getContext('2d').fillRect(0, 0, 4, 4);
     try { c.toBlob((b) => done(Boolean(b)), 'image/png'); } catch { done(false); }
-  });
+  }));
   if (ok) return null;
   const reason = 'this browser cannot encode a 940x1800 canvas here (a GPU-less virtual Mac), so the picture checks are replaced by its "Couldn\u2019t make the picture" message';
   console.log(`[web] ${reason}`);
