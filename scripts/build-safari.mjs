@@ -77,16 +77,6 @@ function toolAvailable(tool) {
   return found.status === 0;
 }
 
-function convertCommand(tool, inputDir) {
-  return (
-    `xcrun ${tool} --copy-resources "${inputDir}" \\\n` +
-    `  --project-location "${SAFARI_DIR}" \\\n` +
-    `  --app-name "${APP_NAME}" \\\n` +
-    `  --bundle-identifier ${BUNDLE_ID} \\\n` +
-    `  --swift --no-open`
-  );
-}
-
 function writeConvertScript(inputDir) {
   mkdirSync(SAFARI_DIR, { recursive: true });
   // Keep the path relative to the repo root so the generated script is

@@ -483,7 +483,7 @@ try {
       // page the dashboard's Print button opens, without the print dialog.
       const jamieUid = await worker.evaluate(async () => {
         const all = await chrome.storage.local.get(null);
-        const [, dashboards] = Object.entries(all).find(([k]) => k.startsWith('dashboards@')) || [, {}];
+        const [, dashboards] = Object.entries(all).find(([k]) => k.startsWith('dashboards@')) || [null, {}];
         return Object.keys(dashboards).find((uid) => /^Jamie\b/.test(dashboards[uid].studentName || '')) || '';
       });
       const print = await ctx.newPage();

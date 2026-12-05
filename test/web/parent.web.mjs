@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  WAIT_PREFIX, freshStart, attr, attrIn, clickDashboard, count, expectDashboard, inDashboard, panelVerdicts, realClickDashboard,
+  WAIT_PREFIX, freshStart, attr, attrIn, clickDashboard, count, expectDashboard, panelVerdicts, realClickDashboard,
   refreshNow, shownCount, shownText, signIn, skipReason, switchToNewWindow, text, textIn, updateSettings, useMock, visible, waitForPanel, sessionSuite,
   pictureLimit,
 } from './helpers.mjs';

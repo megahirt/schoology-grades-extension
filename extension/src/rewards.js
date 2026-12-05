@@ -336,7 +336,7 @@ export function mergeAllRecords(allStored, dashboards, now = Date.now(), dailyLo
   // know past Missing work: drop those.
   for (const uid of Object.keys(out)) {
     if (out[uid] && out[uid].cleanRun && out[uid].cleanRun.source !== 'log') {
-      const { cleanRun, ...rest } = out[uid];
+      const { cleanRun: _old, ...rest } = out[uid];
       out[uid] = rest;
     }
   }

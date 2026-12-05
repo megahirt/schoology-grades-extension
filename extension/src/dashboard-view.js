@@ -16,12 +16,11 @@
 // open popup and panel stays in sync. It only uses APIs that also work in
 // content scripts: browser.storage and browser.runtime.sendMessage/getURL.
 
-import { summarizeStudent, familyDueDates, DEFAULT_SETTINGS, assignmentPercent, isExtraCredit, isBonus, hasGradeData, effectiveSettings, isStudentAccount } from './rules.js';
+import { summarizeStudent, familyDueDates, assignmentPercent, isExtraCredit, isBonus, hasGradeData, effectiveSettings, isStudentAccount } from './rules.js';
 import {
   loginUrlFor,
   getSettings,
   setSettings,
-  setDashboards,
   getTurnedIn,
   setTurnedIn,
   getMarkedDone,
@@ -62,11 +61,11 @@ export const DASHBOARD_CSS = css;
 // Dev builds only (scripts/build.mjs --dev defines __DEV__): a footer switch
 // between real Schoology (the default) and the local mock server
 // (`npm run mock-server`). Production builds never show it.
-const IS_DEV = typeof __DEV__ !== 'undefined' && __DEV__; // eslint-disable-line no-undef
+const IS_DEV = typeof __DEV__ !== 'undefined' && __DEV__;  
 // The What's new note for this version (RELEASE_NOTES.md, bundled by
 // scripts/build.mjs): { version, sections: [{ title, items: [parts] }] },
 // or null (tests, builds without notes).
-const WHATS_NEW = typeof __WHATS_NEW__ !== 'undefined' ? __WHATS_NEW__ : null; // eslint-disable-line no-undef
+const WHATS_NEW = typeof __WHATS_NEW__ !== 'undefined' ? __WHATS_NEW__ : null;  
 export { REAL_SCHOOLOGY } from './sites.js';
 import { REAL_SCHOOLOGY } from './sites.js';
 export const MOCK_SCHOOLOGY = 'http://localhost:8123';
@@ -1352,6 +1351,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     box.className = 'teacher-chooser';
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', 'Email which teacher?');
+    // eslint-disable-next-line no-unsanitized/property -- names and uids go through escapeHtml
     box.innerHTML = `<div class="tc-title">Email which teacher?</div>` +
       `<div class="tc-sub">Schoology lists ${admins.length} people for ${escapeHtml(tidy.name || 'this class')}.</div>` +
       `<div class="tc-opts">${opts}</div>` +
@@ -1440,7 +1440,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     if (hideData) {
       body = signedOutHtml(loginUrl);
     } else if (!current) {
-      body = `<p class="empty">No Schoology data yet. Sign in to Schoology in this browser (your school\'s Schoology page, if it has its own address) and press Refresh${offerDemo ? ', or show the demo data to see how the dashboard looks' : ''}.</p>`;
+      body = `<p class="empty">No Schoology data yet. Sign in to Schoology in this browser (your school's Schoology page, if it has its own address) and press Refresh${offerDemo ? ', or show the demo data to see how the dashboard looks' : ''}.</p>`;
     } else {
       const marks = { turnedIn: turnedIn[pickedUid], done: done[pickedUid] };
       drawnCharts.clear();
@@ -1504,9 +1504,11 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     const prevBody = root.querySelector('.body');
     const bodyTop = prevBody ? prevBody.scrollTop : 0;
     const pageTop = win ? win.scrollY : 0;
+    // eslint-disable-next-line no-unsanitized/property -- built by the render helpers, which escape every value from Schoology
     root.innerHTML = `<main class="body">${closePin}${header}${tabsBar}<div class="content">${body}</div></main>` + footer + markNoticeHtml() + whatsNewHtml();
     // A holiday picture that can't load: the plain logo instead.
     const holidayImg = root.querySelector('img.head-logo.holiday');
+    // eslint-disable-next-line no-unsanitized/property -- headLogoHtml builds fixed markup
     if (holidayImg) holidayImg.addEventListener('error', () => { holidayImg.outerHTML = headLogoHtml(null, null); }, { once: true });
     const nextBody = root.querySelector('.body');
     if (nextBody && bodyTop) nextBody.scrollTop = bodyTop;
@@ -1556,6 +1558,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
 
   // The check mark and "Copied" for a moment, with a status line.
   function showShared(btn, text) {
+    // eslint-disable-next-line no-unsanitized/property -- a fixed icon
     btn.innerHTML = ICON.check;
     btn.classList.add('done');
     btn.setAttribute('aria-label', 'Copied');
@@ -1569,6 +1572,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
   }
 
   function resetShareBtn(btn) {
+    // eslint-disable-next-line no-unsanitized/property -- a fixed icon
     btn.innerHTML = shareIcon();
     btn.classList.remove('done');
     btn.setAttribute('aria-label', SHARE_LABEL);

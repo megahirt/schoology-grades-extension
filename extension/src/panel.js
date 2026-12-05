@@ -232,6 +232,7 @@ export function mountPanel({ document, browser, open = false, onOpenChange } = {
   const host = document.createElement('div');
   host.id = PANEL_HOST_ID;
   const shadow = host.attachShadow({ mode: 'open' });
+  // eslint-disable-next-line no-unsanitized/property -- fixed CSS and markup
   shadow.innerHTML =
     `<style>${PANEL_CSS}\n${DASHBOARD_CSS}</style>` +
     '<button class="backdrop" type="button" tabindex="-1" aria-label="Close dashboard panel"></button>' +
@@ -295,6 +296,7 @@ export function mountPanel({ document, browser, open = false, onOpenChange } = {
         '</span>';
     }).join('');
     const spinner = busy && !isOpen ? `<span class="tab-spin" aria-hidden="true">${SPINNER}</span>` : '';
+    // eslint-disable-next-line no-unsanitized/property -- names and links go through escapeHtml
     tab.innerHTML = (isOpen ? CHEVRON_RIGHT : CHEVRON_LEFT) + spinner + (html ? `<span class="kids" aria-hidden="true">${html}</span>` : '');
     // A Schoology picture that fails to load falls back to the initials.
     for (const img of tab.querySelectorAll('img.kid-pic')) {

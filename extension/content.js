@@ -42,7 +42,7 @@ function sendScrape() {
 
 // Dev builds: report the page URL, for the live probe's Grades URL (a
 // store build keeps no record of the pages visited).
-const IS_DEV = typeof __DEV__ !== 'undefined' && __DEV__; // eslint-disable-line no-undef
+const IS_DEV = typeof __DEV__ !== 'undefined' && __DEV__;  
 function reportUrl() {
   if (!IS_DEV) return;
   browser.runtime

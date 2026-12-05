@@ -65,7 +65,7 @@ async function siteOf(site) {
 
 // Dev builds (scripts/build.mjs --dev defines __DEV__): the live probe and
 // the Grades-URL capture it uses. Store builds answer neither.
-const IS_DEV = typeof __DEV__ !== 'undefined' && __DEV__; // eslint-disable-line no-undef
+const IS_DEV = typeof __DEV__ !== 'undefined' && __DEV__;  
 
 // The extension's own pages (popup, dashboard, print, settings) share this
 // origin; anything else that messages the worker is a content script on a
