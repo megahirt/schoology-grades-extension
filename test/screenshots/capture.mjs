@@ -113,7 +113,8 @@ try {
   await body.evaluate((el) => { el.scrollTop = el.scrollHeight; });
   await shot(page, '04-waiting-on-teacher');
 
-  await sheet.getByRole('button', { name: 'Close dashboard panel' }).click();
+  // The edge tab's arrow closes the panel (there is no × beside the tab).
+  await page.locator('#sgd-panel-host button.edge-tab').click();
   await page.waitForTimeout(300); // slide-out transition
   await shot(page, '05-closed-tab');
 

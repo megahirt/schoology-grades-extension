@@ -66,6 +66,8 @@ async function narrowScreenLink({ browser, base }) {
     assert.ok(inner <= NARROW_MAX && inner < DOCK_MIN_WIDTH, `window.innerWidth ${inner} is not narrow (<= ${NARROW_MAX} px)`);
     await browser.refresh();
     await see(helloShown, true, 'Hi Alex heading shown in the panel', HEADING);
+    // The edge tab is hidden here, so the panel has its own ×.
+    await see(shownCount, 1, '× shown in a narrow window', 'button[aria-label="Close dashboard panel"]');
     await realClickDashboard(browser, '.missing-card a.item-title', { hasText: 'Persuasive Essay Draft', navigatesTo: /\/assignment\/5101$/ });
     assert.match(await browser.getUrl(), /\/assignment\/5101$/);
     // The dashboard closed as the link opened, and stays closed on the next
@@ -97,9 +99,10 @@ async function openClosesRemembered({ browser, base }) {
   // The page's own grades table is untouched and still on the page.
   await see(() => shown(document.querySelector('.gradebook-course')), true, 'the page\'s grades table shown');
 
-  await clickDashboard(browser, 'button', { label: /^Close dashboard panel$/ });
-  await see(sheetShown, false, 'panel hidden after Close');
-  await see(tabAttr, 'false', 'tab aria-expanded after Close', 'aria-expanded');
+  // The edge tab's arrow closes it (no × beside the tab).
+  await see(clickTab, true, 'no edge tab to click (to close)');
+  await see(sheetShown, false, 'panel hidden after the tab closed it');
+  await see(tabAttr, 'false', 'tab aria-expanded after closing', 'aria-expanded');
 
   // Closed state is remembered on the next Schoology page.
   await browser.url(`${base}/home`);
@@ -165,7 +168,9 @@ async function openClosesRemembered({ browser, base }) {
   await browser.waitUntil(htmlDocked, { timeout: 15_000, interval: 200, timeoutMsg: `${WAIT_PREFIX} <html> lacks sgd-panel-open` });
   await probeIs((w) => w <= wide - PANEL_WIDTH, 'Schoology did not narrow beside the docked panel');
   await see(sheetShadow, 'none', 'docked panel has no shadow');
-  await clickDashboard(browser, 'button', { label: /^Close dashboard panel$/ });
+  // Beside the edge tab there is no ×: the tab's arrow closes the panel.
+  await see(shownCount, 0, 'no × beside the edge tab', 'button[aria-label="Close dashboard panel"]');
+  await see(clickTab, true, 'no edge tab to click (to close)');
   await browser.waitUntil(async () => !(await htmlDocked()), { timeout: 15_000, interval: 200, timeoutMsg: `${WAIT_PREFIX} <html> keeps sgd-panel-open after Close` });
   await probeIs((w) => w > wide - PANEL_WIDTH, 'closed: Schoology not full width again');
   await see(clickTab, true, 'no edge tab to click');
