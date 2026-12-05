@@ -105,6 +105,18 @@ window.SITE_LINKS = {
       }
     }
 
+    // The home page's bar (.site-head.auto) shows once the big name at the
+    // top has scrolled away, and hides again back at the top.
+    const bar = document.querySelector('.site-head.auto');
+    const name = document.querySelector('#brand-name');
+    if (bar && name && 'IntersectionObserver' in window) {
+      new IntersectionObserver(([e]) => {
+        bar.classList.toggle('shown', !e.isIntersecting && e.boundingClientRect.top < 0);
+      }).observe(name);
+    } else if (bar) {
+      bar.classList.add('shown');
+    }
+
     // The hero's button: the store for this device, or "coming soon"
     // until that listing exists.
     const d = detect();

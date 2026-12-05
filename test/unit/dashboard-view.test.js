@@ -261,8 +261,8 @@ describe('classes: this week\'s work', () => {
     expect(html).toMatch(/<b>3 of 6<\/b> done · [A-Z][a-z]{2} \d{1,2} to /);
     expect(html).toContain('<span class="wk-part missing" data-tip="2 missing" style="flex-grow:2"></span>');
     expect(html).toContain('data-tip="1 remaining"');
-    // The paw prints sit where the done work ends: 3 of 6.
-    expect(html).toContain('<span class="wk-paws" data-done="3" style="--done:0.5000"><svg viewBox="0 0 28 28"');
+    // The paw print sits where the done work ends: 3 of 6.
+    expect(html).toContain('<span class="wk-paws" data-done="3" style="--done:0.5000"><svg viewBox="0 0 24 24" width="32"');
     expect(html).not.toContain('🚀</span></div>');
     // Marked turned in, earlier Missing work counts as turned in.
     expect(render({ turnedIn: ['w5'] })).toMatch(/4 of 6 assignments, [^:]+: 1 graded, 3 turned in, 1 missing, 1 remaining/);

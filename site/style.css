@@ -41,12 +41,23 @@ p { margin: 0 0 1em; }
 .site-head .wrap { display: flex; align-items: center; gap: 16px; min-height: 60px; flex-wrap: wrap; }
 .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text); text-decoration: none; }
 .logo .mark { width: 34px; height: 34px; }
-.nav { display: flex; gap: 4px 18px; margin-left: auto; flex-wrap: wrap; font-size: 15px; }
-.nav a { color: var(--muted); text-decoration: none; padding: 6px 0; }
-.nav a:hover, .nav a[aria-current="page"] { color: var(--text); }
+.nav { display: flex; gap: 4px 6px; margin-left: auto; flex-wrap: wrap; font-size: 15px; }
+.nav a, .nav .here { color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
+/* The page you're on: a filled pill, not a link. */
+.nav .here { background: var(--brand-soft); color: var(--brand); font-weight: 600; cursor: default; }
+.nav-ico { width: 16px; height: 16px; fill: currentColor; flex: 0 0 auto; }
+.logo .for { font-weight: 500; color: var(--muted); }
+/* Links to a section (#faq, #real-overdue) stop below the sticky bar. */
+section[id], article[id] { scroll-margin-top: 72px; }
+/* The home page's bar: hidden while the big name and Snoopy are on screen,
+   then it slides down and stays at the top (links.js adds .shown). Without
+   script it stays where it is, like on the other pages. */
+.js .site-head.auto { position: fixed; left: 0; right: 0; transform: translateY(-100%); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s; }
+.js .site-head.auto.shown { transform: none; visibility: visible; transition: transform .25s ease; box-shadow: 0 4px 18px rgba(15, 23, 42, .08); }
+.nav a:hover { color: var(--text); background: #f0f2f4; }
 @media (max-width: 760px) {
   .site-head .wrap { padding-top: 8px; padding-bottom: 8px; }
-  .nav { width: 100%; margin-left: 0; gap: 2px 14px; font-size: 14px; }
+  .nav { width: 100%; margin-left: -12px; gap: 2px 4px; font-size: 14px; }
 }
 
 /* Buttons */
@@ -61,8 +72,24 @@ p { margin: 0 0 1em; }
 
 /* Hero */
 .hero { padding: 48px 0 40px; }
-.hero .hero-text { max-width: 46em; margin: 0 auto 32px; text-align: center; }
-.hero .hero-text .btn-row { justify-content: center; }
+.hero .hero-text { max-width: 46em; margin: 0 auto 28px; text-align: center; }
+.brand-name { font-size: clamp(22px, 3.4vw, 32px); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--accent-ink); line-height: 1.15; margin: 0 0 14px; }
+.brand-name span { white-space: nowrap; }
+/* The two buttons stacked, with Snoopy beside them as tall as the pair;
+   Snoopy links to Meet Snoopy. */
+.hero-cta { display: flex; justify-content: center; align-items: center; gap: 20px; margin: 0 auto 44px; }
+.btn-stack { display: flex; flex-direction: column; gap: 12px; width: 270px; }
+.btn-stack .btn { width: 100%; }
+.hero-snoopy { display: block; flex: 0 0 auto; border-radius: 20%; transition: transform .2s ease; }
+.hero-snoopy img { width: 118px; height: 118px; filter: drop-shadow(0 8px 14px rgba(15, 23, 42, .2)); }
+.hero-snoopy:hover, .hero-snoopy:focus-visible { transform: rotate(-4deg) scale(1.04); }
+@media (prefers-reduced-motion: reduce) { .hero-snoopy, .js .site-head.auto, .js .site-head.auto.shown { transition: none; } .hero-snoopy:hover { transform: none; } }
+@media (max-width: 600px) {
+  .hero-cta { gap: 16px; margin-bottom: 32px; }
+  .btn-stack { width: auto; flex: 1 1 auto; max-width: 270px; gap: 10px; }
+  .btn-stack .btn { padding: 12px 14px; font-size: 15px; }
+  .hero-snoopy img { width: 110px; height: 110px; }
+}
 .hero .lede { font-size: 20px; color: var(--muted); max-width: 34em; margin-left: auto; margin-right: auto; }
 .hero .device-note { font-size: 14px; color: var(--faint); margin-top: 10px; }
 .hero-shot { margin: 0; }
@@ -72,7 +99,7 @@ p { margin: 0 0 1em; }
 .browser-bar i { width: 11px; height: 11px; border-radius: 50%; background: #c9ced5; }
 @media (max-width: 860px) {
   .hero { padding-top: 28px; }
-  .hero .hero-text { margin-bottom: 22px; }
+  .hero .hero-text { margin-bottom: 20px; }
   .browser { border-radius: 8px; }
   .browser-bar { height: 18px; gap: 5px; padding: 0 8px; }
   .browser-bar i { width: 7px; height: 7px; }
