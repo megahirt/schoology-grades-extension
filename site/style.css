@@ -224,3 +224,11 @@ ol.refs .why { display: block; color: var(--muted); font-size: 15px; margin-top:
 .guide .steps { padding-left: 22px; }
 .guide .steps li { margin: 8px 0; }
 .guide-cta { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* Meet Snoopy: photos and the drawing. */
+.snoopy-photo { margin: 24px 0; }
+.snoopy-photo img { border-radius: 14px; }
+.snoopy-photo.small { max-width: 420px; }
+.snoopy-photo figcaption { color: var(--muted, #64748b); font-size: 14px; margin-top: 8px; }
+.snoopy-drawing { float: right; width: 140px; margin: 0 0 12px 20px; }
+.snoopy-drawing img { border-radius: 22%; }
