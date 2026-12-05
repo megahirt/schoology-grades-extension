@@ -39,6 +39,7 @@ import {
   getSites,
   getUser,
   setUser,
+  pruneStaleUsers,
   scopeOf,
   originOf,
 } from './src/storage.js';
@@ -459,6 +460,16 @@ browser.permissions.onRemoved.addListener(() => {
   syncSchoolScripts(browser).catch((e) => console.warn('Grades Dashboard: could not remove the school address:', e));
 });
 
+// Someone not signed in on this browser for 90 days is forgotten (storage.js,
+// pruneStaleUsers): on a shared laptop, their grades don't stay forever.
+async function forgetStaleUsers() {
+  try {
+    await pruneStaleUsers();
+  } catch (e) {
+    console.warn('Grades Dashboard: could not forget old accounts:', e);
+  }
+}
+
 // --- Top-level listeners only ------------------------------------------------
 
 browser.runtime.onInstalled.addListener(async (details) => {
@@ -471,6 +482,7 @@ browser.runtime.onInstalled.addListener(async (details) => {
   }
   await browser.alarms.create(ALARM_NAME, { periodInMinutes: REFRESH_PERIOD_MINUTES });
   await syncSchoolScripts(browser).catch(() => {});
+  await forgetStaleUsers();
   // Save the stored settings with any new defaults filled in (never the
   // effective, per-account values: those are worked out on each read).
   await setSettings({ ...DEFAULT_SETTINGS, schoologyBase: REAL_SCHOOLOGY, ...((await getSettings()) || {}) });
@@ -479,6 +491,7 @@ browser.runtime.onInstalled.addListener(async (details) => {
 browser.runtime.onStartup.addListener(async () => {
   await browser.alarms.create(ALARM_NAME, { periodInMinutes: REFRESH_PERIOD_MINUTES });
   await syncSchoolScripts(browser).catch(() => {});
+  await forgetStaleUsers();
 });
 
 browser.alarms.onAlarm.addListener(async (alarm) => {
