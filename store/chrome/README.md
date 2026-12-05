@@ -70,6 +70,9 @@ Screenshots (all made-up students, the Rivera family):
 5. `screenshot-5.png`: personal records.
 6. `screenshot-6.png`: the print sheet as a sheet of paper on a desk (not for Chrome).
 
+The Mac App Store's first screenshot, the marquee's look at 1280×800, is
+`../safari/mac/screenshot-hero.png` (made here too).
+
 ## Privacy practices tab
 
 **Single purpose:**
