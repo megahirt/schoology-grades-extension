@@ -306,3 +306,12 @@ describe('checkOverdueWork', () => {
     expect(needsPageCheck(item(1, { due: '2026-11-22T23:59:00Z' }), NOW)).toBe(false);
   });
 });
+
+describe('dueSoonCheck uses the two-school-day span', () => {
+  const SAT = new Date(2026, 11, 12, 12, 0).getTime();
+  const item = (due) => ({ id: '9', url: '/assignment/9', status: 'pending', due });
+  it('on Saturday, Tuesday is due soon and Wednesday is not', () => {
+    expect(dueSoonCheck(item(new Date(2026, 11, 15, 23, 59).toISOString()), SAT)).toBe(true);
+    expect(dueSoonCheck(item(new Date(2026, 11, 16, 9, 0).toISOString()), SAT)).toBe(false);
+  });
+});
