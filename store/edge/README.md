@@ -103,7 +103,7 @@ FOR PARENTS
 • Notice what's going well: good scores, classes going up, this week's progress.
 
 FOR STUDENTS
-• What to finish first, then what's due today and tomorrow.
+• What to finish first, then what's due in the next two school days.
 • This week's progress bar and personal bests that only go up.
 • Mark work you've turned in, so the list stays honest.
 

@@ -264,7 +264,7 @@ read-only):
 - Paper work and badges (2026-11-22): paper assignments are decided one at
   a time, never per class. Past its due date, a paper assignment counts as
   done ("done offline" in the week bar) unless the teacher marks it
-  Missing. Work due today or tomorrow has its page read too, for the badge
+  Missing. Work due soon (the next two school days) has its page read too, for the badge
   saying where it's turned in: S (Schoology), G (Google), Δ (DeltaMath, an
   outside tool titled "DM:" or "Deltamath"), or a globe (another online
   tool). Parents get a 403 on an outside tool's launch page; the address

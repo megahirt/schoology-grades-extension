@@ -17,7 +17,8 @@
 //                   turned-in marks taken out),
 //   teacherMissing: teacher-marked Missing with no submission, as Schoology
 //                   shows it (current grading period),
-//   dueSoon: { today, tomorrow },
+//   dueSoon: { today, tomorrow } (tomorrow = after today, through the
+//            second school day: rules.js dueSoonEnd),
 //   waiting: { submitted, turnedIn, done },
 //   notSoGood, doingWell: counts in their windows,
 //   lowClasses: classes below the passing grade,
