@@ -13,7 +13,7 @@
 import { summarizeStudent } from './rules.js';
 import { cleanCourseNames } from './names.js';
 import { escapeHtml } from './html.js';
-import { fullGradeText, gradeTier, dueLabel, updatedLabel, ptsText, byPointsDesc, dueSoonOrder, gradeColumns, isPartial } from './dashboard-format.js';
+import { fullGradeText, gradeTier, dueDayLabel, dueLabel, updatedLabel, ptsText, byPointsDesc, dueSoonOrder, gradeColumns, isPartial } from './dashboard-format.js';
 import { visibleCourses, SECTION_EMOJI, ABOUT_URL } from './dashboard-sections.js';
 import appLogo from '../icons/icon128.png';
 
@@ -153,14 +153,14 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
   html += '<div class="p-stats">' +
     stat('missing', s.missingCount, 'Missing', s.missingCount >= settings.missingThreshold) +
     stat('overdue', overdueCount, 'Overdue', overdueCount >= settings.overdueThreshold) +
-    stat('due', s.dueToday.length + s.dueTomorrow.length, 'Due today or tomorrow', false) + '</div>';
+    stat('due', s.dueToday.length + s.dueTomorrow.length, 'Due soon', false) + '</div>';
 
   const missing = byPointsDesc(s.missingItems).map((a) => ({ title: a.title, sub: [a.courseName, dueLabel(a), ptsText(a)].filter(Boolean).join(' · ') }));
   const dueT = (a) => { const t = Date.parse(a.due || ''); return Number.isNaN(t) ? Infinity : t; };
   const overdue = [...s.overdueItems].sort((x, y) => dueT(x) - dueT(y)).map((a) => ({ title: a.title, sub: [a.courseName, dueLabel(a)].filter(Boolean).join(' · ') }));
   const due = [
     ...dueSoonOrder(s.dueToday).map((a) => ({ title: a.title, sub: [a.courseName, 'Today', ptsText(a)].filter(Boolean).join(' · ') })),
-    ...dueSoonOrder(s.dueTomorrow).map((a) => ({ title: a.title, sub: [a.courseName, 'Tomorrow', ptsText(a)].filter(Boolean).join(' · ') })),
+    ...dueSoonOrder(s.dueTomorrow).map((a) => ({ title: a.title, sub: [a.courseName, dueDayLabel(a.due, now), ptsText(a)].filter(Boolean).join(' · ') })),
   ];
 
   // Classes: every class with grade data; the quarter grade first when there

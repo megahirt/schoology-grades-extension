@@ -75,6 +75,22 @@ export function shortDate(iso) {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+// Due soon's day: "Today", "Tomorrow", else the short weekday ("Tue"), by
+// local calendar day. A bare date ("2026-12-15") is that local day. No
+// readable date keeps the old "Tomorrow".
+export function dueDayLabel(due, now = Date.now()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(due || ''));
+  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(due || NaN);
+  if (Number.isNaN(d.getTime())) return 'Tomorrow';
+  const day = (t) => { const x = new Date(t); x.setHours(0, 0, 0, 0); return x.getTime(); };
+  const today = day(now);
+  const next = new Date(today);
+  next.setDate(next.getDate() + 1);
+  if (day(d) === today) return 'Today';
+  if (day(d) === next.getTime()) return 'Tomorrow';
+  return d.toLocaleDateString(undefined, { weekday: 'short' });
+}
+
 export function dueLabel(a) {
   if (a.due) {
     const s = shortDate(a.due);

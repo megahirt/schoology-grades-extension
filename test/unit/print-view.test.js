@@ -151,3 +151,16 @@ describe('balanceColumns', () => {
     expect(f.cols.classes.has('one')).toBe(true);
   });
 });
+
+describe('Due soon on the print page', () => {
+  it('names the day past tomorrow (Friday: Monday reads Mon) and calls the count Due soon', () => {
+    const FRI = new Date(2026, 11, 11, 12, 0).getTime();
+    const d = { studentName: 'Sam Rivera', courses: [{ id: 'c1', name: 'History', grade: 90, assignments: [{ id: 'm1', title: 'Map Quiz', status: 'pending', due: new Date(2026, 11, 14, 23, 59).toISOString() }] }] };
+    const html = renderPrintSheet({ d, settings, isParentView: false, now: FRI });
+    expect(html).toContain('Map Quiz');
+    expect(html).toMatch(/History · Mon/);
+    expect(html).not.toMatch(/History · Tomorrow/);
+    expect(html).toContain('Due soon');
+    expect(html).not.toContain('Due today or tomorrow');
+  });
+});

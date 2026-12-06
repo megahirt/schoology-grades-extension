@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { renderStudentBody, signedOutHtml, isSignedOutError, dueSoonWhen, tickDueSoon, letterFor, gradeTier, fullGradeText, daysAgoLabel } from '../../extension/src/dashboard-view.js';
 import { DEFAULT_SETTINGS } from '../../extension/src/rules.js';
+import { dueDayLabel } from '../../extension/src/dashboard-format.js';
 
 // Made-up data only.
 const now = new Date();
@@ -651,5 +652,28 @@ describe('Submitted, not graded yet', () => {
     expect(waiting).toContain('Old Report');
     expect(waiting).toContain('<span class="compact-course">(Nov 18 · 20 pts)</span>');
     expect(waiting).not.toContain('Due Nov 18');
+  });
+});
+
+describe('Due soon names the day past tomorrow', () => {
+  const SUN = new Date(2026, 11, 13, 12, 0).getTime(); // Sun Dec 13, noon
+  const at = (day, h, m) => new Date(2026, 11, day, h, m).toISOString();
+  it('dueDayLabel: Today, Tomorrow, else the short weekday', () => {
+    expect(dueDayLabel(at(13, 18, 0), SUN)).toBe('Today');
+    expect(dueDayLabel(at(14, 23, 59), SUN)).toBe('Tomorrow');
+    expect(dueDayLabel(at(15, 23, 59), SUN)).toBe('Tue');
+    expect(dueDayLabel('2026-12-15', SUN)).toBe('Tue');
+    expect(dueDayLabel('', SUN)).toBe('Tomorrow');
+  });
+  it('dueSoonWhen on Sunday: Monday is Tomorrow, Tuesday is Tue', () => {
+    expect(dueSoonWhen({ due: at(14, 23, 59) }, 'tomorrow', SUN)).toBe('Tomorrow');
+    expect(dueSoonWhen({ due: at(15, 23, 59) }, 'tomorrow', SUN)).toBe('Tue');
+    expect(dueSoonWhen({ due: '2026-12-15' }, 'tomorrow', SUN)).toBe('Tue');
+  });
+  it('the dashboard shows Tuesday work on Sunday, chipped Tue', () => {
+    const cs = [{ id: 'c1', name: 'History', grade: 90, assignments: [{ id: 't1', title: 'Unit Test', status: 'pending', due: at(15, 23, 59) }] }];
+    const { html } = renderStudentBody({ studentName: 'Sam Rivera', courses: cs }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: false, now: SUN });
+    expect(html).toContain('Due soon · 1');
+    expect(html).toMatch(/<span class="chip tomorrow"[^>]*>Tue<\/span>/);
   });
 });

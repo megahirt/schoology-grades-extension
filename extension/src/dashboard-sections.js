@@ -7,7 +7,7 @@
 
 import appLogo from '../icons/icon128.png';
 import missingIcon from '../icons/schoology-missing.png';
-import { VIA, ICON, byPointsDesc, daysAgoLabel, dueLabel, dueSoonOrder, fullGradeText, gradeColumns, gradeText, gradeTier, initials, isPartial, pctText, ptsText, quarterDatesLine, shortDate, shortHead } from './dashboard-format.js';
+import { VIA, ICON, byPointsDesc, daysAgoLabel, dueDayLabel, dueLabel, dueSoonOrder, fullGradeText, gradeColumns, gradeText, gradeTier, initials, isPartial, pctText, ptsText, quarterDatesLine, shortDate, shortHead } from './dashboard-format.js';
 import { ICON_SCALE } from './holidays.js';
 import { WEEK_DONE, classHighScore, classWeek, dueThisWeek, isNewRecord, quarterChange, weekRange } from './rewards.js';
 import { cleanCourseNames } from './names.js';
@@ -130,10 +130,11 @@ export function renderOverdue(full, uid, { marked = new Set(), now = Date.now() 
 }
 
 // Due soon's label: "45 min" when it's due within the hour, "3 hours"
-// within 6 hours, else "Today" or "Tomorrow". Hours and minutes need a due
-// time; work with only a due date keeps the day.
+// within 6 hours, else "Today", "Tomorrow" or the short weekday ("Tue": on a
+// weekend Due soon reaches Tuesday). Hours and minutes need a due time;
+// work with only a due date keeps the day.
 export function dueSoonWhen(a, day, now = Date.now()) {
-  const fallback = day === 'today' ? 'Today' : 'Tomorrow';
+  const fallback = day === 'today' ? 'Today' : dueDayLabel(a && a.due, now);
   if (!a || !a.due || !/T/.test(String(a.due))) return fallback;
   const left = Date.parse(a.due) - now;
   if (Number.isNaN(left) || left <= 0) return fallback;
