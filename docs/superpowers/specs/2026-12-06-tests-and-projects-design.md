@@ -13,7 +13,8 @@ ahead, and this is work you can't do in one night.
 - A **🗓️ Tests & projects** section right under Due soon, on the student's
   and the parent's dashboard.
 - It covers work due from now through the end of next week (Sunday), and
-  never past the end of the current quarter.
+  never past the end of the current quarter. On a Sunday the coming school
+  week counts as this week (decided after the first build).
 - Tests, quizzes, projects, and the reviews and study guides that prepare for
   a test.
 - Nothing is listed twice: once an item falls within Due soon's two school

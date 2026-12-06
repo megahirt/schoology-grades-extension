@@ -261,11 +261,12 @@ export function dueSoonEnd(now) {
   return d;
 }
 
-// Tests & projects look ahead through the end of next week (weeks run
-// Monday to Sunday): local midnight on the Monday after next week.
+// Tests & projects look ahead through the end of next week: local midnight
+// on the Monday after next week. Weeks run Monday to Sunday, but on a
+// Sunday the coming school week is "this week" (kids plan it on Sunday).
 export function testsAheadEnd(now) {
   const d = startOfDay(now);
-  d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7) + 7);
+  d.setDate(d.getDate() + (d.getDay() === 0 ? 8 : 8 - d.getDay()) + 7);
   return d;
 }
 

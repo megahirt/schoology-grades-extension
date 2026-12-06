@@ -118,7 +118,8 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   at end of day. Missing items always stay in Missing.
 - Tests & projects (🗓️, right under Due soon; `testsAhead`): unfinished tests,
   quizzes, projects and test reviews due after Due soon's span, up to the
-  Monday after next week (`testsAheadEnd`) and never past the end of the
+  Monday after next week (`testsAheadEnd`; weeks run Monday to Sunday, but
+  on a Sunday the coming week counts as this week) and never past the end of the
   current quarter, counting the exam days right after it (`currentPeriodEnd`;
   a class with no quarters stops at the semester's end; no cap when no dated
   period holds today; work due at the period's last minute counts). What counts (`big-work.js` `bigKind`, from the title and the
@@ -227,7 +228,8 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   `settings.hideOldOverdue` (off by default), `overdueItems` leaves out work
   due more than `OLD_OVERDUE_DAYS` (7) days ago.
 - `dueSoonEnd(now)` -> Date: local midnight after the second school day.
-- `testsAheadEnd(now)` -> Date: local midnight on the Monday after next week.
+- `testsAheadEnd(now)` -> Date: local midnight on the Monday after next week
+  (on a Sunday, the coming week is this week).
 - `currentPeriodEnd(course, now)` -> Date | null: the end of the quarter that
   holds now, through an exam period starting the next day; else the end of
   the semester that holds now; null when no dated period holds now.

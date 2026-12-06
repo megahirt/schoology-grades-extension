@@ -626,13 +626,14 @@ describe('Tests & projects', () => {
     it_('Persuasive Speech', 16, { categoryId: 'a' }),
     it_('Unit 5 Test', 18),
     it_('Ordinary worksheet', 17),
-    it_('Exam', 21),
+    it_('Exam', 28),
   ];
   const course = (assignments, periods) => [{ id: 'c1', name: 'English', grade: 90, categories, periods, assignments }];
   const titles = (list) => list.map((a) => a.title);
 
-  it('ends at the Monday after next week', () => {
-    expect(testsAheadEnd(at(13))).toEqual(new Date(2026, 11, 21));
+  it('ends at the Monday after next week (on Sunday, the coming week is this week)', () => {
+    expect(testsAheadEnd(at(13))).toEqual(new Date(2026, 11, 28)); // Sunday starts the coming week
+    expect(testsAheadEnd(at(12))).toEqual(new Date(2026, 11, 21)); // Saturday still ends this one
     expect(testsAheadEnd(at(9))).toEqual(new Date(2026, 11, 21));
     expect(testsAheadEnd(at(14))).toEqual(new Date(2026, 11, 28));
   });

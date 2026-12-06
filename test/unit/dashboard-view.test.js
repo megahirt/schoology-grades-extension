@@ -707,6 +707,9 @@ describe('Tests & projects on the dashboard', () => {
 
   it('aheadLabel: the weekday this week, the date next week', () => {
     expect(aheadLabel(at(11), WED)).toBe('Fri');
+    const SUN = new Date(2026, 11, 6, 12, 0).getTime(); // Sunday: the coming week is this week
+    expect(aheadLabel(at(10), SUN)).toBe('Thu');
+    expect(aheadLabel(at(15), SUN)).toBe(new Date(2026, 11, 15).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }));
     expect(aheadLabel(at(15), WED)).toBe(new Date(2026, 11, 15).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }));
   });
 
