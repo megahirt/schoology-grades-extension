@@ -91,6 +91,20 @@ export function dueDayLabel(due, now = Date.now()) {
   return d.toLocaleDateString(undefined, { weekday: 'short' });
 }
 
+// Tests & projects' label: the short weekday this week ("Fri"), else the
+// weekday and date ("Tue, Dec 15"). Weeks run Monday to Sunday.
+export function aheadLabel(due, now = Date.now()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(due || ''));
+  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(due || NaN);
+  if (Number.isNaN(d.getTime())) return '';
+  const monday = new Date(now);
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7 || 7));
+  return d < monday
+    ? d.toLocaleDateString(undefined, { weekday: 'short' })
+    : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
 export function dueLabel(a) {
   if (a.due) {
     const s = shortDate(a.due);

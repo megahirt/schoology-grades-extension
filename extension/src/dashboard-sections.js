@@ -7,12 +7,13 @@
 
 import appLogo from '../icons/icon128.png';
 import missingIcon from '../icons/schoology-missing.png';
-import { VIA, ICON, byPointsDesc, daysAgoLabel, dueDayLabel, dueLabel, dueSoonByDay, dueSoonOrder, fullGradeText, gradeColumns, gradeText, gradeTier, initials, isPartial, pctText, ptsText, quarterDatesLine, shortDate, shortHead } from './dashboard-format.js';
+import { VIA, ICON, aheadLabel, byPointsDesc, daysAgoLabel, dueDayLabel, dueLabel, dueSoonByDay, dueSoonOrder, fullGradeText, gradeColumns, gradeText, gradeTier, initials, isPartial, pctText, ptsText, quarterDatesLine, shortDate, shortHead } from './dashboard-format.js';
 import { ICON_SCALE } from './holidays.js';
 import { WEEK_DONE, classHighScore, classWeek, dueThisWeek, isNewRecord, quarterChange, weekRange } from './rewards.js';
 import { cleanCourseNames } from './names.js';
 import { hasGradeData, isBonus, summarizeStudent } from './rules.js';
 import { escapeHtml, safeUrl } from './html.js';
+import { orderAhead } from './big-work.js';
 import { gradeHistory } from './grade-history.js';
 import { linePoints, renderGradeChart, smoothPath } from './grade-chart.js';
 
@@ -25,6 +26,7 @@ export const SECTION_EMOJI = {
   missing: MISSING_IMG, // Schoology's Missing icon rather than an emoji
   overdue: '😬',
   due: '⌛',
+  tests: '🗓️',
   classes: '🏛️',
   notSoGood: '📉',
   doingWell: '🎉',
@@ -183,12 +185,33 @@ export function renderDue(full, uid, { isParentView = false, marked = new Set(),
     const soon = /min|hour/.test(when) ? ' soon' : '';
     const tip = [a.title, ptsText(a)].filter(Boolean).join(' · ');
     return `<div class="row due-row${isMarked ? ' marked' : ''}"${newAttr('due', [a.id ?? a.title])} title="${escapeHtml(tip)}">` +
-      `<div class="grow due-line">${titleLink(a, 'row-title due-title')}` +
+      `<div class="grow due-line">${titleLink(a, 'row-title due-title')}` + bigTag(a) +
       (a.courseName ? `<span class="due-class">${escapeHtml(a.courseName)}</span>` : '') + '</div>' +
       viaSlot(a) + `<span class="chip ${cls}${soon}"${timed(a) ? ` data-due="${escapeHtml(a.due)}" data-day="${cls}"` : ''}>${escapeHtml(when)}</span>` +
       (isParentView ? '' : markButton(a, uid, { marked: isMarked, act: 'done', verb: 'done' })) + '</div>';
   });
   return section(`Due soon · ${left}`, rows.join(''), SECTION_EMOJI.due);
+}
+
+// The small "test" / "project" / "review" tag on Due soon's big work.
+function bigTag(a) {
+  const kind = a && a.bigKind;
+  return kind === 'test' || kind === 'project' || kind === 'review' ? `<span class="big-tag ${kind}">${kind}</span>` : '';
+}
+
+// Tests & projects: tests, projects and test reviews due after Due soon's
+// span, through next week. One line each like Due soon (no mark button); a
+// review sits indented under its test. Hidden when empty.
+export function renderTestsAhead(full, { now = Date.now() } = {}) {
+  const rows = orderAhead(full && full.testsAhead).map(({ a, prep }) => {
+    const tip = [a.title, ptsText(a)].filter(Boolean).join(' · ');
+    return `<div class="row ahead-row${prep ? ' prep' : ''}" title="${escapeHtml(tip)}">` +
+      `<div class="grow due-line">${titleLink(a, 'row-title due-title')}` +
+      (a.courseName ? `<span class="due-class">${escapeHtml(a.courseName)}</span>` : '') + '</div>' +
+      `<span class="chip ahead">${escapeHtml(aheadLabel(a.due, now))}</span></div>`;
+  });
+  if (!rows.length) return '';
+  return section(`Tests & projects · ${rows.length}`, rows.join(''), SECTION_EMOJI.tests);
 }
 
 // Classes: only real classes, i.e. ones with grade data. Sections with no
@@ -706,6 +729,7 @@ export function renderStudentBody(d, uid, settings, marks, { isParentView, openC
     html += renderMissing(full, uid, { isParentView, marked });
     html += renderOverdue(full, uid, { marked, now });
     html += renderDue(full, uid, { isParentView, marked, now });
+    html += renderTestsAhead(full, { now });
     html += renderHot(summary.recentGrades, settings, showGrades, now);
     html += renderClasses(courses, settings, showGrades, uid, openClass, { marks: own, summary, full, now, canMark });
     html += renderRecords(records, showGrades, now);

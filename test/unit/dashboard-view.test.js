@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { renderStudentBody, signedOutHtml, isSignedOutError, dueSoonWhen, tickDueSoon, letterFor, gradeTier, fullGradeText, daysAgoLabel } from '../../extension/src/dashboard-view.js';
 import { DEFAULT_SETTINGS } from '../../extension/src/rules.js';
-import { dueDayLabel } from '../../extension/src/dashboard-format.js';
+import { aheadLabel, dueDayLabel } from '../../extension/src/dashboard-format.js';
 
 // Made-up data only.
 const now = new Date();
@@ -689,5 +689,50 @@ describe('Due soon keeps the days in order', () => {
     const { html } = renderStudentBody({ studentName: 'Sam Rivera', courses: cs }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: false, now: SUN });
     expect(html.indexOf('Small Monday Homework')).toBeGreaterThan(-1);
     expect(html.indexOf('Small Monday Homework')).toBeLessThan(html.indexOf('Big Tuesday Test'));
+  });
+});
+
+describe('Tests & projects on the dashboard', () => {
+  const WED = new Date(2026, 11, 9, 12, 0).getTime(); // Wed Dec 9, noon
+  const at = (day, h = 8) => new Date(2026, 11, day, h, 0).toISOString();
+  const categories = [{ id: 'a', title: 'Assessments' }, { id: 't', title: 'Tests' }];
+  const body = (assignments) => renderStudentBody(
+    { studentName: 'Sam Rivera', courses: [
+      { id: 'c1', name: 'Chemistry', grade: 90, categories, assignments: assignments.filter((a) => a.c !== 'c2') },
+      { id: 'c2', name: 'English', grade: 90, categories, assignments: assignments.filter((a) => a.c === 'c2') },
+    ] },
+    'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: false, now: WED },
+  ).html;
+  const item = (id, title, day, extra = {}) => ({ id, title, status: 'pending', maxPoints: 10, due: at(day), ...extra });
+
+  it('aheadLabel: the weekday this week, the date next week', () => {
+    expect(aheadLabel(at(11), WED)).toBe('Fri');
+    expect(aheadLabel(at(15), WED)).toBe(new Date(2026, 11, 15).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }));
+  });
+
+  it('lists what is past Due soon and tags the big work inside Due soon', () => {
+    const html = body([
+      item('t5', 'Unit 5 Test', 11),
+      item('r5', 'Unit 5 Test Review', 10),
+      item('sp', 'Persuasive Speech', 15, { c: 'c2', categoryId: 'a' }),
+    ]);
+    expect(html).toContain('Tests &amp; projects · 2');
+    const due = html.slice(html.indexOf('Due soon'), html.indexOf('Tests &amp; projects'));
+    expect(due).toContain('Unit 5 Test Review');
+    expect(due).toMatch(/<span class="big-tag review">review<\/span>/);
+    const ahead = html.slice(html.indexOf('Tests &amp; projects'));
+    expect(ahead.indexOf('Unit 5 Test<')).toBeGreaterThan(-1);
+    expect(ahead.indexOf('Unit 5 Test<')).toBeLessThan(ahead.indexOf('Persuasive Speech'));
+  });
+
+  it('puts a review right under its test, indented', () => {
+    const html = body([item('r', 'Unit 6 Test Review', 14), item('t', 'Unit 6 Test', 16)]);
+    const ahead = html.slice(html.indexOf('Tests &amp; projects'));
+    expect(ahead.indexOf('Unit 6 Test<')).toBeLessThan(ahead.indexOf('Unit 6 Test Review'));
+    expect(ahead).toMatch(/class="row ahead-row prep"[^]*Unit 6 Test Review/);
+  });
+
+  it('is hidden when nothing counts', () => {
+    expect(body([item('w', 'Worksheet', 15)])).not.toContain('Tests &amp; projects');
   });
 });
