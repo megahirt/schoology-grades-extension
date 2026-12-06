@@ -202,13 +202,15 @@ function bigTag(a) {
 // Tests & projects: tests, projects and test reviews due after Due soon's
 // span, through next week. One line each like Due soon (no mark button); a
 // review sits indented under its test. Hidden when empty.
-export function renderTestsAhead(full, { now = Date.now() } = {}) {
-  const rows = orderAhead(full && full.testsAhead).map(({ a, prep }) => {
+export function renderTestsAhead(full) {
+  if (!full) return '';
+  const dates = [...(full.dueToday || []), ...(full.dueTomorrow || []), ...(full.testsAhead || [])].map((a) => a.due);
+  const rows = orderAhead(full.testsAhead).map(({ a, prep }) => {
     const tip = [a.title, ptsText(a)].filter(Boolean).join(' · ');
     return `<div class="row ahead-row${prep ? ' prep' : ''}" title="${escapeHtml(tip)}">` +
       `<div class="grow due-line">${titleLink(a, 'row-title due-title')}` +
       (a.courseName ? `<span class="due-class">${escapeHtml(a.courseName)}</span>` : '') + '</div>' +
-      `<span class="chip ahead">${escapeHtml(aheadLabel(a.due, now))}</span></div>`;
+      `<span class="chip ahead">${escapeHtml(aheadLabel(a.due, dates))}</span></div>`;
   });
   if (!rows.length) return '';
   return section(`Tests & projects · ${rows.length}`, rows.join(''), SECTION_EMOJI.tests);
@@ -729,7 +731,7 @@ export function renderStudentBody(d, uid, settings, marks, { isParentView, openC
     html += renderMissing(full, uid, { isParentView, marked });
     html += renderOverdue(full, uid, { marked, now });
     html += renderDue(full, uid, { isParentView, marked, now });
-    html += renderTestsAhead(full, { now });
+    html += renderTestsAhead(full);
     html += renderHot(summary.recentGrades, settings, showGrades, now);
     html += renderClasses(courses, settings, showGrades, uid, openClass, { marks: own, summary, full, now, canMark });
     html += renderRecords(records, showGrades, now);

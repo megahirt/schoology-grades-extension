@@ -66,7 +66,8 @@ presentation and the essays, and leaves out "Final PRINTED essays"'s false
 ## The section
 
 - One line each, like Due soon: title, class, and when: the short weekday
-  this week ("Wed"), "Mon Dec 14" style next week.
+  ("Wed"), with the date ("Wed, Dec 16") only when two days ahead share
+  that weekday (decided after the first build).
 - Order: by due date. A review sits indented right under its test when they
   share a class and the review is due on or before the test.
 - Each review moves to Due soon on its own schedule, even if its test is

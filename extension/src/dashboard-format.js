@@ -91,19 +91,24 @@ export function dueDayLabel(due, now = Date.now()) {
   return d.toLocaleDateString(undefined, { weekday: 'short' });
 }
 
-// Tests & projects' label: the short weekday this week ("Fri"), else the
-// weekday and date ("Tue, Dec 15"). Weeks run Monday to Sunday; on a
-// Sunday, the coming week is this week (as in rules.js testsAheadEnd).
-export function aheadLabel(due, now = Date.now()) {
+// Tests & projects' label: the short weekday ("Thu"), with the date
+// ("Thu, Dec 17") only when another day ahead falls on the same weekday.
+// `dates`: every due date ahead (Due soon's and Tests & projects').
+function localDay(due) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(due || ''));
   const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(due || NaN);
-  if (Number.isNaN(d.getTime())) return '';
-  const monday = new Date(now);
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(monday.getDate() + (monday.getDay() === 0 ? 8 : 8 - monday.getDay()));
-  return d < monday
-    ? d.toLocaleDateString(undefined, { weekday: 'short' })
-    : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  if (Number.isNaN(d.getTime())) return null;
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+export function aheadLabel(due, dates = []) {
+  const d = localDay(due);
+  if (!d) return '';
+  const twice = dates.map(localDay).some((x) => x && x.getDay() === d.getDay() && x.getTime() !== d.getTime());
+  return twice
+    ? d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+    : d.toLocaleDateString(undefined, { weekday: 'short' });
 }
 
 export function dueLabel(a) {

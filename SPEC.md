@@ -130,7 +130,10 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   review has review or "study guide" and a test word in the title or
   category. Unfinished = not graded, submitted, marked, Missing, excused or
   past due. Nothing is listed twice: items within Due soon stay there with a
-  small "test", "project" or "review" tag. Ordered by due date; a review sits
+  small "test", "project" or "review" tag. Each line shows the short weekday
+  ("Thu"), with the date ("Thu, Dec 17") only when another day ahead in Due
+  soon or this section falls on the same weekday (`aheadLabel`). Ordered by
+  due date; a review sits
   indented under the next test in its class (`orderAhead`). Hidden when
   empty. No effect on GO/NO-GO, the week bar, streaks or records.
 - Overdue (😬, right after Missing): items past their due date AND time with no

@@ -705,12 +705,20 @@ describe('Tests & projects on the dashboard', () => {
   ).html;
   const item = (id, title, day, extra = {}) => ({ id, title, status: 'pending', maxPoints: 10, due: at(day), ...extra });
 
-  it('aheadLabel: the weekday this week, the date next week', () => {
-    expect(aheadLabel(at(11), WED)).toBe('Fri');
-    const SUN = new Date(2026, 11, 6, 12, 0).getTime(); // Sunday: the coming week is this week
-    expect(aheadLabel(at(10), SUN)).toBe('Thu');
-    expect(aheadLabel(at(15), SUN)).toBe(new Date(2026, 11, 15).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }));
-    expect(aheadLabel(at(15), WED)).toBe(new Date(2026, 11, 15).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }));
+  it('aheadLabel: just the weekday, with the date when that weekday comes twice', () => {
+    const full = (d) => new Date(2026, 11, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    expect(aheadLabel(at(11), [at(11), at(15)])).toBe('Fri');
+    expect(aheadLabel(at(15), [at(11), at(15)])).toBe('Tue');
+    expect(aheadLabel(at(15), [at(8), at(15)])).toBe(full(15)); // two Tuesdays ahead
+    expect(aheadLabel(at(15), [at(15), at(15, 14)])).toBe('Tue'); // same Tuesday
+    expect(aheadLabel(at(15))).toBe('Tue');
+  });
+
+  it('dates a test when Due soon already has that weekday', () => {
+    const html = body([item('w', 'Worksheet', 10), item('t', 'Unit 6 Test', 17), item('q', 'Unit 6 Quiz', 16)]);
+    const ahead = html.slice(html.indexOf('Tests &amp; projects'));
+    expect(ahead).toContain('>Wed</span>');
+    expect(ahead).toContain(`>${new Date(2026, 11, 17).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span>`);
   });
 
   it('lists what is past Due soon and tags the big work inside Due soon', () => {
