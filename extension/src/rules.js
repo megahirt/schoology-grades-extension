@@ -2,6 +2,8 @@
 // The defaults below are DEFAULTS, not hard-coded for everyone:
 // the setup wizard lets each family change the thresholds.
 
+import { bigKind, categoryTitle } from './big-work.js';
+
 export const DEFAULT_SETTINGS = {
   gradeThreshold: 75,
   missingThreshold: 2,
@@ -216,6 +218,22 @@ export function currentPeriodStart(course, now) {
   return semester !== undefined ? new Date(semester) : null;
 }
 
+// The end of the quarter that holds now (a period nested under a semester,
+// not an exam), else of the semester that holds now. Null when no dated
+// period holds now.
+export function currentPeriodEnd(course, now) {
+  const periods = (course && course.periods) || [];
+  const t = now.getTime();
+  const holding = (list) => list
+    .filter((p) => Date.parse(p.start || '') <= t && t <= Date.parse(p.end || ''))
+    .map((p) => Date.parse(p.end))
+    .sort((a, b) => a - b)[0];
+  const quarter = holding(periods.filter((p) => !p.topLevel && !/^\s*(final\s+)?exam\b/i.test(p.title || '')));
+  if (quarter !== undefined) return new Date(quarter);
+  const semester = holding(periods.filter((p) => p.topLevel));
+  return semester !== undefined ? new Date(semester) : null;
+}
+
 function startOfDay(d) {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
@@ -231,6 +249,14 @@ export function dueSoonEnd(now) {
   for (let school = 0; school < 2; d.setDate(d.getDate() + 1)) {
     if (d.getDay() !== 0 && d.getDay() !== 6) school += 1;
   }
+  return d;
+}
+
+// Tests & projects look ahead through the end of next week (weeks run
+// Monday to Sunday): local midnight on the Monday after next week.
+export function testsAheadEnd(now) {
+  const d = startOfDay(now);
+  d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7) + 7);
   return d;
 }
 
@@ -253,7 +279,10 @@ function endOfDay(d) {
 //   hides teacher-marked Missing work.
 // Returns { missingCount, missingItems, lowestClassGrade, lowClasses,
 //   dueToday, dueTomorrow, doingWell, notSoGood, recentGrades, waiting,
-//   verdict }.
+//   testsAhead, verdict }.
+// Every item carries bigKind ('test' | 'project' | 'review' | null,
+// big-work.js). testsAhead: unfinished tests, projects and test reviews due
+// after Due soon's span, before testsAheadEnd and the end of the quarter.
 // recentGrades: every graded item from the past RECENT_GRADE_DAYS days (by
 // the date shown on the row), skipping school breaks (recentGradesFrom),
 // plus undated ones below the threshold (as in notSoGood). The dashboard's
@@ -275,6 +304,7 @@ export function summarizeStudent(courses, settings, turnedInIdsArg, doneIdsArg) 
   tomorrowStart.setDate(tomorrowStart.getDate() + 1);
   // Due soon: today, then the rest of the span through the second school day.
   const dueSoonUntil = dueSoonEnd(now);
+  const aheadUntil = testsAheadEnd(now);
   const notSoGoodCutoff = new Date(todayStart);
   notSoGoodCutoff.setDate(notSoGoodCutoff.getDate() - s.notSoGoodDays);
   const doingWellCutoff = new Date(todayStart);
@@ -292,6 +322,7 @@ export function summarizeStudent(courses, settings, turnedInIdsArg, doneIdsArg) 
   const notSoGood = [];
   const recentGrades = [];
   const waiting = [];
+  const testsAhead = [];
   let lowestClassGrade = null;
   const recentCutoff = recentGradesFrom(now, s.schoolDueDates
     || list.flatMap((c) => (c && c.assignments ? c.assignments.map((a) => a.due).filter(Boolean) : [])));
@@ -307,8 +338,18 @@ export function summarizeStudent(courses, settings, turnedInIdsArg, doneIdsArg) 
     // Missing work due before the current quarter began is left out
     // (submitted work still waits on the teacher).
     const periodStart = currentPeriodStart(course, now);
+    // Tests & projects stop at the end of the quarter (else of next week).
+    const periodEnd = currentPeriodEnd(course, now);
+    const aheadEnd = periodEnd && periodEnd < aheadUntil ? periodEnd : aheadUntil;
+    // Unfinished work due after Due soon's span: tests, projects and test
+    // reviews go to Tests & projects. Due soon items carry bigKind as a tag.
+    const dueSoonOrAhead = (item, due) => {
+      if (due >= todayStart && due < tomorrowStart) dueToday.push(item);
+      else if (due >= tomorrowStart && due < dueSoonUntil) dueTomorrow.push(item);
+      else if (item.bigKind && due >= dueSoonUntil && due < aheadEnd && item.status !== 'excused') testsAhead.push(item);
+    };
     for (const a of course.assignments || []) {
-      const item = { ...a, courseId: course.id, courseName: course.name };
+      const item = { ...a, courseId: course.id, courseName: course.name, bigKind: bigKind(a.title, categoryTitle(a, course)) };
       const idKey = a.id !== undefined && a.id !== null ? String(a.id) : null;
       const dueAt = a.due ? new Date(a.due) : null;
       const pastPeriod = periodStart && dueAt && !Number.isNaN(dueAt.getTime()) && dueAt < periodStart;
@@ -362,8 +403,7 @@ export function summarizeStudent(courses, settings, turnedInIdsArg, doneIdsArg) 
         if (!dueValid) continue;
         const end = a.due && /T/.test(String(a.due)) ? due : endOfDay(due);
         if (end < now) continue;
-        if (due >= todayStart && due < tomorrowStart) dueToday.push(item);
-        else if (due >= tomorrowStart && due < dueSoonUntil) dueTomorrow.push(item);
+        dueSoonOrAhead(item, due);
         continue;
       }
       if (a.submitted === true) {
@@ -397,8 +437,7 @@ export function summarizeStudent(courses, settings, turnedInIdsArg, doneIdsArg) 
         if (counts && !pastPeriod && !old) overdueItems.push(item);
         continue;
       }
-      if (due >= todayStart && due < tomorrowStart) dueToday.push(item);
-      else if (due >= tomorrowStart && due < dueSoonUntil) dueTomorrow.push(item);
+      dueSoonOrAhead(item, due);
     }
   }
 
@@ -416,6 +455,7 @@ export function summarizeStudent(courses, settings, turnedInIdsArg, doneIdsArg) 
     notSoGood,
     recentGrades,
     waiting,
+    testsAhead: testsAhead.sort((x, y) => new Date(x.due) - new Date(y.due)),
     verdict,
   };
 }

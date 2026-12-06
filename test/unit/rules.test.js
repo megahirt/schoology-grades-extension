@@ -5,7 +5,7 @@
 // "NO-GO — Missing work + Low grades", otherwise "GO".
 
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_SETTINGS, computeVerdict, summarizeStudent, hasGradeData, assignmentPercent, isExtraCredit, isBonus, extraCreditPercent, extraCreditPoints, recentGradesFrom, dueSoonEnd } from '../../extension/src/rules.js';
+import { DEFAULT_SETTINGS, computeVerdict, summarizeStudent, hasGradeData, assignmentPercent, isExtraCredit, isBonus, extraCreditPercent, extraCreditPoints, recentGradesFrom, dueSoonEnd, testsAheadEnd, currentPeriodEnd } from '../../extension/src/rules.js';
 
 describe('DEFAULT_SETTINGS', () => {
   it('uses the shipped defaults (75 / 2)', () => {
@@ -610,5 +610,68 @@ describe('Due soon covers two school days', () => {
     const s = summarizeStudent(course([['Wed', 16, 9, 0]]), { ...DEFAULT_SETTINGS, now: at(13) });
     expect(s.dueToday).toEqual([]);
     expect(s.dueTomorrow).toEqual([]);
+  });
+});
+
+describe('Tests & projects', () => {
+  const at = (d, h = 12) => new Date(2026, 11, d, h, 0); // December 2026: 7 Mon … 13 Sun
+  const now = at(13);
+  const categories = [{ id: 'a', title: 'Assessments' }, { id: 'h', title: 'Homework' }];
+  const it_ = (title, d, extra = {}) => ({
+    id: title, title, status: 'pending', score: null, maxPoints: 10,
+    due: `2026-12-${String(d).padStart(2, '0')}T08:00:00`, categoryId: 'h', ...extra,
+  });
+  const base = () => [
+    it_('Unit 1b Test', 15),
+    it_('Persuasive Speech', 16, { categoryId: 'a' }),
+    it_('Unit 5 Test', 18),
+    it_('Ordinary worksheet', 17),
+    it_('Exam', 21),
+  ];
+  const course = (assignments, periods) => [{ id: 'c1', name: 'English', grade: 90, categories, periods, assignments }];
+  const titles = (list) => list.map((a) => a.title);
+
+  it('ends at the Monday after next week', () => {
+    expect(testsAheadEnd(at(13))).toEqual(new Date(2026, 11, 21));
+    expect(testsAheadEnd(at(9))).toEqual(new Date(2026, 11, 21));
+    expect(testsAheadEnd(at(14))).toEqual(new Date(2026, 11, 28));
+  });
+
+  it('lists tests and projects past Due soon, through next week', () => {
+    const s = summarizeStudent(course(base()), { ...DEFAULT_SETTINGS, now });
+    expect(titles(s.testsAhead)).toEqual(['Persuasive Speech', 'Unit 5 Test']);
+    expect(s.testsAhead.map((a) => a.bigKind)).toEqual(['project', 'test']);
+    expect(titles(s.dueTomorrow)).toEqual(['Unit 1b Test']);
+    expect(s.dueTomorrow[0].bigKind).toBe('test');
+    expect(s.verdict.verdict).toBe('GO');
+  });
+
+  it('stops at the end of the quarter', () => {
+    const periods = [{ id: 'q2', title: 'Q2', start: '2026-10-19T00:00:00', end: '2026-12-17T23:59:59' }];
+    const s = summarizeStudent(course(base(), periods), { ...DEFAULT_SETTINGS, now });
+    expect(titles(s.testsAhead)).toEqual(['Persuasive Speech']);
+    expect(currentPeriodEnd(course(base(), periods)[0], now)).toEqual(new Date('2026-12-17T23:59:59'));
+  });
+
+  it('has no quarter cap when the class lists no periods', () => {
+    expect(currentPeriodEnd(course(base())[0], now)).toBeNull();
+  });
+
+  it('leaves out finished, Missing and excused tests', () => {
+    const list = [
+      it_('Graded Test', 16, { status: 'graded', score: 9 }),
+      it_('Submitted Test', 16, { submitted: true }),
+      it_('Done Test', 16),
+      it_('Missing Test', 16, { status: 'missing' }),
+      it_('Excused Test', 16, { status: 'excused' }),
+      it_('Open Test', 16),
+    ];
+    const s = summarizeStudent(course(list), { ...DEFAULT_SETTINGS, now }, [], ['Done Test']);
+    expect(titles(s.testsAhead)).toEqual(['Open Test']);
+  });
+
+  it('keeps ordinary Due soon items untagged', () => {
+    const s = summarizeStudent(course([it_('Worksheet', 14)]), { ...DEFAULT_SETTINGS, now });
+    expect(s.dueTomorrow[0].bigKind).toBeNull();
   });
 });

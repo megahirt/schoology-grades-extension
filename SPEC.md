@@ -116,6 +116,21 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   ahead). `dueToday` is today; `dueTomorrow` is the rest of the span,
   labelled "Tomorrow" or the short weekday ("Tue"). No due time given = due
   at end of day. Missing items always stay in Missing.
+- Tests & projects (🗓️, right under Due soon; `testsAhead`): unfinished tests,
+  quizzes, projects and test reviews due after Due soon's span, up to the
+  Monday after next week (`testsAheadEnd`) and never past the end of the
+  current quarter (`currentPeriodEnd`; no cap when no dated period holds
+  today). What counts (`big-work.js` `bigKind`, from the title and the
+  grading category, whole words, any case): a test has test, quiz, exam or
+  midterm in the title or the category ("Assessments" alone doesn't count);
+  a project has project, presentation, speech, essay, report or "paper" (not
+  "on paper") in the title, or project/presentation in the category; a
+  review has review or "study guide" and a test word in the title or
+  category. Unfinished = not graded, submitted, marked, Missing, excused or
+  past due. Nothing is listed twice: items within Due soon stay there with a
+  small "test", "project" or "review" tag. Ordered by due date; a review sits
+  indented under the next test in its class (`orderAhead`). Hidden when
+  empty. No effect on GO/NO-GO, the week bar, streaks or records.
 - Overdue (😬, right after Missing): items past their due date AND time with no
   grade, no submission, no family mark and NOT Missing (nor excused or
   incomplete), due in the current grading period (quarter). Oldest first, one
