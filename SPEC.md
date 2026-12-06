@@ -119,8 +119,9 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
 - Tests & projects (🗓️, right under Due soon; `testsAhead`): unfinished tests,
   quizzes, projects and test reviews due after Due soon's span, up to the
   Monday after next week (`testsAheadEnd`) and never past the end of the
-  current quarter (`currentPeriodEnd`; no cap when no dated period holds
-  today). What counts (`big-work.js` `bigKind`, from the title and the
+  current quarter, counting the exam days right after it (`currentPeriodEnd`;
+  a class with no quarters stops at the semester's end; no cap when no dated
+  period holds today; work due at the period's last minute counts). What counts (`big-work.js` `bigKind`, from the title and the
   grading category, whole words, any case): a test has test, quiz, exam or
   midterm in the title or the category ("Assessments" alone doesn't count);
   a project has project, presentation, speech, essay, report or "paper" (not
@@ -221,9 +222,21 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   badge wording above.
 - `summarizeStudent(courses, settings, turnedInIds?, doneIds?)` -> per-student summary (also `waiting`):
   `{ missingCount, missingItems, lowestClassGrade, lowClasses, dueToday,
-    dueTomorrow, doingWell, notSoGood, verdict }`. With
+    dueTomorrow, doingWell, notSoGood, testsAhead, verdict }`. Every item
+  carries `bigKind` ('test' | 'project' | 'review' | null). With
   `settings.hideOldOverdue` (off by default), `overdueItems` leaves out work
   due more than `OLD_OVERDUE_DAYS` (7) days ago.
+- `dueSoonEnd(now)` -> Date: local midnight after the second school day.
+- `testsAheadEnd(now)` -> Date: local midnight on the Monday after next week.
+- `currentPeriodEnd(course, now)` -> Date | null: the end of the quarter that
+  holds now, through an exam period starting the next day; else the end of
+  the semester that holds now; null when no dated period holds now.
+
+`extension/src/big-work.js` (pure JS):
+- `bigKind(title, category = '')` -> 'test' | 'project' | 'review' | null.
+- `categoryTitle(assignment, course)` -> the grading category's title, or ''.
+- `orderAhead(items)` -> `[{ a, prep }]`: by due date, each review moved right
+  under the next test in its class (`prep: true`).
 
 ## Real-vs-skip classifier
 

@@ -653,6 +653,25 @@ describe('Tests & projects', () => {
     expect(currentPeriodEnd(course(base(), periods)[0], now)).toEqual(new Date('2026-12-17T23:59:59'));
   });
 
+  it('shows the semester exam that comes right after the quarter', () => {
+    // Shaped like the parser's periods: ends at 23:59:00 local.
+    const periods = [
+      { id: 's1', title: 'Semester 1', topLevel: true, start: '2026-08-24T00:00:00', end: '2026-12-19T23:59:00' },
+      { id: 'q2', title: 'Quarter 2', start: '2026-10-19T00:00:00', end: '2026-12-15T23:59:00' },
+      { id: 'e1', title: 'Exam 1', start: '2026-12-16T00:00:00', end: '2026-12-18T23:59:00' },
+    ];
+    const list = [it_('S1 Exam', 17), { ...it_('Unit 7 Test', 15), due: '2026-12-15T23:59:00' }];
+    const s = summarizeStudent(course(list, periods), { ...DEFAULT_SETTINGS, now: at(9) });
+    expect(titles(s.testsAhead)).toEqual(['Unit 7 Test', 'S1 Exam']);
+  });
+
+  it('keeps a test due with no time on the quarter\'s last day', () => {
+    const periods = [{ id: 'q2', title: 'Quarter 2', start: '2026-10-19T00:00:00', end: '2026-12-15T23:59:00' }];
+    const list = [{ ...it_('Unit 7 Test', 15), due: '2026-12-15T23:59:00' }];
+    const s = summarizeStudent(course(list, periods), { ...DEFAULT_SETTINGS, now: at(9) });
+    expect(titles(s.testsAhead)).toEqual(['Unit 7 Test']);
+  });
+
   it('has no quarter cap when the class lists no periods', () => {
     expect(currentPeriodEnd(course(base())[0], now)).toBeNull();
   });
