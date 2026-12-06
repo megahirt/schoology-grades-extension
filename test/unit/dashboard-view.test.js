@@ -677,3 +677,17 @@ describe('Due soon names the day past tomorrow', () => {
     expect(html).toMatch(/<span class="chip tomorrow"[^>]*>Tue<\/span>/);
   });
 });
+
+describe('Due soon keeps the days in order', () => {
+  it('on Sunday lists Monday work above Tuesday work, whatever the points', () => {
+    const SUN = new Date(2026, 11, 13, 12, 0).getTime();
+    const at = (day) => new Date(2026, 11, day, 23, 59).toISOString();
+    const cs = [{ id: 'c1', name: 'History', grade: 90, assignments: [
+      { id: 'big', title: 'Big Tuesday Test', status: 'pending', due: at(15), maxPoints: 100 },
+      { id: 'small', title: 'Small Monday Homework', status: 'pending', due: at(14), maxPoints: 5 },
+    ] }];
+    const { html } = renderStudentBody({ studentName: 'Sam Rivera', courses: cs }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: false, now: SUN });
+    expect(html.indexOf('Small Monday Homework')).toBeGreaterThan(-1);
+    expect(html.indexOf('Small Monday Homework')).toBeLessThan(html.indexOf('Big Tuesday Test'));
+  });
+});

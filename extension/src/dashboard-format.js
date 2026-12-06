@@ -139,6 +139,14 @@ export function dueSoonOrder(list) {
   return [...pts.filter((a) => VIA[a.via]), ...pts.filter((a) => !VIA[a.via])];
 }
 
+// Due soon past today spans several days (on a weekend, through Tuesday):
+// earliest day first, then dueSoonOrder within each day.
+export function dueSoonByDay(list) {
+  const day = (a) => { const d = new Date(a.due); return Number.isNaN(d.getTime()) ? Infinity : d.setHours(0, 0, 0, 0); };
+  const days = [...new Set(list.map(day))].sort((x, y) => x - y);
+  return days.flatMap((d) => dueSoonOrder(list.filter((a) => day(a) === d)));
+}
+
 export function mostCommon(values) {
   const counts = new Map();
   for (const v of values) if (v) counts.set(v, (counts.get(v) || 0) + 1);

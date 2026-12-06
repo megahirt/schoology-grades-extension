@@ -164,3 +164,16 @@ describe('Due soon on the print page', () => {
     expect(html).not.toContain('Due today or tomorrow');
   });
 });
+
+describe('Due soon order on the print page', () => {
+  it('lists Monday before Tuesday on Sunday, whatever the points', () => {
+    const SUN = new Date(2026, 11, 13, 12, 0).getTime();
+    const at = (day) => new Date(2026, 11, day, 23, 59).toISOString();
+    const d = { studentName: 'Sam Rivera', courses: [{ id: 'c1', name: 'History', grade: 90, assignments: [
+      { id: 'big', title: 'Big Tuesday Test', status: 'pending', due: at(15), maxPoints: 100 },
+      { id: 'small', title: 'Small Monday Homework', status: 'pending', due: at(14), maxPoints: 5 },
+    ] }] };
+    const html = renderPrintSheet({ d, settings, isParentView: false, now: SUN });
+    expect(html.indexOf('Small Monday Homework')).toBeLessThan(html.indexOf('Big Tuesday Test'));
+  });
+});

@@ -7,7 +7,7 @@
 
 import appLogo from '../icons/icon128.png';
 import missingIcon from '../icons/schoology-missing.png';
-import { VIA, ICON, byPointsDesc, daysAgoLabel, dueDayLabel, dueLabel, dueSoonOrder, fullGradeText, gradeColumns, gradeText, gradeTier, initials, isPartial, pctText, ptsText, quarterDatesLine, shortDate, shortHead } from './dashboard-format.js';
+import { VIA, ICON, byPointsDesc, daysAgoLabel, dueDayLabel, dueLabel, dueSoonByDay, dueSoonOrder, fullGradeText, gradeColumns, gradeText, gradeTier, initials, isPartial, pctText, ptsText, quarterDatesLine, shortDate, shortHead } from './dashboard-format.js';
 import { ICON_SCALE } from './holidays.js';
 import { WEEK_DONE, classHighScore, classWeek, dueThisWeek, isNewRecord, quarterChange, weekRange } from './rewards.js';
 import { cleanCourseNames } from './names.js';
@@ -172,7 +172,7 @@ export function renderDue(full, uid, { isParentView = false, marked = new Set(),
   const items = [
     // Within a day: online work first, then largest point value first.
     ...dueSoonOrder(full.dueToday).map((a) => ({ a, cls: 'today' })),
-    ...dueSoonOrder(full.dueTomorrow).map((a) => ({ a, cls: 'tomorrow' })),
+    ...dueSoonByDay(full.dueTomorrow).map((a) => ({ a, cls: 'tomorrow' })),
   ];
   if (!items.length) return '';
   let left = 0;
