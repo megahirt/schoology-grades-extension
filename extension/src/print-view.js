@@ -4,8 +4,8 @@
 // shrunk to fit (fitToOnePage).
 //
 // Same data and rules as the dashboard (rules.js summarizeStudent):
-//   - Missing, Overdue and Due soon, leaving out what the student marked,
-//     each with an empty box to tick off with a pencil;
+//   - Missing, Overdue, Due soon and Tests & projects, leaving out what the
+//     student marked, each with an empty box to tick off with a pencil;
 //   - Classes, with grades only where the dashboard shows grades
 //     (Settings → who sees grades); Hot off the press (the past week's grades);
 //   - the GO/NO-GO verdict only for a parent with the badge turned on.
@@ -13,8 +13,9 @@
 import { summarizeStudent } from './rules.js';
 import { cleanCourseNames } from './names.js';
 import { escapeHtml } from './html.js';
-import { fullGradeText, gradeTier, dueDayLabel, dueLabel, updatedLabel, ptsText, byPointsDesc, dueSoonByDay, dueSoonOrder, gradeColumns, isPartial } from './dashboard-format.js';
+import { aheadLabel, fullGradeText, gradeTier, dueDayLabel, dueLabel, updatedLabel, ptsText, byPointsDesc, dueSoonByDay, dueSoonOrder, gradeColumns, isPartial } from './dashboard-format.js';
 import { visibleCourses, SECTION_EMOJI, ABOUT_URL } from './dashboard-sections.js';
+import { orderAhead } from './big-work.js';
 import appLogo from '../icons/icon128.png';
 
 // Letter paper, with 0.4 in margins, in CSS pixels (96 per inch).
@@ -63,6 +64,7 @@ body { font: 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
 .p-sec.missing { border-color: #f1d4cf; } .p-sec.missing h2 { background: #fbefed; border-color: #f1d4cf; color: #8f1c13; }
 .p-sec.overdue { border-color: #f3dfb4; } .p-sec.overdue h2 { background: #fdf3dc; border-color: #f3dfb4; color: #7a4b00; }
 .p-sec.due { border-color: #c7d4f5; } .p-sec.due h2 { background: #e8eefc; border-color: #c7d4f5; color: #1e3a8a; }
+.p-sec.tests { border-color: #ddd6fe; } .p-sec.tests h2 { background: #f5f3ff; border-color: #ddd6fe; color: #5b21b6; }
 .p-sec.well { border-color: #b9dcc5; } .p-sec.well h2 { background: #eef7f1; border-color: #b9dcc5; color: #14592d; }
 .p-sec.hot { border-color: #b9dcc5; } .p-sec.hot h2 { background: #eef7f1; border-color: #b9dcc5; color: #14592d; }
 .p-sec.classes h2 { background: #f1f3f6; }
@@ -100,7 +102,7 @@ function pct(n) {
 // .p-sec.<key>) and the heading's emoji/icon; `check` puts an empty box in
 // front of each item to tick off with a pencil; an item's `grade` shows at
 // the right.
-const EMOJI = { missing: SECTION_EMOJI.missing, overdue: SECTION_EMOJI.overdue, due: SECTION_EMOJI.due, hot: SECTION_EMOJI.hot, classes: SECTION_EMOJI.classes };
+const EMOJI = { missing: SECTION_EMOJI.missing, overdue: SECTION_EMOJI.overdue, due: SECTION_EMOJI.due, tests: SECTION_EMOJI.tests, hot: SECTION_EMOJI.hot, classes: SECTION_EMOJI.classes };
 
 function heading(title, key) {
   // EMOJI holds trusted markup (an emoji, or the Missing icon <img>).
@@ -162,6 +164,8 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
     ...dueSoonOrder(s.dueToday).map((a) => ({ title: a.title, sub: [a.courseName, 'Today', ptsText(a)].filter(Boolean).join(' · ') })),
     ...dueSoonByDay(s.dueTomorrow).map((a) => ({ title: a.title, sub: [a.courseName, dueDayLabel(a.due, now), ptsText(a)].filter(Boolean).join(' · ') })),
   ];
+  // Tests & projects: past Due soon, through next week; a review under its test.
+  const ahead = orderAhead(s.testsAhead).map(({ a, prep }) => ({ title: `${prep ? '↳ ' : ''}${a.title}`, sub: [a.courseName, aheadLabel(a.due, now)].filter(Boolean).join(' · ') }));
 
   // Classes: every class with grade data; the quarter grade first when there
   // are quarters, then the semester or overall grade.
@@ -197,14 +201,14 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
     : [];
 
   const box = { check: true };
-  html += '<div class="p-cols"><div>' + list('Missing', missing, 'missing', box) + list('Overdue', overdue, 'overdue', box) + list('Due soon', due, 'due', box) + '</div>' +
+  html += '<div class="p-cols"><div>' + list('Missing', missing, 'missing', box) + list('Overdue', overdue, 'overdue', box) + list('Due soon', due, 'due', box) + list('Tests & projects', ahead, 'tests', box) + '</div>' +
     `<div>${list('Hot off the press', hot, 'hot')}${classes}</div></div>`;
   html += `<footer class="p-foot">By <b>Snoopy&#39;s Grades for Schoology</b> · get it at <b>${escapeHtml(SITE_HOST)}</b></footer>`;
   return html;
 }
 
 // balanceColumns(sheet) — even out the two columns. The sections are laid
-// out in reading order (Missing, Overdue, Due soon, then Hot off the press
+// out in reading order (Missing, Overdue, Due soon, Tests & projects, then Hot off the press
 // and Classes) and split where the taller column is shortest, so when some
 // sections are left out (nothing missing or overdue, say) the rest fill both
 // columns instead of leaving one empty. A lone section gets the full width.

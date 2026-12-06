@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_SETTINGS } from '../../extension/src/rules.js';
 import { renderPrintSheet, balanceColumns, fitToOnePage, PAGE, PRINT_CSS } from '../../extension/src/print-view.js';
+import { aheadLabel } from '../../extension/src/dashboard-format.js';
 
 // The made-up demo family (anchored on 2026-11-06).
 const demo = JSON.parse(readFileSync(new URL('../../extension/popup/demo-data.json', import.meta.url), 'utf8')).dashboards;
@@ -175,5 +176,18 @@ describe('Due soon order on the print page', () => {
     ] }] };
     const html = renderPrintSheet({ d, settings, isParentView: false, now: SUN });
     expect(html.indexOf('Small Monday Homework')).toBeLessThan(html.indexOf('Big Tuesday Test'));
+  });
+});
+
+describe('Tests & projects on the print page', () => {
+  it('lists the test due next week after Due soon, with its date', () => {
+    const WED = new Date(2026, 11, 9, 12, 0).getTime();
+    const due = new Date(2026, 11, 15, 8, 0).toISOString();
+    const d = { studentName: 'Sam Rivera', courses: [{ id: 'c1', name: 'Chemistry', grade: 90, assignments: [{ id: 't5', title: 'Unit 5 Test', status: 'pending', due }] }] };
+    const html = renderPrintSheet({ d, settings, isParentView: false, now: WED });
+    expect(html).toContain('Tests &amp; projects');
+    expect(html).toContain('Unit 5 Test');
+    expect(html).toContain(`Chemistry · ${aheadLabel(due, WED)}`);
+    expect(html.indexOf('Due soon')).toBeLessThan(html.indexOf('Tests &amp; projects'));
   });
 });
