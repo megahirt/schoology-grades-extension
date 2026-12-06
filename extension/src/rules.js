@@ -222,6 +222,18 @@ function startOfDay(d) {
   return x;
 }
 
+// Due soon's span ends at local midnight after the second school day
+// (Monday to Friday), counting today when it's a weekday: Mon–Thu, today
+// and tomorrow; Friday, through Monday; Saturday and Sunday, through
+// Tuesday. Holidays aren't known ahead of time, so only weekends are skipped.
+export function dueSoonEnd(now) {
+  const d = startOfDay(now);
+  for (let school = 0; school < 2; d.setDate(d.getDate() + 1)) {
+    if (d.getDay() !== 0 && d.getDay() !== 6) school += 1;
+  }
+  return d;
+}
+
 function endOfDay(d) {
   const x = new Date(d);
   x.setHours(23, 59, 59, 999);
@@ -261,8 +273,8 @@ export function summarizeStudent(courses, settings, turnedInIdsArg, doneIdsArg) 
   const todayStart = startOfDay(now);
   const tomorrowStart = new Date(todayStart);
   tomorrowStart.setDate(tomorrowStart.getDate() + 1);
-  const dayAfterStart = new Date(todayStart);
-  dayAfterStart.setDate(dayAfterStart.getDate() + 2);
+  // Due soon: today, then the rest of the span through the second school day.
+  const dueSoonUntil = dueSoonEnd(now);
   const notSoGoodCutoff = new Date(todayStart);
   notSoGoodCutoff.setDate(notSoGoodCutoff.getDate() - s.notSoGoodDays);
   const doingWellCutoff = new Date(todayStart);
@@ -351,7 +363,7 @@ export function summarizeStudent(courses, settings, turnedInIdsArg, doneIdsArg) 
         const end = a.due && /T/.test(String(a.due)) ? due : endOfDay(due);
         if (end < now) continue;
         if (due >= todayStart && due < tomorrowStart) dueToday.push(item);
-        else if (due >= tomorrowStart && due < dayAfterStart) dueTomorrow.push(item);
+        else if (due >= tomorrowStart && due < dueSoonUntil) dueTomorrow.push(item);
         continue;
       }
       if (a.submitted === true) {
@@ -386,7 +398,7 @@ export function summarizeStudent(courses, settings, turnedInIdsArg, doneIdsArg) 
         continue;
       }
       if (due >= todayStart && due < tomorrowStart) dueToday.push(item);
-      else if (due >= tomorrowStart && due < dayAfterStart) dueTomorrow.push(item);
+      else if (due >= tomorrowStart && due < dueSoonUntil) dueTomorrow.push(item);
     }
   }
 

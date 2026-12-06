@@ -108,8 +108,14 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   "things to finish first" note instead.
 - Class list: a class with no grade yet for the current quarter shows "—"
   there; its semester grade stands (and is what GO/NO-GO uses).
-- Due soon: outstanding (not yet graded) items due today / tomorrow. No due
-  time given = due at end of day. Missing items always stay in Missing.
+- Due soon: outstanding (not yet graded) items due from now through the end
+  of the second school day (Monday to Friday; today counts when it's a
+  weekday; `dueSoonEnd`): Mon–Thu, today and tomorrow; Friday, through
+  Monday; Saturday and Sunday, through Tuesday. Work due on a weekend day in
+  that span shows too. Only weekends are skipped (holidays aren't known
+  ahead). `dueToday` is today; `dueTomorrow` is the rest of the span,
+  labelled "Tomorrow" or the short weekday ("Tue"). No due time given = due
+  at end of day. Missing items always stay in Missing.
 - Overdue (😬, right after Missing): items past their due date AND time with no
   grade, no submission, no family mark and NOT Missing (nor excused or
   incomplete), due in the current grading period (quarter). Oldest first, one
