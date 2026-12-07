@@ -462,8 +462,7 @@
 .sgd .via { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-left: 5px; border-radius: 50%; box-sizing: border-box; background: #fff; border: 1px solid #cbd2db; color: #6b7280; font: 600 9.5px/1 system-ui, -apple-system, sans-serif; vertical-align: -3px; }
 .sgd .via-deltamath { font-size: 10px; }
 /* The normal arrow on hover (not the text cursor), and the letter can't be selected. */
-.sgd .via { cursor: default; user-select: none; -webkit-user-select: none; transition: background-color 0.12s, border-color 0.12s, color 0.12s; }
-/* A slight change on hover: there's a label, but nothing to click. */
-.sgd .via:hover { background: #f1f4f8; border-color: #aab4c1; color: #4b5563; }
+.sgd .via { cursor: default; user-select: none; -webkit-user-select: none; }
+/* No hover change: nothing to click. The title tooltip says what it is. */
 .sgd .via-slot { flex: 0 0 16px; display: inline-flex; justify-content: center; }
 .sgd .via-slot .via { margin-left: 0; }
