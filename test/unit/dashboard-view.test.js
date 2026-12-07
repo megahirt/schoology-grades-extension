@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { renderStudentBody, signedOutHtml, isSignedOutError, dueSoonWhen, tickDueSoon, letterFor, gradeTier, fullGradeText, daysAgoLabel } from '../../extension/src/dashboard-view.js';
 import { DEFAULT_SETTINGS } from '../../extension/src/rules.js';
-import { aheadLabel, dueDayLabel } from '../../extension/src/dashboard-format.js';
+import { aheadLabel, dueDayLabel, dueSoonByDay } from '../../extension/src/dashboard-format.js';
 
 // Made-up data only.
 const now = new Date();
@@ -748,5 +748,15 @@ describe('Tests & projects on the dashboard', () => {
 
   it('is hidden when nothing counts', () => {
     expect(body([item('w', 'Worksheet', 15)])).not.toContain('Tests &amp; projects');
+  });
+});
+
+describe('dueSoonByDay', () => {
+  it('reads a bare date as that local day', () => {
+    const list = [
+      { title: 'Tue bare', due: '2026-12-15', maxPoints: 100 },
+      { title: 'Mon evening', due: '2026-12-14T20:00:00', maxPoints: 10 },
+    ];
+    expect(dueSoonByDay(list).map((a) => a.title)).toEqual(['Mon evening', 'Tue bare']);
   });
 });

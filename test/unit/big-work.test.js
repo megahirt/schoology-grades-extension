@@ -27,6 +27,8 @@ describe('bigKind', () => {
       ['Final PRINTED essays', 'Homework'],
       ['Research paper', ''],
       ['Science Fair', 'Projects'],
+      ['Book Review Presentation', 'Projects'],
+      ['Book review essay', 'Homework'],
     ],
     null: [
       ['5.5 Lesson Check (on paper)', 'Lesson Checks'],

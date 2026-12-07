@@ -162,7 +162,7 @@ export function dueSoonOrder(list) {
 // Due soon past today spans several days (on a weekend, through Tuesday):
 // earliest day first, then dueSoonOrder within each day.
 export function dueSoonByDay(list) {
-  const day = (a) => { const d = new Date(a.due); return Number.isNaN(d.getTime()) ? Infinity : d.setHours(0, 0, 0, 0); };
+  const day = (a) => { const d = localDay(a.due); return d ? d.getTime() : Infinity; };
   const days = [...new Set(list.map(day))].sort((x, y) => x - y);
   return days.flatMap((d) => dueSoonOrder(list.filter((a) => day(a) === d)));
 }

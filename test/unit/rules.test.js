@@ -680,6 +680,21 @@ describe('Tests & projects', () => {
     expect(titles(s.testsAhead)).toEqual(['Unit 7 Test', 'S1 Exam']);
   });
 
+  it('shows semester exams that start the Monday after a Friday quarter end', () => {
+    const periods = [
+      { id: 'q2', title: 'Quarter 2', start: '2026-10-19T00:00:00', end: '2026-12-18T23:59:00' },
+      { id: 'e1', title: 'Exams', start: '2026-12-21T00:00:00', end: '2026-12-23T23:59:00' },
+    ];
+    const s = summarizeStudent(course([it_('Final Exam', 21)], periods), { ...DEFAULT_SETTINGS, now: at(16) });
+    expect(titles(s.testsAhead)).toEqual(['Final Exam']);
+  });
+
+  it('leaves out paper work already marked done or turned in', () => {
+    const list = [it_('Paper Test', 17, { noSubmissions: true }), it_('Paper Project', 17, { noSubmissions: true }), it_('Paper Quiz', 17, { noSubmissions: true })];
+    const s = summarizeStudent(course(list), { ...DEFAULT_SETTINGS, now }, ['Paper Project'], ['Paper Test']);
+    expect(titles(s.testsAhead)).toEqual(['Paper Quiz']);
+  });
+
   it('keeps a test due with no time on the quarter\'s last day', () => {
     const periods = [{ id: 'q2', title: 'Quarter 2', start: '2026-10-19T00:00:00', end: '2026-12-15T23:59:00' }];
     const list = [{ ...it_('Unit 7 Test', 15), due: '2026-12-15T23:59:00' }];

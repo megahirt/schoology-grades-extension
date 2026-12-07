@@ -221,7 +221,7 @@ export function currentPeriodStart(course, now) {
     .map((p) => Date.parse(p.start || ''))
     .filter((t) => !Number.isNaN(t) && t <= now.getTime())
     .sort((a, b) => b - a)[0];
-  const quarter = started(periods.filter((p) => !p.topLevel && !/^\s*(final\s+)?exam\b/i.test(p.title || '')));
+  const quarter = started(periods.filter((p) => !p.topLevel && !/^\s*(final\s+)?exams?\b/i.test(p.title || '')));
   if (quarter !== undefined) return new Date(quarter);
   const semester = started(periods.filter((p) => p.topLevel));
   return semester !== undefined ? new Date(semester) : null;
@@ -230,11 +230,12 @@ export function currentPeriodStart(course, now) {
 // The end of the quarter that holds now (a period nested under a semester,
 // not an exam), else of the semester that holds now. Null when no dated
 // period holds now. An exam period that starts right after the quarter
-// (by the next day) counts with it, so semester exams aren't cut off.
+// (within 4 days, so across a weekend) counts with it, so semester exams
+// aren't cut off.
 export function currentPeriodEnd(course, now) {
   const periods = (course && course.periods) || [];
   const t = now.getTime();
-  const isExam = (p) => /^\s*(final\s+)?exam\b/i.test(p.title || '');
+  const isExam = (p) => /^\s*(final\s+)?exams?\b/i.test(p.title || '');
   const holding = (list) => list
     .filter((p) => Date.parse(p.start || '') <= t && t <= Date.parse(p.end || ''))
     .map((p) => Date.parse(p.end))
@@ -243,7 +244,7 @@ export function currentPeriodEnd(course, now) {
   if (quarter !== undefined) {
     const DAY = 24 * 60 * 60 * 1000;
     const exams = periods.filter((p) => !p.topLevel && isExam(p))
-      .filter((p) => { const s = Date.parse(p.start || ''); return s > quarter - DAY && s <= quarter + DAY; })
+      .filter((p) => { const s = Date.parse(p.start || ''); return s > quarter - DAY && s <= quarter + 4 * DAY; })
       .map((p) => Date.parse(p.end || ''))
       .filter((e) => !Number.isNaN(e) && e > quarter);
     return new Date(Math.max(quarter, ...exams));
@@ -365,10 +366,12 @@ export function summarizeStudent(courses, settings, turnedInIdsArg, doneIdsArg) 
     const inAhead = (due) => due >= dueSoonUntil && due < aheadUntil && (!periodEnd || due <= periodEnd);
     // Unfinished work due after Due soon's span: tests, projects and test
     // reviews go to Tests & projects. Due soon items carry bigKind as a tag.
+    // Paper work reaches here even when marked done or turned in.
+    const markedOff = (item) => item.id !== undefined && item.id !== null && (done.has(String(item.id)) || turnedIn.has(String(item.id)));
     const dueSoonOrAhead = (item, due) => {
       if (due >= todayStart && due < tomorrowStart) dueToday.push(item);
       else if (due >= tomorrowStart && due < dueSoonUntil) dueTomorrow.push(item);
-      else if (item.bigKind && inAhead(due) && item.status !== 'excused') testsAhead.push(item);
+      else if (item.bigKind && inAhead(due) && item.status !== 'excused' && !markedOff(item)) testsAhead.push(item);
     };
     for (const a of course.assignments || []) {
       const item = { ...a, courseId: course.id, courseName: course.name, bigKind: bigKind(a.title, categoryTitle(a, course)) };

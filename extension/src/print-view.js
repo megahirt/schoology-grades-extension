@@ -164,7 +164,7 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
     ...dueSoonByDay(s.dueTomorrow).map((a) => ({ title: a.title, sub: [a.courseName, dueDayLabel(a.due, now), ptsText(a)].filter(Boolean).join(' · ') })),
   ];
   // Tests & projects: past Due soon, through next week, by due date.
-  const aheadDates = [...s.dueToday, ...s.dueTomorrow, ...s.testsAhead].map((a) => a.due);
+  const aheadDates = [...s.dueToday, ...s.dueTomorrow, ...(s.testsAhead || [])].map((a) => a.due);
   const ahead = (s.testsAhead || []).map((a) => ({ title: a.title, sub: [a.courseName, aheadLabel(a.due, aheadDates)].filter(Boolean).join(' · ') }));
 
   // Classes: every class with grade data; the quarter grade first when there

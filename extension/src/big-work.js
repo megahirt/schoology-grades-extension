@@ -27,7 +27,9 @@ export function bigKind(title, category = '') {
   const c = String(category || '');
   const titleTest = TEST_WORDS.test(t);
   const categoryTest = TEST_WORDS.test(c);
-  if (REVIEW.test(t)) return titleTest || categoryTest ? 'review' : null;
+  // A review needs a test to be for; else it's ordinary work, unless the
+  // title names a project ("Book Review Presentation").
+  if (REVIEW.test(t)) return titleTest || categoryTest ? 'review' : PROJECT_TITLE.test(t) ? 'project' : null;
   if (titleTest) return 'test';
   if (PROJECT_TITLE.test(t)) return 'project';
   if (categoryTest) return 'test';
