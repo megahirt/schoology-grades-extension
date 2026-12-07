@@ -161,6 +161,9 @@
 .sgd .chip { flex: 0 0 auto; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 3px 8px; }
 .sgd .chip.today { background: var(--unknown-bg); color: #7a4b00; }
 .sgd .chip.tomorrow { background: #e8eefc; color: #1e3a8a; }
+.sgd .chip.ahead { background: #eef2f7; color: #374151; }
+.sgd .big-tag { flex: 0 0 auto; align-self: center; font-size: 11px; font-weight: 600; line-height: 1.4; border-radius: 6px; padding: 0 6px; background: #ede9fe; color: #5b21b6; }
+.sgd .ahead-row { padding: 4px 0; min-height: 34px; gap: 8px; }
 .sgd .check-btn { flex: 0 0 auto; width: 32px; height: 32px; border: 1px solid #c5ccd5; border-radius: 50%; background: #fff; color: var(--ink-2); display: flex; align-items: center; justify-content: center; padding: 0; }
 .sgd .mail-btn:hover { color: #1d4ed8; border-color: #c7d4f5; background: #eef3fd; }
 .sgd .feedback-link { color: #4b5563; text-decoration: underline; text-underline-offset: 2px; }
@@ -459,8 +462,7 @@
 .sgd .via { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-left: 5px; border-radius: 50%; box-sizing: border-box; background: #fff; border: 1px solid #cbd2db; color: #6b7280; font: 600 9.5px/1 system-ui, -apple-system, sans-serif; vertical-align: -3px; }
 .sgd .via-deltamath { font-size: 10px; }
 /* The normal arrow on hover (not the text cursor), and the letter can't be selected. */
-.sgd .via { cursor: default; user-select: none; -webkit-user-select: none; transition: background-color 0.12s, border-color 0.12s, color 0.12s; }
-/* A slight change on hover: there's a label, but nothing to click. */
-.sgd .via:hover { background: #f1f4f8; border-color: #aab4c1; color: #4b5563; }
+.sgd .via { cursor: default; user-select: none; -webkit-user-select: none; }
+/* No hover change: nothing to click. The title tooltip says what it is. */
 .sgd .via-slot { flex: 0 0 16px; display: inline-flex; justify-content: center; }
 .sgd .via-slot .via { margin-left: 0; }

@@ -96,10 +96,11 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   Submitted work from an earlier period still waits on the teacher.
   Ungraded + not-Missing = in-between, OK, not counted. To Do overdue flags ignored.
 - "Hot off the press" section (every view, above Classes; `recentGrades`):
-  every graded item due in the past 7 days, newest due date first, one line
+  graded items due today or in the 4 school days before it (weekdays only),
+  newest due date first, at most the 10 newest, one line
   each: "Title  Class  N days ago  33/34 A+ 🔥 97%". The due date stands in
   for when it was graded. A school break (2+ weekdays with nothing due across
-  the family, plus the weekends next to it) doesn't count toward the 7 days,
+  the family, plus the weekends next to it) doesn't count toward the 4 days,
   up to 28 days back (`recentGradesFrom`, `familyDueDates`). The title is
   green at `doingWellPercent` or above; 🔥 follows an A or A+; a grade below
   the passing grade is red with 😮. Hovering a row shows its full title,
@@ -108,8 +109,33 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   "things to finish first" note instead.
 - Class list: a class with no grade yet for the current quarter shows "—"
   there; its semester grade stands (and is what GO/NO-GO uses).
-- Due soon: outstanding (not yet graded) items due today / tomorrow. No due
-  time given = due at end of day. Missing items always stay in Missing.
+- Due soon: outstanding (not yet graded) items due from now through the end
+  of the second school day (Monday to Friday; today counts when it's a
+  weekday; `dueSoonEnd`): Mon–Thu, today and tomorrow; Friday, through
+  Monday; Saturday and Sunday, through Tuesday. Work due on a weekend day in
+  that span shows too. Only weekends are skipped (holidays aren't known
+  ahead). `dueToday` is today; `dueTomorrow` is the rest of the span,
+  labelled "Tomorrow" or the short weekday ("Tue"). No due time given = due
+  at end of day. Missing items always stay in Missing.
+- Tests & projects (🗓️, right under Due soon; `testsAhead`): unfinished tests,
+  quizzes, projects and test reviews due after Due soon's span, up to the
+  Monday after next week (`testsAheadEnd`; weeks run Monday to Sunday, but
+  on a Sunday the coming week counts as this week) and never past the end of the
+  current quarter, counting the exam days right after it (`currentPeriodEnd`;
+  a class with no quarters stops at the semester's end; no cap when no dated
+  period holds today; work due at the period's last minute counts). What counts (`big-work.js` `bigKind`, from the title and the
+  grading category, whole words, any case): a test has test, quiz, exam or
+  midterm in the title or the category ("Assessments" alone doesn't count);
+  a project has project, presentation, speech, essay, report or "paper" (not
+  "on paper") in the title, or project/presentation in the category; a
+  review has review or "study guide" and a test word in the title or
+  category. Unfinished = not graded, submitted, marked, Missing, excused or
+  past due. Nothing is listed twice: items within Due soon stay there with a
+  small "test", "project" or "review" tag. Each line shows the short weekday
+  ("Thu"), with the date ("Thu, Dec 17") only when another day ahead in Due
+  soon or this section falls on the same weekday (`aheadLabel`). Ordered by
+  due date only (a review is not moved next to its test). Hidden when
+  empty. No effect on GO/NO-GO, the week bar, streaks or records.
 - Overdue (😬, right after Missing): items past their due date AND time with no
   grade, no submission, no family mark and NOT Missing (nor excused or
   incomplete), due in the current grading period (quarter). Oldest first, one
@@ -200,9 +226,20 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   badge wording above.
 - `summarizeStudent(courses, settings, turnedInIds?, doneIds?)` -> per-student summary (also `waiting`):
   `{ missingCount, missingItems, lowestClassGrade, lowClasses, dueToday,
-    dueTomorrow, doingWell, notSoGood, verdict }`. With
+    dueTomorrow, doingWell, notSoGood, testsAhead, verdict }`. Every item
+  carries `bigKind` ('test' | 'project' | 'review' | null). With
   `settings.hideOldOverdue` (off by default), `overdueItems` leaves out work
   due more than `OLD_OVERDUE_DAYS` (7) days ago.
+- `dueSoonEnd(now)` -> Date: local midnight after the second school day.
+- `testsAheadEnd(now)` -> Date: local midnight on the Monday after next week
+  (on a Sunday, the coming week is this week).
+- `currentPeriodEnd(course, now)` -> Date | null: the end of the quarter that
+  holds now, through an exam period starting the next day; else the end of
+  the semester that holds now; null when no dated period holds now.
+
+`extension/src/big-work.js` (pure JS):
+- `bigKind(title, category = '')` -> 'test' | 'project' | 'review' | null.
+- `categoryTitle(assignment, course)` -> the grading category's title, or ''.
 
 ## Real-vs-skip classifier
 

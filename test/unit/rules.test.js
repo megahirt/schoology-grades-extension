@@ -5,7 +5,7 @@
 // "NO-GO — Missing work + Low grades", otherwise "GO".
 
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_SETTINGS, computeVerdict, summarizeStudent, hasGradeData, assignmentPercent, isExtraCredit, isBonus, extraCreditPercent, extraCreditPoints, recentGradesFrom } from '../../extension/src/rules.js';
+import { DEFAULT_SETTINGS, computeVerdict, summarizeStudent, hasGradeData, assignmentPercent, isExtraCredit, isBonus, extraCreditPercent, extraCreditPoints, recentGradesFrom, dueSoonEnd, testsAheadEnd, currentPeriodEnd } from '../../extension/src/rules.js';
 
 describe('DEFAULT_SETTINGS', () => {
   it('uses the shipped defaults (75 / 2)', () => {
@@ -531,7 +531,7 @@ describe('Overdue limit setting', () => {
   });
 });
 
-describe('Hot off the press skips school breaks', () => {
+describe('Hot off the press: the past 4 school days, at most 10', () => {
   const day = (m, d, h = 12) => new Date(2026, m, d, h, 0);
   const ymd = (d) => [d.getMonth(), d.getDate()];
   // Something due every weekday from Oct 1, except the given days.
@@ -546,21 +546,25 @@ describe('Hot off the press skips school breaks', () => {
     return out;
   }
   const NOW = day(11, 2); // Wed Dec 2, 2026
-  it('a normal week: 7 days back', () => {
-    expect(ymd(recentGradesFrom(NOW, school(NOW)))).toEqual([10, 25]);
+  it('a normal week: the 4 school days before today', () => {
+    expect(ymd(recentGradesFrom(NOW, school(NOW)))).toEqual([10, 26]); // Thu, Fri, Mon, Tue
   });
-  it('Thanksgiving break (Wed to Sun off): starts the Friday before it', () => {
-    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 25], [10, 26], [10, 27]])))).toEqual([10, 20]);
+  it('a weekend does not count: on Monday, back to Tuesday', () => {
+    const mon = day(11, 7);
+    expect(ymd(recentGradesFrom(mon, school(mon)))).toEqual([11, 1]); // Tue, Wed, Thu, Fri
+  });
+  it('Thanksgiving break (Wed to Sun off): skipped', () => {
+    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 25], [10, 26], [10, 27]])))).toEqual([10, 23]); // Mon, Tue, then Mon, Tue
   });
   it('one quiet weekday is not a break', () => {
-    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 30]])))).toEqual([10, 25]);
+    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 30]])))).toEqual([10, 26]);
   });
   it('a long weekend (Friday and Monday off) is skipped whole', () => {
-    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 27], [10, 30]])))).toEqual([10, 21]);
+    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 27], [10, 30]])))).toEqual([10, 24]);
   });
-  it('during a break, shows the week before it', () => {
+  it('during a break, shows the last 4 school days before it', () => {
     const now = day(11, 23); // Wed Dec 23, winter break from Mon Dec 21
-    expect(ymd(recentGradesFrom(now, school(day(11, 18))))).toEqual([11, 12]); // the 7 days before the break: Dec 12 to 18
+    expect(ymd(recentGradesFrom(now, school(day(11, 18))))).toEqual([11, 15]); // Dec 15 to 18
   });
   it('never more than 28 days back: nothing from before summer', () => {
     expect(ymd(recentGradesFrom(NOW, []))).toEqual([10, 4]);
@@ -574,5 +578,149 @@ describe('Hot off the press skips school breaks', () => {
     expect(plain.recentGrades).toEqual([]);
     const brk = summarizeStudent(courses, { now: NOW.toISOString(), schoolDueDates: school(NOW, off) });
     expect(brk.recentGrades.map((a) => a.title)).toEqual(['Quiz on US Constitution']);
+  });
+  it('keeps only the 10 newest', () => {
+    // 12 grades, two a day from Thu Nov 26 to Tue Dec 1 (Sat/Sun too).
+    const days = [[10, 26], [10, 27], [10, 28], [10, 29], [10, 30], [11, 1]];
+    const assignments = days.flatMap(([m, d], i) => [0, 1].map((k) => ({ id: `g${i}${k}`, title: `G ${d}.${k}`, status: 'graded', score: 9, maxPoints: 10, due: day(m, d, 9 + k).toISOString() })));
+    const s = summarizeStudent([{ id: 'c', name: 'Math', grade: 90, assignments }], { now: NOW.toISOString(), schoolDueDates: school(NOW) });
+    expect(s.recentGrades).toHaveLength(10);
+    expect(s.recentGrades.map((a) => a.title)).not.toContain('G 26.0');
+    expect(s.recentGrades.map((a) => a.title)).not.toContain('G 26.1');
+    expect(s.recentGrades[0].title).toBe('G 1.1');
+  });
+});
+
+describe('Due soon covers two school days', () => {
+  const at = (d, h = 12, m = 0) => new Date(2026, 11, d, h, m); // December 2026: 7 Mon … 13 Sun
+  const local = (d, h, m) => {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `2026-12-${pad(d)}T${pad(h)}:${pad(m)}:00`;
+  };
+  const course = (items) => [{ id: 'c1', name: 'History', grade: 90, assignments: items.map(([id, d, h, m]) => ({ id, title: id, status: 'pending', score: null, maxPoints: 10, due: local(d, h, m) })) }];
+  const titles = (list) => list.map((a) => a.title);
+
+  it('ends after the second school day, counting today when it is a weekday', () => {
+    expect(dueSoonEnd(at(7))).toEqual(new Date(2026, 11, 9)); // Mon -> end of Tue
+    expect(dueSoonEnd(at(10))).toEqual(new Date(2026, 11, 12)); // Thu -> end of Fri
+    expect(dueSoonEnd(at(11))).toEqual(new Date(2026, 11, 15)); // Fri -> end of Mon
+    expect(dueSoonEnd(at(12))).toEqual(new Date(2026, 11, 16)); // Sat -> end of Tue
+    expect(dueSoonEnd(at(13, 23, 30))).toEqual(new Date(2026, 11, 16)); // late Sun -> end of Tue
+  });
+
+  it('on Sunday holds Monday and Tuesday, not Wednesday', () => {
+    const s = summarizeStudent(course([['Sun', 13, 18, 0], ['Mon', 14, 23, 59], ['Tue', 15, 23, 59], ['Wed', 16, 23, 59]]), { ...DEFAULT_SETTINGS, now: at(13) });
+    expect(titles(s.dueToday)).toEqual(['Sun']);
+    expect(titles(s.dueTomorrow)).toEqual(['Mon', 'Tue']);
+  });
+
+  it('on Friday holds the weekend and Monday, not Tuesday', () => {
+    const s = summarizeStudent(course([['Sat', 12, 12, 0], ['Mon', 14, 23, 59], ['Tue', 15, 23, 59]]), { ...DEFAULT_SETTINGS, now: at(11) });
+    expect(titles(s.dueToday)).toEqual([]);
+    expect(titles(s.dueTomorrow)).toEqual(['Sat', 'Mon']);
+  });
+
+  it('is empty on Sunday when nothing is due before Wednesday', () => {
+    const s = summarizeStudent(course([['Wed', 16, 9, 0]]), { ...DEFAULT_SETTINGS, now: at(13) });
+    expect(s.dueToday).toEqual([]);
+    expect(s.dueTomorrow).toEqual([]);
+  });
+});
+
+describe('Tests & projects', () => {
+  const at = (d, h = 12) => new Date(2026, 11, d, h, 0); // December 2026: 7 Mon … 13 Sun
+  const now = at(13);
+  const categories = [{ id: 'a', title: 'Assessments' }, { id: 'h', title: 'Homework' }];
+  const it_ = (title, d, extra = {}) => ({
+    id: title, title, status: 'pending', score: null, maxPoints: 10,
+    due: `2026-12-${String(d).padStart(2, '0')}T08:00:00`, categoryId: 'h', ...extra,
+  });
+  const base = () => [
+    it_('Unit 1b Test', 15),
+    it_('Persuasive Speech', 16, { categoryId: 'a' }),
+    it_('Unit 5 Test', 18),
+    it_('Ordinary worksheet', 17),
+    it_('Exam', 28),
+  ];
+  const course = (assignments, periods) => [{ id: 'c1', name: 'English', grade: 90, categories, periods, assignments }];
+  const titles = (list) => list.map((a) => a.title);
+
+  it('ends at the Monday after next week (on Sunday, the coming week is this week)', () => {
+    expect(testsAheadEnd(at(13))).toEqual(new Date(2026, 11, 28)); // Sunday starts the coming week
+    expect(testsAheadEnd(at(12))).toEqual(new Date(2026, 11, 21)); // Saturday still ends this one
+    expect(testsAheadEnd(at(9))).toEqual(new Date(2026, 11, 21));
+    expect(testsAheadEnd(at(14))).toEqual(new Date(2026, 11, 28));
+  });
+
+  it('lists tests and projects past Due soon, through next week', () => {
+    const s = summarizeStudent(course(base()), { ...DEFAULT_SETTINGS, now });
+    expect(titles(s.testsAhead)).toEqual(['Persuasive Speech', 'Unit 5 Test']);
+    expect(s.testsAhead.map((a) => a.bigKind)).toEqual(['project', 'test']);
+    expect(titles(s.dueTomorrow)).toEqual(['Unit 1b Test']);
+    expect(s.dueTomorrow[0].bigKind).toBe('test');
+    expect(s.verdict.verdict).toBe('GO');
+  });
+
+  it('stops at the end of the quarter', () => {
+    const periods = [{ id: 'q2', title: 'Q2', start: '2026-10-19T00:00:00', end: '2026-12-17T23:59:59' }];
+    const s = summarizeStudent(course(base(), periods), { ...DEFAULT_SETTINGS, now });
+    expect(titles(s.testsAhead)).toEqual(['Persuasive Speech']);
+    expect(currentPeriodEnd(course(base(), periods)[0], now)).toEqual(new Date('2026-12-17T23:59:59'));
+  });
+
+  it('shows the semester exam that comes right after the quarter', () => {
+    // Shaped like the parser's periods: ends at 23:59:00 local.
+    const periods = [
+      { id: 's1', title: 'Semester 1', topLevel: true, start: '2026-08-24T00:00:00', end: '2026-12-19T23:59:00' },
+      { id: 'q2', title: 'Quarter 2', start: '2026-10-19T00:00:00', end: '2026-12-15T23:59:00' },
+      { id: 'e1', title: 'Exam 1', start: '2026-12-16T00:00:00', end: '2026-12-18T23:59:00' },
+    ];
+    const list = [it_('S1 Exam', 17), { ...it_('Unit 7 Test', 15), due: '2026-12-15T23:59:00' }];
+    const s = summarizeStudent(course(list, periods), { ...DEFAULT_SETTINGS, now: at(9) });
+    expect(titles(s.testsAhead)).toEqual(['Unit 7 Test', 'S1 Exam']);
+  });
+
+  it('shows semester exams that start the Monday after a Friday quarter end', () => {
+    const periods = [
+      { id: 'q2', title: 'Quarter 2', start: '2026-10-19T00:00:00', end: '2026-12-18T23:59:00' },
+      { id: 'e1', title: 'Exams', start: '2026-12-21T00:00:00', end: '2026-12-23T23:59:00' },
+    ];
+    const s = summarizeStudent(course([it_('Final Exam', 21)], periods), { ...DEFAULT_SETTINGS, now: at(16) });
+    expect(titles(s.testsAhead)).toEqual(['Final Exam']);
+  });
+
+  it('leaves out paper work already marked done or turned in', () => {
+    const list = [it_('Paper Test', 17, { noSubmissions: true }), it_('Paper Project', 17, { noSubmissions: true }), it_('Paper Quiz', 17, { noSubmissions: true })];
+    const s = summarizeStudent(course(list), { ...DEFAULT_SETTINGS, now }, ['Paper Project'], ['Paper Test']);
+    expect(titles(s.testsAhead)).toEqual(['Paper Quiz']);
+  });
+
+  it('keeps a test due with no time on the quarter\'s last day', () => {
+    const periods = [{ id: 'q2', title: 'Quarter 2', start: '2026-10-19T00:00:00', end: '2026-12-15T23:59:00' }];
+    const list = [{ ...it_('Unit 7 Test', 15), due: '2026-12-15T23:59:00' }];
+    const s = summarizeStudent(course(list, periods), { ...DEFAULT_SETTINGS, now: at(9) });
+    expect(titles(s.testsAhead)).toEqual(['Unit 7 Test']);
+  });
+
+  it('has no quarter cap when the class lists no periods', () => {
+    expect(currentPeriodEnd(course(base())[0], now)).toBeNull();
+  });
+
+  it('leaves out finished, Missing and excused tests', () => {
+    const list = [
+      it_('Graded Test', 16, { status: 'graded', score: 9 }),
+      it_('Submitted Test', 16, { submitted: true }),
+      it_('Done Test', 16),
+      it_('Missing Test', 16, { status: 'missing' }),
+      it_('Excused Test', 16, { status: 'excused' }),
+      it_('Open Test', 16),
+    ];
+    const s = summarizeStudent(course(list), { ...DEFAULT_SETTINGS, now }, [], ['Done Test']);
+    expect(titles(s.testsAhead)).toEqual(['Open Test']);
+  });
+
+  it('keeps ordinary Due soon items untagged', () => {
+    const s = summarizeStudent(course([it_('Worksheet', 14)]), { ...DEFAULT_SETTINGS, now });
+    expect(s.dueTomorrow[0].bigKind).toBeNull();
   });
 });

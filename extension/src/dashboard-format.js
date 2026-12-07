@@ -75,6 +75,42 @@ export function shortDate(iso) {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+// Due soon's day: "Today", "Tomorrow", else the short weekday ("Tue"), by
+// local calendar day. A bare date ("2026-12-15") is that local day. No
+// readable date keeps the old "Tomorrow".
+export function dueDayLabel(due, now = Date.now()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(due || ''));
+  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(due || NaN);
+  if (Number.isNaN(d.getTime())) return 'Tomorrow';
+  const day = (t) => { const x = new Date(t); x.setHours(0, 0, 0, 0); return x.getTime(); };
+  const today = day(now);
+  const next = new Date(today);
+  next.setDate(next.getDate() + 1);
+  if (day(d) === today) return 'Today';
+  if (day(d) === next.getTime()) return 'Tomorrow';
+  return d.toLocaleDateString(undefined, { weekday: 'short' });
+}
+
+// Tests & projects' label: the short weekday ("Thu"), with the date
+// ("Thu, Dec 17") only when another day ahead falls on the same weekday.
+// `dates`: every due date ahead (Due soon's and Tests & projects').
+function localDay(due) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(due || ''));
+  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(due || NaN);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+export function aheadLabel(due, dates = []) {
+  const d = localDay(due);
+  if (!d) return '';
+  const twice = dates.map(localDay).some((x) => x && x.getDay() === d.getDay() && x.getTime() !== d.getTime());
+  return twice
+    ? d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+    : d.toLocaleDateString(undefined, { weekday: 'short' });
+}
+
 export function dueLabel(a) {
   if (a.due) {
     const s = shortDate(a.due);
@@ -121,6 +157,14 @@ export function byPointsDesc(list, get = (x) => x) {
 export function dueSoonOrder(list) {
   const pts = byPointsDesc(list);
   return [...pts.filter((a) => VIA[a.via]), ...pts.filter((a) => !VIA[a.via])];
+}
+
+// Due soon past today spans several days (on a weekend, through Tuesday):
+// earliest day first, then dueSoonOrder within each day.
+export function dueSoonByDay(list) {
+  const day = (a) => { const d = localDay(a.due); return d ? d.getTime() : Infinity; };
+  const days = [...new Set(list.map(day))].sort((x, y) => x - y);
+  return days.flatMap((d) => dueSoonOrder(list.filter((a) => day(a) === d)));
 }
 
 export function mostCommon(values) {

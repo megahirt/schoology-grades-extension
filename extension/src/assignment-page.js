@@ -48,6 +48,8 @@
 // Anything not recognized says nothing (takesSubmissions: null), and the
 // item stays Overdue: a wrong guess must never hide work that is due.
 
+import { dueSoonEnd } from './rules.js';
+
 // readAssignmentPage(html, url) -> { page, takesSubmissions, submitted, via }
 //   page              'classic' | 'new' | 'test' | 'tool' | null (not recognized)
 //   takesSubmissions  true | false | null (unknown)
@@ -138,17 +140,14 @@ export function needsPageCheck(a, now = Date.now()) {
   return !Number.isNaN(t) && t < now;
 }
 
-// Is this item due soon (still due today, or due tomorrow), with no grade
-// and nothing turned in? Its page says where it's turned in (the badge in
-// Due soon), and whether it can be at all.
+// Is this item due soon (still due, by the end of the second school day:
+// rules.js dueSoonEnd), with no grade and nothing turned in? Its page says
+// where it's turned in (the badge in Due soon), and whether it can be at all.
 export function dueSoonCheck(a, now = Date.now()) {
   if (!a || !a.url || !a.id || a.submitted === true) return false;
   if (a.status !== 'pending') return false;
   const t = Date.parse(a.due || '');
-  const end = new Date(now);
-  end.setHours(0, 0, 0, 0);
-  end.setDate(end.getDate() + 2);
-  return !Number.isNaN(t) && t >= now && t < end.getTime();
+  return !Number.isNaN(t) && t >= now && t < dueSoonEnd(now).getTime();
 }
 
 // Does this class's graded work almost never go in online? At least

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { renderStudentBody, signedOutHtml, isSignedOutError, dueSoonWhen, tickDueSoon, letterFor, gradeTier, fullGradeText, daysAgoLabel } from '../../extension/src/dashboard-view.js';
 import { DEFAULT_SETTINGS } from '../../extension/src/rules.js';
+import { aheadLabel, dueDayLabel, dueSoonByDay } from '../../extension/src/dashboard-format.js';
 
 // Made-up data only.
 const now = new Date();
@@ -651,5 +652,111 @@ describe('Submitted, not graded yet', () => {
     expect(waiting).toContain('Old Report');
     expect(waiting).toContain('<span class="compact-course">(Nov 18 · 20 pts)</span>');
     expect(waiting).not.toContain('Due Nov 18');
+  });
+});
+
+describe('Due soon names the day past tomorrow', () => {
+  const SUN = new Date(2026, 11, 13, 12, 0).getTime(); // Sun Dec 13, noon
+  const at = (day, h, m) => new Date(2026, 11, day, h, m).toISOString();
+  it('dueDayLabel: Today, Tomorrow, else the short weekday', () => {
+    expect(dueDayLabel(at(13, 18, 0), SUN)).toBe('Today');
+    expect(dueDayLabel(at(14, 23, 59), SUN)).toBe('Tomorrow');
+    expect(dueDayLabel(at(15, 23, 59), SUN)).toBe('Tue');
+    expect(dueDayLabel('2026-12-15', SUN)).toBe('Tue');
+    expect(dueDayLabel('', SUN)).toBe('Tomorrow');
+  });
+  it('dueSoonWhen on Sunday: Monday is Tomorrow, Tuesday is Tue', () => {
+    expect(dueSoonWhen({ due: at(14, 23, 59) }, 'tomorrow', SUN)).toBe('Tomorrow');
+    expect(dueSoonWhen({ due: at(15, 23, 59) }, 'tomorrow', SUN)).toBe('Tue');
+    expect(dueSoonWhen({ due: '2026-12-15' }, 'tomorrow', SUN)).toBe('Tue');
+  });
+  it('the dashboard shows Tuesday work on Sunday, chipped Tue', () => {
+    const cs = [{ id: 'c1', name: 'History', grade: 90, assignments: [{ id: 't1', title: 'Unit Test', status: 'pending', due: at(15, 23, 59) }] }];
+    const { html } = renderStudentBody({ studentName: 'Sam Rivera', courses: cs }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: false, now: SUN });
+    expect(html).toContain('Due soon · 1');
+    expect(html).toMatch(/<span class="chip tomorrow"[^>]*>Tue<\/span>/);
+  });
+});
+
+describe('Due soon keeps the days in order', () => {
+  it('on Sunday lists Monday work above Tuesday work, whatever the points', () => {
+    const SUN = new Date(2026, 11, 13, 12, 0).getTime();
+    const at = (day) => new Date(2026, 11, day, 23, 59).toISOString();
+    const cs = [{ id: 'c1', name: 'History', grade: 90, assignments: [
+      { id: 'big', title: 'Big Tuesday Test', status: 'pending', due: at(15), maxPoints: 100 },
+      { id: 'small', title: 'Small Monday Homework', status: 'pending', due: at(14), maxPoints: 5 },
+    ] }];
+    const { html } = renderStudentBody({ studentName: 'Sam Rivera', courses: cs }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: false, now: SUN });
+    expect(html.indexOf('Small Monday Homework')).toBeGreaterThan(-1);
+    expect(html.indexOf('Small Monday Homework')).toBeLessThan(html.indexOf('Big Tuesday Test'));
+  });
+});
+
+describe('Tests & projects on the dashboard', () => {
+  const WED = new Date(2026, 11, 9, 12, 0).getTime(); // Wed Dec 9, noon
+  const at = (day, h = 8) => new Date(2026, 11, day, h, 0).toISOString();
+  const categories = [{ id: 'a', title: 'Assessments' }, { id: 't', title: 'Tests' }];
+  const body = (assignments) => renderStudentBody(
+    { studentName: 'Sam Rivera', courses: [
+      { id: 'c1', name: 'Chemistry', grade: 90, categories, assignments: assignments.filter((a) => a.c !== 'c2') },
+      { id: 'c2', name: 'English', grade: 90, categories, assignments: assignments.filter((a) => a.c === 'c2') },
+    ] },
+    'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: false, now: WED },
+  ).html;
+  const item = (id, title, day, extra = {}) => ({ id, title, status: 'pending', maxPoints: 10, due: at(day), ...extra });
+
+  it('aheadLabel: just the weekday, with the date when that weekday comes twice', () => {
+    const full = (d) => new Date(2026, 11, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    expect(aheadLabel(at(11), [at(11), at(15)])).toBe('Fri');
+    expect(aheadLabel(at(15), [at(11), at(15)])).toBe('Tue');
+    expect(aheadLabel(at(15), [at(8), at(15)])).toBe(full(15)); // two Tuesdays ahead
+    expect(aheadLabel(at(15), [at(15), at(15, 14)])).toBe('Tue'); // same Tuesday
+    expect(aheadLabel(at(15))).toBe('Tue');
+  });
+
+  it('dates a test when Due soon already has that weekday', () => {
+    const html = body([item('w', 'Worksheet', 10), item('t', 'Unit 6 Test', 17), item('q', 'Unit 6 Quiz', 16)]);
+    const ahead = html.slice(html.indexOf('Tests &amp; projects'));
+    expect(ahead).toContain('>Wed</span>');
+    expect(ahead).toContain(`>${new Date(2026, 11, 17).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span>`);
+  });
+
+  it('lists what is past Due soon and tags the big work inside Due soon', () => {
+    const html = body([
+      item('t5', 'Unit 5 Test', 11),
+      item('r5', 'Unit 5 Test Review', 10),
+      item('sp', 'Persuasive Speech', 15, { c: 'c2', categoryId: 'a' }),
+    ]);
+    expect(html).toContain('Tests &amp; projects · 2');
+    const due = html.slice(html.indexOf('Due soon'), html.indexOf('Tests &amp; projects'));
+    expect(due).toContain('Unit 5 Test Review');
+    expect(due).toMatch(/<span class="big-tag review">review<\/span>/);
+    const ahead = html.slice(html.indexOf('Tests &amp; projects'));
+    expect(ahead.indexOf('Unit 5 Test<')).toBeGreaterThan(-1);
+    expect(ahead.indexOf('Unit 5 Test<')).toBeLessThan(ahead.indexOf('Persuasive Speech'));
+  });
+
+  it('lists by due date only, a review before its later test', () => {
+    const html = body([item('t', 'Unit 6 Test', 16), item('sp', 'Persuasive Speech', 15, { c: 'c2', categoryId: 'a' }), item('r', 'Unit 6 Test Review', 14)]);
+    const ahead = html.slice(html.indexOf('Tests &amp; projects'));
+    const at = (t) => ahead.indexOf(`>${t}<`);
+    expect(at('Unit 6 Test Review')).toBeGreaterThan(-1);
+    expect(at('Unit 6 Test Review')).toBeLessThan(at('Persuasive Speech'));
+    expect(at('Persuasive Speech')).toBeLessThan(at('Unit 6 Test'));
+    expect(ahead).not.toContain('prep');
+  });
+
+  it('is hidden when nothing counts', () => {
+    expect(body([item('w', 'Worksheet', 15)])).not.toContain('Tests &amp; projects');
+  });
+});
+
+describe('dueSoonByDay', () => {
+  it('reads a bare date as that local day', () => {
+    const list = [
+      { title: 'Tue bare', due: '2026-12-15', maxPoints: 100 },
+      { title: 'Mon evening', due: '2026-12-14T20:00:00', maxPoints: 10 },
+    ];
+    expect(dueSoonByDay(list).map((a) => a.title)).toEqual(['Mon evening', 'Tue bare']);
   });
 });

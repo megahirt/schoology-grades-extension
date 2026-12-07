@@ -7,7 +7,7 @@
 
 import appLogo from '../icons/icon128.png';
 import missingIcon from '../icons/schoology-missing.png';
-import { VIA, ICON, byPointsDesc, daysAgoLabel, dueLabel, dueSoonOrder, fullGradeText, gradeColumns, gradeText, gradeTier, initials, isPartial, pctText, ptsText, quarterDatesLine, shortDate, shortHead } from './dashboard-format.js';
+import { VIA, ICON, aheadLabel, byPointsDesc, daysAgoLabel, dueDayLabel, dueLabel, dueSoonByDay, dueSoonOrder, fullGradeText, gradeColumns, gradeText, gradeTier, initials, isPartial, pctText, ptsText, quarterDatesLine, shortDate, shortHead } from './dashboard-format.js';
 import { ICON_SCALE } from './holidays.js';
 import { WEEK_DONE, classHighScore, classWeek, dueThisWeek, isNewRecord, quarterChange, weekRange } from './rewards.js';
 import { cleanCourseNames } from './names.js';
@@ -25,6 +25,7 @@ export const SECTION_EMOJI = {
   missing: MISSING_IMG, // Schoology's Missing icon rather than an emoji
   overdue: '😬',
   due: '⌛',
+  tests: '🗓️',
   classes: '🏛️',
   notSoGood: '📉',
   doingWell: '🎉',
@@ -130,10 +131,11 @@ export function renderOverdue(full, uid, { marked = new Set(), now = Date.now() 
 }
 
 // Due soon's label: "45 min" when it's due within the hour, "3 hours"
-// within 6 hours, else "Today" or "Tomorrow". Hours and minutes need a due
-// time; work with only a due date keeps the day.
+// within 6 hours, else "Today", "Tomorrow" or the short weekday ("Tue": on a
+// weekend Due soon reaches Tuesday). Hours and minutes need a due time;
+// work with only a due date keeps the day.
 export function dueSoonWhen(a, day, now = Date.now()) {
-  const fallback = day === 'today' ? 'Today' : 'Tomorrow';
+  const fallback = day === 'today' ? 'Today' : dueDayLabel(a && a.due, now);
   if (!a || !a.due || !/T/.test(String(a.due))) return fallback;
   const left = Date.parse(a.due) - now;
   if (Number.isNaN(left) || left <= 0) return fallback;
@@ -171,7 +173,7 @@ export function renderDue(full, uid, { isParentView = false, marked = new Set(),
   const items = [
     // Within a day: online work first, then largest point value first.
     ...dueSoonOrder(full.dueToday).map((a) => ({ a, cls: 'today' })),
-    ...dueSoonOrder(full.dueTomorrow).map((a) => ({ a, cls: 'tomorrow' })),
+    ...dueSoonByDay(full.dueTomorrow).map((a) => ({ a, cls: 'tomorrow' })),
   ];
   if (!items.length) return '';
   let left = 0;
@@ -182,12 +184,35 @@ export function renderDue(full, uid, { isParentView = false, marked = new Set(),
     const soon = /min|hour/.test(when) ? ' soon' : '';
     const tip = [a.title, ptsText(a)].filter(Boolean).join(' · ');
     return `<div class="row due-row${isMarked ? ' marked' : ''}"${newAttr('due', [a.id ?? a.title])} title="${escapeHtml(tip)}">` +
-      `<div class="grow due-line">${titleLink(a, 'row-title due-title')}` +
+      `<div class="grow due-line">${titleLink(a, 'row-title due-title')}` + bigTag(a) +
       (a.courseName ? `<span class="due-class">${escapeHtml(a.courseName)}</span>` : '') + '</div>' +
       viaSlot(a) + `<span class="chip ${cls}${soon}"${timed(a) ? ` data-due="${escapeHtml(a.due)}" data-day="${cls}"` : ''}>${escapeHtml(when)}</span>` +
       (isParentView ? '' : markButton(a, uid, { marked: isMarked, act: 'done', verb: 'done' })) + '</div>';
   });
   return section(`Due soon · ${left}`, rows.join(''), SECTION_EMOJI.due);
+}
+
+// The small "test" / "project" / "review" tag on Due soon's big work.
+function bigTag(a) {
+  const kind = a && a.bigKind;
+  return kind === 'test' || kind === 'project' || kind === 'review' ? `<span class="big-tag ${kind}">${kind}</span>` : '';
+}
+
+// Tests & projects: tests, projects and test reviews due after Due soon's
+// span, through next week, by due date (summarizeStudent sorts them). One
+// line each like Due soon (no mark button). Hidden when empty.
+export function renderTestsAhead(full) {
+  if (!full) return '';
+  const dates = [...(full.dueToday || []), ...(full.dueTomorrow || []), ...(full.testsAhead || [])].map((a) => a.due);
+  const rows = (full.testsAhead || []).map((a) => {
+    const tip = [a.title, ptsText(a)].filter(Boolean).join(' · ');
+    return `<div class="row ahead-row" title="${escapeHtml(tip)}">` +
+      `<div class="grow due-line">${titleLink(a, 'row-title due-title')}` +
+      (a.courseName ? `<span class="due-class">${escapeHtml(a.courseName)}</span>` : '') + '</div>' +
+      `<span class="chip ahead">${escapeHtml(aheadLabel(a.due, dates))}</span></div>`;
+  });
+  if (!rows.length) return '';
+  return section(`Tests & projects · ${rows.length}`, rows.join(''), SECTION_EMOJI.tests);
 }
 
 // Classes: only real classes, i.e. ones with grade data. Sections with no
@@ -432,7 +457,7 @@ export function classBestHtml(course, settings) {
     `<span class="row-grade">${escapeHtml(gradeText(a, settings))}</span></div>`;
 }
 
-// Hot off the press: every grade from the past week (rules.js recentGrades),
+// Hot off the press: the newest grades from the past 4 school days, at most 10 (rules.js recentGrades),
 // newest first by due date (Schoology doesn't say when work was graded).
 // One line each: the title (green when doing well) and the class (each cut
 // short as needed, sharing the space evenly), how long ago it was due
@@ -705,6 +730,7 @@ export function renderStudentBody(d, uid, settings, marks, { isParentView, openC
     html += renderMissing(full, uid, { isParentView, marked });
     html += renderOverdue(full, uid, { marked, now });
     html += renderDue(full, uid, { isParentView, marked, now });
+    html += renderTestsAhead(full);
     html += renderHot(summary.recentGrades, settings, showGrades, now);
     html += renderClasses(courses, settings, showGrades, uid, openClass, { marks: own, summary, full, now, canMark });
     html += renderRecords(records, showGrades, now);
