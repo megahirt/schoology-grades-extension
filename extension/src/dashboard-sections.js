@@ -457,7 +457,7 @@ export function classBestHtml(course, settings) {
     `<span class="row-grade">${escapeHtml(gradeText(a, settings))}</span></div>`;
 }
 
-// Hot off the press: every grade from the past week (rules.js recentGrades),
+// Hot off the press: the newest grades from the past 4 school days, at most 10 (rules.js recentGrades),
 // newest first by due date (Schoology doesn't say when work was graded).
 // One line each: the title (green when doing well) and the class (each cut
 // short as needed, sharing the space evenly), how long ago it was due

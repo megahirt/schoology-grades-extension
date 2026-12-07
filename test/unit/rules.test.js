@@ -531,7 +531,7 @@ describe('Overdue limit setting', () => {
   });
 });
 
-describe('Hot off the press skips school breaks', () => {
+describe('Hot off the press: the past 4 school days, at most 10', () => {
   const day = (m, d, h = 12) => new Date(2026, m, d, h, 0);
   const ymd = (d) => [d.getMonth(), d.getDate()];
   // Something due every weekday from Oct 1, except the given days.
@@ -546,21 +546,25 @@ describe('Hot off the press skips school breaks', () => {
     return out;
   }
   const NOW = day(11, 2); // Wed Dec 2, 2026
-  it('a normal week: 7 days back', () => {
-    expect(ymd(recentGradesFrom(NOW, school(NOW)))).toEqual([10, 25]);
+  it('a normal week: the 4 school days before today', () => {
+    expect(ymd(recentGradesFrom(NOW, school(NOW)))).toEqual([10, 26]); // Thu, Fri, Mon, Tue
   });
-  it('Thanksgiving break (Wed to Sun off): starts the Friday before it', () => {
-    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 25], [10, 26], [10, 27]])))).toEqual([10, 20]);
+  it('a weekend does not count: on Monday, back to Tuesday', () => {
+    const mon = day(11, 7);
+    expect(ymd(recentGradesFrom(mon, school(mon)))).toEqual([11, 1]); // Tue, Wed, Thu, Fri
+  });
+  it('Thanksgiving break (Wed to Sun off): skipped', () => {
+    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 25], [10, 26], [10, 27]])))).toEqual([10, 23]); // Mon, Tue, then Mon, Tue
   });
   it('one quiet weekday is not a break', () => {
-    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 30]])))).toEqual([10, 25]);
+    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 30]])))).toEqual([10, 26]);
   });
   it('a long weekend (Friday and Monday off) is skipped whole', () => {
-    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 27], [10, 30]])))).toEqual([10, 21]);
+    expect(ymd(recentGradesFrom(NOW, school(NOW, [[10, 27], [10, 30]])))).toEqual([10, 24]);
   });
-  it('during a break, shows the week before it', () => {
+  it('during a break, shows the last 4 school days before it', () => {
     const now = day(11, 23); // Wed Dec 23, winter break from Mon Dec 21
-    expect(ymd(recentGradesFrom(now, school(day(11, 18))))).toEqual([11, 12]); // the 7 days before the break: Dec 12 to 18
+    expect(ymd(recentGradesFrom(now, school(day(11, 18))))).toEqual([11, 15]); // Dec 15 to 18
   });
   it('never more than 28 days back: nothing from before summer', () => {
     expect(ymd(recentGradesFrom(NOW, []))).toEqual([10, 4]);
@@ -574,6 +578,16 @@ describe('Hot off the press skips school breaks', () => {
     expect(plain.recentGrades).toEqual([]);
     const brk = summarizeStudent(courses, { now: NOW.toISOString(), schoolDueDates: school(NOW, off) });
     expect(brk.recentGrades.map((a) => a.title)).toEqual(['Quiz on US Constitution']);
+  });
+  it('keeps only the 10 newest', () => {
+    // 12 grades, two a day from Thu Nov 26 to Tue Dec 1 (Sat/Sun too).
+    const days = [[10, 26], [10, 27], [10, 28], [10, 29], [10, 30], [11, 1]];
+    const assignments = days.flatMap(([m, d], i) => [0, 1].map((k) => ({ id: `g${i}${k}`, title: `G ${d}.${k}`, status: 'graded', score: 9, maxPoints: 10, due: day(m, d, 9 + k).toISOString() })));
+    const s = summarizeStudent([{ id: 'c', name: 'Math', grade: 90, assignments }], { now: NOW.toISOString(), schoolDueDates: school(NOW) });
+    expect(s.recentGrades).toHaveLength(10);
+    expect(s.recentGrades.map((a) => a.title)).not.toContain('G 26.0');
+    expect(s.recentGrades.map((a) => a.title)).not.toContain('G 26.1');
+    expect(s.recentGrades[0].title).toBe('G 1.1');
   });
 });
 

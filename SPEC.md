@@ -96,10 +96,11 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   Submitted work from an earlier period still waits on the teacher.
   Ungraded + not-Missing = in-between, OK, not counted. To Do overdue flags ignored.
 - "Hot off the press" section (every view, above Classes; `recentGrades`):
-  every graded item due in the past 7 days, newest due date first, one line
+  graded items due today or in the 4 school days before it (weekdays only),
+  newest due date first, at most the 10 newest, one line
   each: "Title  Class  N days ago  33/34 A+ 🔥 97%". The due date stands in
   for when it was graded. A school break (2+ weekdays with nothing due across
-  the family, plus the weekends next to it) doesn't count toward the 7 days,
+  the family, plus the weekends next to it) doesn't count toward the 4 days,
   up to 28 days back (`recentGradesFrom`, `familyDueDates`). The title is
   green at `doingWellPercent` or above; 🔥 follows an A or A+; a grade below
   the passing grade is red with 😮. Hovering a row shows its full title,

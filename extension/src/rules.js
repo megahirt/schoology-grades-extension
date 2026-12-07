@@ -28,10 +28,12 @@ export const OLD_OVERDUE_DAYS = 7;
 const FIXED_SETTINGS = ['gradeVisibility', 'notSoGoodDays', 'doingWellDays', 'showGoNoGo'];
 // Family rules are set by parents; a student's dashboard uses the defaults.
 const PARENT_ONLY_SETTINGS = ['gradeThreshold', 'missingThreshold', 'overdueThreshold'];
-// Hot off the press: graded work from this many days back, not counting
-// school breaks, and never more than RECENT_GRADE_MAX_DAYS back.
-export const RECENT_GRADE_DAYS = 7;
+// Hot off the press: graded work from this many school days back (weekdays,
+// not counting school breaks), never more than RECENT_GRADE_MAX_DAYS back,
+// and at most RECENT_GRADE_MAX_ITEMS of the newest.
+export const RECENT_GRADE_DAYS = 4;
 export const RECENT_GRADE_MAX_DAYS = 28;
+export const RECENT_GRADE_MAX_ITEMS = 10;
 
 // School breaks, found from the due dates alone (no school calendar): two or
 // more weekdays in a row with nothing due in any class is a break, with the
@@ -39,9 +41,10 @@ export const RECENT_GRADE_MAX_DAYS = 28;
 // pooled across the family's children when the dashboard has them (a break
 // is the same for everyone at the school).
 // recentGradesFrom(now, dueDates) -> the start (local midnight) of Hot off
-// the press: RECENT_GRADE_DAYS days back, skipping break days, capped at
-// RECENT_GRADE_MAX_DAYS. Thanksgiving (Wed to Sun off) seen the next Wednesday:
-// the window starts the Friday before the break instead of on its first day.
+// the press: the RECENT_GRADE_DAYS school days before today (weekends and
+// break days don't count; today is included too), capped at
+// RECENT_GRADE_MAX_DAYS. Thanksgiving (Wed to Fri off) seen the next
+// Wednesday: Mon and Tue of this week, then Mon and Tue before the break.
 export function recentGradesFrom(now, dueDates = [], days = RECENT_GRADE_DAYS, maxDays = RECENT_GRADE_MAX_DAYS) {
   const today = startOfDay(now);
   const key = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -80,9 +83,15 @@ export function recentGradesFrom(now, dueDates = [], days = RECENT_GRADE_DAYS, m
   let back = 0;
   while (counted < days && back < maxDays) {
     back += 1;
-    if (!brk[back]) counted += 1;
+    if (isWeekday(dayAt(back)) && !brk[back]) counted += 1;
   }
   return dayAt(back);
+}
+
+// Newest due date first; no readable date goes last.
+function newestFirst(items) {
+  const t = (a) => { const v = Date.parse((a && a.due) || ''); return Number.isNaN(v) ? -Infinity : v; };
+  return [...items].sort((x, y) => t(y) - t(x));
 }
 
 // Every due date in all the family's dashboards ({ uid: { courses } }), to
@@ -293,9 +302,10 @@ function endOfDay(d) {
 // Every item carries bigKind ('test' | 'project' | 'review' | null,
 // big-work.js). testsAhead: unfinished tests, projects and test reviews due
 // after Due soon's span, before testsAheadEnd and the end of the quarter.
-// recentGrades: every graded item from the past RECENT_GRADE_DAYS days (by
-// the date shown on the row), skipping school breaks (recentGradesFrom),
-// plus undated ones below the threshold (as in notSoGood). The dashboard's
+// recentGrades: every graded item from the past RECENT_GRADE_DAYS school
+// days (by the date shown on the row), skipping weekends and school breaks
+// (recentGradesFrom), plus undated ones below the threshold (as in
+// notSoGood); newest first, at most RECENT_GRADE_MAX_ITEMS. The dashboard's
 // "Hot off the press" lists them. settings.schoolDueDates: the due dates of
 // all the family's children, to find breaks by (else this child's own).
 // waiting items carry waitingReason: 'submitted' (Schoology shows a
@@ -465,7 +475,7 @@ export function summarizeStudent(courses, settings, turnedInIdsArg, doneIdsArg) 
     dueTomorrow,
     doingWell,
     notSoGood,
-    recentGrades,
+    recentGrades: newestFirst(recentGrades).slice(0, RECENT_GRADE_MAX_ITEMS),
     waiting,
     testsAhead: testsAhead.sort((x, y) => new Date(x.due) - new Date(y.due)),
     verdict,

@@ -7,7 +7,7 @@
 //   - Missing, Overdue, Due soon and Tests & projects, leaving out what the
 //     student marked, each with an empty box to tick off with a pencil;
 //   - Classes, with grades only where the dashboard shows grades
-//     (Settings → who sees grades); Hot off the press (the past week's grades);
+//     (Settings → who sees grades); Hot off the press (the past 4 school days' grades, at most 10);
 //   - the GO/NO-GO verdict only for a parent with the badge turned on.
 
 import { summarizeStudent } from './rules.js';
@@ -189,7 +189,7 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
       `<th class="n">Missing</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`
     : '';
 
-  // Hot off the press: every grade from the past week, most recent first,
+  // Hot off the press: the past 4 school days' grades (at most 10), most recent first,
   // good grades' titles in green and the grade in full (🔥 after an A or
   // A+, 😮 after a low grade), as on the dashboard.
   const newest = (a) => { const t = Date.parse(a.due || ''); return Number.isNaN(t) ? -Infinity : t; };
