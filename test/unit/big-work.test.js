@@ -1,6 +1,6 @@
 // big-work.test.js — unit tests for extension/src/big-work.js (SPEC: Tests & projects).
 import { describe, it, expect } from 'vitest';
-import { bigKind, categoryTitle, orderAhead } from '../../extension/src/big-work.js';
+import { bigKind, categoryTitle } from '../../extension/src/big-work.js';
 
 describe('bigKind', () => {
   const cases = {
@@ -53,29 +53,5 @@ describe('categoryTitle', () => {
   it('is empty when there is none', () => {
     expect(categoryTitle({ categoryId: '9' }, { categories: [{ id: '7-12', title: 'Tests' }] })).toBe('');
     expect(categoryTitle({}, {})).toBe('');
-  });
-});
-
-describe('orderAhead', () => {
-  const item = (title, day, bigKindValue, courseId = 'c1') => ({
-    title, due: `2026-12-${String(day).padStart(2, '0')}T08:00:00`, courseId, bigKind: bigKindValue,
-  });
-  it('puts each review right under the next test in its class', () => {
-    const out = orderAhead([
-      item('Test B', 18, 'test'),
-      item('Review A', 14, 'review'),
-      item('Review B', 16, 'review'),
-      item('Test A', 15, 'test'),
-    ]);
-    expect(out.map((r) => r.a.title)).toEqual(['Test A', 'Review A', 'Test B', 'Review B']);
-    expect(out.map((r) => r.prep)).toEqual([false, true, false, true]);
-  });
-  it('leaves a review alone when its class has no test', () => {
-    const out = orderAhead([item('Test A', 15, 'test'), item('Review C', 14, 'review', 'c2')]);
-    expect(out.map((r) => [r.a.title, r.prep])).toEqual([['Review C', false], ['Test A', false]]);
-  });
-  it('leaves a review due after the only test alone', () => {
-    const out = orderAhead([item('Corrections review', 17, 'review'), item('Test A', 15, 'test')]);
-    expect(out.map((r) => [r.a.title, r.prep])).toEqual([['Test A', false], ['Corrections review', false]]);
   });
 });

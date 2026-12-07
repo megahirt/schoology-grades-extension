@@ -15,7 +15,6 @@ import { cleanCourseNames } from './names.js';
 import { escapeHtml } from './html.js';
 import { aheadLabel, fullGradeText, gradeTier, dueDayLabel, dueLabel, updatedLabel, ptsText, byPointsDesc, dueSoonByDay, dueSoonOrder, gradeColumns, isPartial } from './dashboard-format.js';
 import { visibleCourses, SECTION_EMOJI, ABOUT_URL } from './dashboard-sections.js';
-import { orderAhead } from './big-work.js';
 import appLogo from '../icons/icon128.png';
 
 // Letter paper, with 0.4 in margins, in CSS pixels (96 per inch).
@@ -164,9 +163,9 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
     ...dueSoonOrder(s.dueToday).map((a) => ({ title: a.title, sub: [a.courseName, 'Today', ptsText(a)].filter(Boolean).join(' · ') })),
     ...dueSoonByDay(s.dueTomorrow).map((a) => ({ title: a.title, sub: [a.courseName, dueDayLabel(a.due, now), ptsText(a)].filter(Boolean).join(' · ') })),
   ];
-  // Tests & projects: past Due soon, through next week; a review under its test.
+  // Tests & projects: past Due soon, through next week, by due date.
   const aheadDates = [...s.dueToday, ...s.dueTomorrow, ...s.testsAhead].map((a) => a.due);
-  const ahead = orderAhead(s.testsAhead).map(({ a, prep }) => ({ title: `${prep ? '↳ ' : ''}${a.title}`, sub: [a.courseName, aheadLabel(a.due, aheadDates)].filter(Boolean).join(' · ') }));
+  const ahead = (s.testsAhead || []).map((a) => ({ title: a.title, sub: [a.courseName, aheadLabel(a.due, aheadDates)].filter(Boolean).join(' · ') }));
 
   // Classes: every class with grade data; the quarter grade first when there
   // are quarters, then the semester or overall grade.

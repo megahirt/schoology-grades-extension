@@ -736,11 +736,14 @@ describe('Tests & projects on the dashboard', () => {
     expect(ahead.indexOf('Unit 5 Test<')).toBeLessThan(ahead.indexOf('Persuasive Speech'));
   });
 
-  it('puts a review right under its test, indented', () => {
-    const html = body([item('r', 'Unit 6 Test Review', 14), item('t', 'Unit 6 Test', 16)]);
+  it('lists by due date only, a review before its later test', () => {
+    const html = body([item('t', 'Unit 6 Test', 16), item('sp', 'Persuasive Speech', 15, { c: 'c2', categoryId: 'a' }), item('r', 'Unit 6 Test Review', 14)]);
     const ahead = html.slice(html.indexOf('Tests &amp; projects'));
-    expect(ahead.indexOf('Unit 6 Test<')).toBeLessThan(ahead.indexOf('Unit 6 Test Review'));
-    expect(ahead).toMatch(/class="row ahead-row prep"[^]*Unit 6 Test Review/);
+    const at = (t) => ahead.indexOf(`>${t}<`);
+    expect(at('Unit 6 Test Review')).toBeGreaterThan(-1);
+    expect(at('Unit 6 Test Review')).toBeLessThan(at('Persuasive Speech'));
+    expect(at('Persuasive Speech')).toBeLessThan(at('Unit 6 Test'));
+    expect(ahead).not.toContain('prep');
   });
 
   it('is hidden when nothing counts', () => {

@@ -13,7 +13,6 @@ import { WEEK_DONE, classHighScore, classWeek, dueThisWeek, isNewRecord, quarter
 import { cleanCourseNames } from './names.js';
 import { hasGradeData, isBonus, summarizeStudent } from './rules.js';
 import { escapeHtml, safeUrl } from './html.js';
-import { orderAhead } from './big-work.js';
 import { gradeHistory } from './grade-history.js';
 import { linePoints, renderGradeChart, smoothPath } from './grade-chart.js';
 
@@ -200,14 +199,14 @@ function bigTag(a) {
 }
 
 // Tests & projects: tests, projects and test reviews due after Due soon's
-// span, through next week. One line each like Due soon (no mark button); a
-// review sits indented under its test. Hidden when empty.
+// span, through next week, by due date (summarizeStudent sorts them). One
+// line each like Due soon (no mark button). Hidden when empty.
 export function renderTestsAhead(full) {
   if (!full) return '';
   const dates = [...(full.dueToday || []), ...(full.dueTomorrow || []), ...(full.testsAhead || [])].map((a) => a.due);
-  const rows = orderAhead(full.testsAhead).map(({ a, prep }) => {
+  const rows = (full.testsAhead || []).map((a) => {
     const tip = [a.title, ptsText(a)].filter(Boolean).join(' · ');
-    return `<div class="row ahead-row${prep ? ' prep' : ''}" title="${escapeHtml(tip)}">` +
+    return `<div class="row ahead-row" title="${escapeHtml(tip)}">` +
       `<div class="grow due-line">${titleLink(a, 'row-title due-title')}` +
       (a.courseName ? `<span class="due-class">${escapeHtml(a.courseName)}</span>` : '') + '</div>' +
       `<span class="chip ahead">${escapeHtml(aheadLabel(a.due, dates))}</span></div>`;

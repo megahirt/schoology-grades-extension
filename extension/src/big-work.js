@@ -34,31 +34,3 @@ export function bigKind(title, category = '') {
   if (PROJECT_CATEGORY.test(c)) return 'project';
   return null;
 }
-
-function dueTime(a) {
-  const t = Date.parse((a && a.due) || '');
-  return Number.isNaN(t) ? Infinity : t;
-}
-
-// Items by due date; a review moves right under the first test in the same
-// class due at or after it (prep: true), else keeps its place.
-export function orderAhead(items) {
-  const sorted = [...(items || [])].sort((x, y) => dueTime(x) - dueTime(y));
-  const under = new Map(); // test item -> reviews
-  const placed = new Set();
-  for (const r of sorted) {
-    if (r.bigKind !== 'review') continue;
-    const test = sorted.find((x) => x.bigKind === 'test' && x.courseId === r.courseId && dueTime(x) >= dueTime(r));
-    if (!test) continue;
-    if (!under.has(test)) under.set(test, []);
-    under.get(test).push(r);
-    placed.add(r);
-  }
-  const out = [];
-  for (const a of sorted) {
-    if (placed.has(a)) continue;
-    out.push({ a, prep: false });
-    for (const r of under.get(a) || []) out.push({ a: r, prep: true });
-  }
-  return out;
-}

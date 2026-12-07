@@ -54,7 +54,7 @@ grading category (`course.categories[].title`, matched by
   project, presentation, speech, essay or report, or "paper" not after "on"
   ("Research paper" counts, "Lesson Check (on paper)" doesn't).
 - **Review:** the title has review or "study guide" and is tied to a test (a
-  test word in the title or a test category). A review is shown as prep.
+  test word in the title or a test category).
 - Only unfinished work: not graded, not submitted, not marked turned in or
   done, not Missing, not past due.
 
@@ -68,8 +68,8 @@ presentation and the essays, and leaves out "Final PRINTED essays"'s false
 - One line each, like Due soon: title, class, and when: the short weekday
   ("Wed"), with the date ("Wed, Dec 16") only when two days ahead share
   that weekday (decided after the first build).
-- Order: by due date. A review sits indented right under its test when they
-  share a class and the review is due on or before the test.
+- Order: by due date only. (The first build moved a review right under its
+  test; that broke the date order, so it was dropped.)
 - Each review moves to Due soon on its own schedule, even if its test is
   further out.
 - Hidden when empty, like the other sections.

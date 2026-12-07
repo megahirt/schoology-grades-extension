@@ -164,8 +164,6 @@
 .sgd .chip.ahead { background: #eef2f7; color: #374151; }
 .sgd .big-tag { flex: 0 0 auto; align-self: center; font-size: 11px; font-weight: 600; line-height: 1.4; border-radius: 6px; padding: 0 6px; background: #ede9fe; color: #5b21b6; }
 .sgd .ahead-row { padding: 4px 0; min-height: 34px; gap: 8px; }
-.sgd .ahead-row.prep { padding-left: 16px; }
-.sgd .ahead-row.prep .due-title::before { content: "↳ "; color: var(--muted); }
 .sgd .check-btn { flex: 0 0 auto; width: 32px; height: 32px; border: 1px solid #c5ccd5; border-radius: 50%; background: #fff; color: var(--ink-2); display: flex; align-items: center; justify-content: center; padding: 0; }
 .sgd .mail-btn:hover { color: #1d4ed8; border-color: #c7d4f5; background: #eef3fd; }
 .sgd .feedback-link { color: #4b5563; text-decoration: underline; text-underline-offset: 2px; }

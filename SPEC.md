@@ -133,8 +133,7 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   small "test", "project" or "review" tag. Each line shows the short weekday
   ("Thu"), with the date ("Thu, Dec 17") only when another day ahead in Due
   soon or this section falls on the same weekday (`aheadLabel`). Ordered by
-  due date; a review sits
-  indented under the next test in its class (`orderAhead`). Hidden when
+  due date only (a review is not moved next to its test). Hidden when
   empty. No effect on GO/NO-GO, the week bar, streaks or records.
 - Overdue (😬, right after Missing): items past their due date AND time with no
   grade, no submission, no family mark and NOT Missing (nor excused or
@@ -240,8 +239,6 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
 `extension/src/big-work.js` (pure JS):
 - `bigKind(title, category = '')` -> 'test' | 'project' | 'review' | null.
 - `categoryTitle(assignment, course)` -> the grading category's title, or ''.
-- `orderAhead(items)` -> `[{ a, prep }]`: by due date, each review moved right
-  under the next test in its class (`prep: true`).
 
 ## Real-vs-skip classifier
 
