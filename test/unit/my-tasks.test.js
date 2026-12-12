@@ -1,0 +1,68 @@
+// my-tasks.test.js — a student's own repeating tasks (src/my-tasks.js).
+import { describe, it, expect } from 'vitest';
+import { normalizeTask, occurrences, withMyTasks, repeatLabel, SCHOOL_DAYS } from '../../extension/src/my-tasks.js';
+
+const at = (d, h = 12, m = 0) => new Date(2026, 11, d, h, m); // December 2026: 7 Mon … 13 Sun
+
+describe('normalizeTask', () => {
+  it('keeps a name, the days, an optional time and end date', () => {
+    expect(normalizeTask({ name: '  Band practice ', days: [1, 3, 5], time: '18:30', until: '2027-01-31' }, 'id1'))
+      .toEqual({ id: 'id1', name: 'Band practice', days: [1, 3, 5], time: '18:30', until: '2027-01-31' });
+  });
+  it('sorts and de-duplicates days, and drops a bad time or date', () => {
+    expect(normalizeTask({ name: 'Vocab', days: [5, 1, 1, 9], time: '7pm', until: 'soon' }, 'x'))
+      .toEqual({ id: 'x', name: 'Vocab', days: [1, 5] });
+  });
+  it('refuses a task with no name or no days', () => {
+    expect(normalizeTask({ name: ' ', days: [1] }, 'a')).toBeNull();
+    expect(normalizeTask({ name: 'Read', days: [] }, 'a')).toBeNull();
+  });
+  it('cuts a long name', () => {
+    expect(normalizeTask({ name: 'x'.repeat(200), days: [1] }, 'a').name).toHaveLength(60);
+  });
+});
+
+describe('occurrences', () => {
+  const band = { id: 'b', name: 'Band practice', days: [1, 3, 5], time: '18:30' };
+  const vocab = { id: 'v', name: 'Spanish vocab', days: SCHOOL_DAYS };
+  it('lists each day from today up to the end, on the task\'s days', () => {
+    // Wed Dec 9 noon, through the end of Thu (Due soon's span).
+    const out = occurrences([band, vocab], at(9), at(11, 0));
+    expect(out.map((o) => [o.title, o.due])).toEqual([
+      ['Band practice', '2026-12-09T18:30:00'],
+      ['Spanish vocab', '2026-12-09T23:59:00'],
+      ['Spanish vocab', '2026-12-10T23:59:00'],
+    ]);
+    expect(out[0]).toMatchObject({ id: 'mine:b:2026-12-09', mine: true, status: 'pending' });
+  });
+  it('stops after the end date', () => {
+    expect(occurrences([{ ...vocab, until: '2026-12-09' }], at(9), at(11, 0)).map((o) => o.due)).toEqual(['2026-12-09T23:59:00']);
+  });
+  it('none on a weekend for school days only', () => {
+    expect(occurrences([vocab], at(12), at(13, 23))).toEqual([]);
+  });
+});
+
+describe('withMyTasks', () => {
+  it('adds each task once, on its next day: today\'s to dueToday, a later one to dueTomorrow', () => {
+    const full = { dueToday: [{ id: 1, title: 'Worksheet' }], dueTomorrow: [] };
+    const tasks = [{ id: 'v', name: 'Vocab', days: SCHOOL_DAYS }, { id: 'b', name: 'Band', days: [4] }];
+    const out = withMyTasks(full, tasks, at(9), at(11, 0));
+    expect(out.dueToday.map((a) => a.title)).toEqual(['Worksheet', 'Vocab']);
+    expect(out.dueTomorrow.map((a) => [a.title, a.due])).toEqual([['Band', '2026-12-10T23:59:00']]);
+    expect(full.dueToday).toHaveLength(1);
+  });
+  it('is the same summary with no tasks', () => {
+    const full = { dueToday: [], dueTomorrow: [] };
+    expect(withMyTasks(full, [], at(9))).toBe(full);
+  });
+});
+
+describe('repeatLabel', () => {
+  it('names the common repeats, else the days', () => {
+    expect(repeatLabel({ days: [1, 2, 3, 4, 5] })).toBe('School days');
+    expect(repeatLabel({ days: [0, 1, 2, 3, 4, 5, 6] })).toBe('Every day');
+    expect(repeatLabel({ days: [1, 3, 5], time: '18:30' })).toBe('Mon, Wed, Fri · 6:30 PM');
+    expect(repeatLabel({ days: [6], until: '2027-01-31' })).toBe('Sat · until Jan 31');
+  });
+});

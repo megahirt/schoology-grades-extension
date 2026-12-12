@@ -5,7 +5,8 @@
 
 import browser from 'webextension-polyfill';
 import { DEFAULT_SETTINGS, hasGradeData } from '../src/rules.js';
-import { getSettings, setSettings, getDashboards, getAccount, getLiveTest, setSite, changedFor } from '../src/storage.js';
+import { getSettings, setSettings, getDashboards, getAccount, getLiveTest, setSite, changedFor, getMyTasks, setMyTasks } from '../src/storage.js';
+import { normalizeTask, repeatLabel } from '../src/my-tasks.js';
 import { loadDemo, initials, feedbackHref, ABOUT_URL, REAL_SCHOOLOGY, MOCK_SCHOOLOGY } from '../src/dashboard-view.js';
 import { holidayFor } from '../src/holidays.js';
 import { escapeHtml } from '../src/html.js';
@@ -108,6 +109,11 @@ async function renderAccount() {
   const isParent = account ? account.type === 'parent' : uids.length > 0 && !(uids.length === 1 && uids[0] === 'self');
   $('rules').hidden = !isParent;
   $('rules-link').hidden = !isParent;
+  // My own tasks are a student's (my-tasks.js).
+  const isStudent = Boolean(account && account.type === 'student');
+  $('my-tasks').hidden = !isStudent;
+  $('my-tasks-link').hidden = !isStudent;
+  if (isStudent) renderMyTasks();
   const known = account && (account.type === 'parent' || account.type === 'student');
   $('account-status').classList.toggle('ok', Boolean(known));
   $('account-title').textContent = !account
@@ -235,6 +241,43 @@ function setupDev() {
   });
 }
 
+// --- My own tasks (students) -------------------------------------------------------
+
+async function renderMyTasks() {
+  const tasks = (await getMyTasks()) || [];
+  // eslint-disable-next-line no-unsanitized/property -- task names go through escapeHtml
+  $('task-list').innerHTML = tasks.length
+    ? tasks.map((t) => `<li><div class="grow"><div class="strong">${escapeHtml(t.name)}</div><div class="muted">${escapeHtml(repeatLabel(t))}</div></div>` +
+      `<button type="button" class="btn small" data-remove="${escapeHtml(t.id)}">Remove</button></li>`).join('')
+    : '<li class="empty">No tasks yet. Add one below.</li>';
+}
+
+function setupMyTasks() {
+  const days = [...document.querySelectorAll('#task-form .days button')];
+  for (const b of days) b.addEventListener('click', () => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')));
+  $('task-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const task = normalizeTask({
+      name: $('task-name').value,
+      days: days.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => Number(b.dataset.day)),
+      time: $('task-time').value,
+      until: $('task-until').value,
+    }, `t${Date.now().toString(36)}`);
+    if (!task) { $('task-name').focus(); return; }
+    await setMyTasks([...((await getMyTasks()) || []), task]);
+    $('task-name').value = '';
+    $('task-time').value = '';
+    $('task-until').value = '';
+    renderMyTasks();
+  });
+  $('task-list').addEventListener('click', async (e) => {
+    const id = e.target.closest('[data-remove]')?.dataset.remove;
+    if (!id) return;
+    await setMyTasks(((await getMyTasks()) || []).filter((t) => t.id !== id));
+    renderMyTasks();
+  });
+}
+
 // --- Menu highlight ---------------------------------------------------------------
 
 function setupMenu() {
@@ -281,9 +324,12 @@ async function init() {
   $('feedback-link').href = feedbackHref(browser);
   $('version').textContent = `Version ${browser.runtime.getManifest().version}`;
   setupDev();
+  setupMyTasks();
   setupMenu();
   await renderAccount();
   await renderDataState();
+  // Opened at a section shown only once the account is known (e.g. #my-tasks).
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   requestAnimationFrame(() => document.body.classList.add('ready'));
   // Keep the account box and class list current if a refresh finishes.
   browser.storage.onChanged.addListener((changes, area) => {

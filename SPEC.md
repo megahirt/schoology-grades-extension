@@ -162,6 +162,15 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
     here until graded, even after its due date. If the teacher marks it
     Missing it counts as Missing again (a "done" mark never hides Missing).
   Stored as `turnedIn` and `markedDone`: `{ [studentUid]: [assignmentId] }`.
+- A student's own tasks (`src/my-tasks.js`, settings page "My own tasks",
+  students only): things Schoology doesn't track (band practice, vocabulary
+  review), each on chosen days of the week, with an optional time and end
+  date. Each shows in Due soon once, on its next day in Due soon's span,
+  tagged "mine", and is marked done like other work (id
+  `mine:<task>:<date>`). A missed day just goes away: never Missing or
+  Overdue, and never part of GO/NO-GO, the week's bar, records or a parent's
+  view. Due soon ends with "+ Add your own task" (opens the settings page at
+  `#my-tasks`).
 - Refresh: one at a time (`startRefresh` in background.js; a second request
   joins the running one; gives up after 2 minutes). Progress is stored as
   `refreshState` `{ running, startedAt, done, total, label, finishedAt, ok,
@@ -338,6 +347,7 @@ User keys (one person's account on one site):
 - `dailyLog` — one entry a day (daily-log.js), for streaks and records.
 - `turnedIn` — `{ [studentUid]: [assignmentId, ...] }` marked turned in.
 - `markedDone` — `{ [studentUid]: [assignmentId, ...] }` (Due soon) marked done.
+- `myTasks` — a student's own repeating tasks (`src/my-tasks.js`): `[{ id, name, days: [0-6], time?: 'HH:MM', until?: 'YYYY-MM-DD' }]`. Per signed-in student.
 - `classAdmins` — `{ [courseId]: { uids, at } }`, each class's admins, kept a
   month (Email the teacher).
 - `classTeacher` — `{ [courseId]: uid }`, the teacher last emailed per class.

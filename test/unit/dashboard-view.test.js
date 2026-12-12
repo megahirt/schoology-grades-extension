@@ -760,3 +760,28 @@ describe('dueSoonByDay', () => {
     expect(dueSoonByDay(list).map((a) => a.title)).toEqual(['Mon evening', 'Tue bare']);
   });
 });
+
+describe('a student\'s own tasks in Due soon', () => {
+  const WED = new Date(2026, 11, 9, 12, 0).getTime();
+  const tasks = [{ id: 'b', name: 'Band practice', days: [1, 3, 5], time: '18:30' }, { id: 'v', name: 'Spanish vocab', days: [1, 2, 3, 4, 5] }];
+  const render = (isParentView, done = []) => renderStudentBody({ studentName: 'Sam Rivera', courses: [] }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done },
+    { isParentView, now: WED, myTasks: tasks }).html;
+
+  it('shows each on its days, tagged "mine", with a mark button', () => {
+    const html = render(false);
+    expect(html).toContain('Due soon · 2'); // once each, on its next day
+    expect(html).toMatch(/Band practice<\/span><span class="big-tag mine">mine<\/span>/);
+    expect(html).toContain('data-aid="mine:b:2026-12-09"');
+    expect(html).toContain('data-act="my-tasks"');
+  });
+
+  it('checks off like other work', () => {
+    const html = render(false, ['mine:v:2026-12-09']);
+    expect(html).toContain('Due soon · 1');
+    expect(html).toMatch(/class="row due-row marked"[^>]*title="Spanish vocab"/);
+  });
+
+  it('never shows in a parent\'s view', () => {
+    expect(render(true)).not.toContain('Band practice');
+  });
+});

@@ -11,7 +11,8 @@ import { VIA, ICON, aheadLabel, byPointsDesc, daysAgoLabel, dueDayLabel, dueLabe
 import { ICON_SCALE } from './holidays.js';
 import { WEEK_DONE, classHighScore, classWeek, dueThisWeek, isNewRecord, quarterChange, weekRange } from './rewards.js';
 import { cleanCourseNames } from './names.js';
-import { hasGradeData, isBonus, summarizeStudent } from './rules.js';
+import { dueSoonEnd, hasGradeData, isBonus, summarizeStudent } from './rules.js';
+import { withMyTasks } from './my-tasks.js';
 import { escapeHtml, safeUrl } from './html.js';
 import { gradeHistory } from './grade-history.js';
 import { linePoints, renderGradeChart, smoothPath } from './grade-chart.js';
@@ -189,11 +190,15 @@ export function renderDue(full, uid, { isParentView = false, marked = new Set(),
       viaSlot(a) + `<span class="chip ${cls}${soon}"${timed(a) ? ` data-due="${escapeHtml(a.due)}" data-day="${cls}"` : ''}>${escapeHtml(when)}</span>` +
       (isParentView ? '' : markButton(a, uid, { marked: isMarked, act: 'done', verb: 'done' })) + '</div>';
   });
-  return section(`Due soon · ${left}`, rows.join(''), SECTION_EMOJI.due);
+  // A student can add their own repeating tasks (settings page, my-tasks.js).
+  const add = isParentView ? '' : '<div class="mine-add"><button type="button" class="link-btn" data-act="my-tasks">＋ Add your own task</button></div>';
+  return section(`Due soon · ${left}`, rows.join('') + add, SECTION_EMOJI.due);
 }
 
-// The small "test" / "project" / "review" tag on Due soon's big work.
+// The small "test" / "project" / "review" tag on Due soon's big work, and
+// "mine" on a student's own task (my-tasks.js).
 function bigTag(a) {
+  if (a && a.mine) return '<span class="big-tag mine">mine</span>';
   const kind = a && a.bigKind;
   return kind === 'test' || kind === 'project' || kind === 'review' ? `<span class="big-tag ${kind}">${kind}</span>` : '';
 }
@@ -641,7 +646,7 @@ export function avatarHtml(d) {
 }
 
 // One child's (or the student's own) dashboard body.
-export function renderStudentBody(d, uid, settings, marks, { isParentView, openClass = null, records = null, now = Date.now() }) {
+export function renderStudentBody(d, uid, settings, marks, { isParentView, openClass = null, records = null, now = Date.now(), myTasks = [] }) {
   // Tidy class names ("07 English" -> "English") for everything below.
   const courses = cleanCourseNames(d.courses || []);
   // Marks are a student's own, with one exception: a parent can mark Overdue
@@ -729,7 +734,9 @@ export function renderStudentBody(d, uid, settings, marks, { isParentView, openC
   if (!failed) {
     html += renderMissing(full, uid, { isParentView, marked });
     html += renderOverdue(full, uid, { marked, now });
-    html += renderDue(full, uid, { isParentView, marked, now });
+    // A student's own tasks join Due soon only (my-tasks.js): never the verdict, bar or records.
+    const dueFull = isParentView ? full : withMyTasks(full, myTasks, now, dueSoonEnd(now));
+    html += renderDue(dueFull, uid, { isParentView, marked, now });
     html += renderTestsAhead(full);
     html += renderHot(summary.recentGrades, settings, showGrades, now);
     html += renderClasses(courses, settings, showGrades, uid, openClass, { marks: own, summary, full, now, canMark });
