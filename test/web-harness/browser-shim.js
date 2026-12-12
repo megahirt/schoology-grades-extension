@@ -68,6 +68,25 @@ async function deliver(listeners, message, sender) {
   return undefined;
 }
 
+// storage.session for the web build: get/set over this tab's sessionStorage.
+function sessionArea() {
+  const store = globalThis.sessionStorage;
+  const key = (k) => `${PREFIX}session:${k}`;
+  return {
+    async get(keys) {
+      const out = {};
+      for (const k of [].concat(keys)) {
+        const v = store && store.getItem(key(k));
+        if (v !== null && v !== undefined) out[k] = JSON.parse(v);
+      }
+      return out;
+    },
+    async set(items) {
+      for (const [k, v] of Object.entries(items)) if (store) store.setItem(key(k), JSON.stringify(v));
+    },
+  };
+}
+
 export function createBrowserShim({ role, bus, storage, manifest, location, open, close = () => {} }) {
   const other = role === 'background' ? 'page' : 'background';
   const sender = () => ({ tab: { id: 1, index: 0, url: location.href } });
@@ -128,7 +147,9 @@ export function createBrowserShim({ role, bus, storage, manifest, location, open
   };
 
   return {
-    storage: { local, onChanged: event(bus.storageListeners) },
+    // storage.session: kept for one browser session; here, this tab's
+    // sessionStorage (it lasts across reloads, as a browser session does).
+    storage: { local, session: sessionArea(), onChanged: event(bus.storageListeners) },
     runtime: {
       sendMessage: (message) => deliver(bus.listeners[other], message, sender()),
       onMessage: event(bus.listeners[role]),

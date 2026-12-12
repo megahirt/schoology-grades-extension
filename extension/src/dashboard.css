@@ -225,7 +225,8 @@
 .sgd .hot-tip span { display: block; color: #cbd2d9; }
 .sgd .hot-grade { flex: 0 0 auto; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.sgd .class { display: flex; flex-direction: column; gap: 5px; }
+.sgd .class { display: flex; flex-direction: column; gap: 5px; border-left: 4px solid var(--bar, transparent); border-radius: 3px; padding-left: 8px; }
+.sgd .class-icon { flex: 0 0 auto; font-size: 14px; line-height: 1; }
 .sgd .class-head { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
 /* Class name and bar open the grade chart. */
 .sgd .class-toggle { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: none; background: none; color: var(--ink); font-size: 14px; text-align: left; }
@@ -413,7 +414,8 @@
    clear where it ends and the next class starts. The negative margins keep
    its text exactly where it was when closed: sideways 2px border + 10px
    padding, and on top -6px + 2px + 4px, so the clicked row doesn't move. */
-.sgd .class.open { border: 2px solid var(--ink-2); border-radius: 12px; padding: 4px 10px 8px; margin: -6px -12px 4px; }
+/* Open: outlined, its color bar still on the left, where it was. */
+.sgd .class.open { border: 2px solid var(--ink-2); border-left: 4px solid var(--bar, var(--ink-2)); border-radius: 12px; padding: 4px 10px 8px 8px; margin: -6px -12px 4px 0; }
 .sgd .icon-btn.done { color: var(--go); border-color: #b9dcc5; background: var(--go-bg); }
 /* The copy drawn for a screenshot: no scrolling, full height. */
 .sgd.sgd-shot { height: auto; max-height: none; overflow: visible; }
@@ -469,3 +471,24 @@
 /* No hover change: nothing to click. The title tooltip says what it is. */
 .sgd .via-slot { flex: 0 0 16px; display: inline-flex; justify-content: center; }
 .sgd .via-slot .via { margin-left: 0; }
+
+/* The small calendar above Classes (renderMiniCalendar): a month, a dot
+   per item in its class's color; ‹ › flip the month. Nothing to hover. */
+.sgd .mini-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sgd .mini-month { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.sgd .mini-cal { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+.sgd .mini-dow { text-align: center; font-size: 11px; font-weight: 600; color: var(--muted); }
+.sgd .mini-day { min-height: 34px; padding: 4px 2px; border-radius: 6px; background: #f6f7f9; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.sgd .mini-day.other { opacity: 0.45; }
+.sgd .mini-day.today { background: #fff; box-shadow: inset 0 0 0 2px #2563eb; }
+.sgd .mini-num { font-size: 11px; line-height: 1; color: var(--ink-2); }
+.sgd .mini-day.today .mini-num { font-weight: 700; color: #1d4ed8; }
+.sgd .mini-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.sgd .mini-dot { width: 7px; height: 7px; border-radius: 50%; }
+.sgd .mini-more { font-size: 9px; line-height: 7px; color: var(--muted); }
+.sgd .mini-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sgd .mini-day { position: relative; }
+.sgd .mini-nav { display: flex; align-items: center; gap: 6px; }
+.sgd .mini-nav .mini-flip { width: 32px; padding: 0; font-size: 16px; font-weight: 700; }
+.sgd .btn.mini-open { background: #eef0f3; border-color: #d3d7dc; color: var(--ink); font-weight: 700; }
+.sgd .btn.mini-open:hover { background: #e3e6ea; }

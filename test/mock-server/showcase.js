@@ -10,6 +10,8 @@
 //                                  two classes up since Q1, lots of good work)
 //                    Jamie Rivera (grade 7, 8 classes, NO-GO: 3 Missing and
 //                                  Math below the passing line)
+//                    Both have work spread over the whole month (`extra`),
+//                    so the calendar is full: tests, quizzes, projects.
 //   student persona: Sam Rivera, with exactly the data the parent sees.
 //
 // Each class lists a teacher, and some also list Mr. Ortiz (a department
@@ -199,6 +201,47 @@ export function buildShowcase(now = Date.now(), { kids = 2 } = {}) {
       { id: '5009', title: 'House Group 1: Section 1', courseGrade: null, periods: [] },
     ],
   };
+
+  // More work across the month, for a full calendar: graded and turned-in
+  // work 8+ days back, and work 6 to 30 days ahead (tests, quizzes,
+  // projects, homework). Kept out of the days around today, so Due soon and
+  // Hot off the press show what they did before.
+  const T = 'assessment';
+  // `at`, on a school day: a weekend moves back to Friday for past work,
+  // ahead to Monday for work to come (still clear of the days around today).
+  const atSchool = (days, extra) => {
+    const dow = new Date(today + days * DAY).getDay();
+    const shift = dow === 6 ? (days < 0 ? -1 : 2) : dow === 0 ? (days < 0 ? -2 : 1) : 0;
+    return at(days + shift, extra);
+  };
+  const extra = {
+    4001: [atSchool(-18, { title: 'Enzymes Lab', score: 18, max: 20 }), atSchool(-13, { title: 'Photosynthesis Quiz', kind: T, score: 17, max: 20 }), atSchool(8, { title: 'Genetics Unit Test', kind: T }),
+      atSchool(15, { title: 'Ecology Project' }), atSchool(22, { title: 'Lab Report: Enzymes' }), atSchool(29, { title: 'Cell Model Project' })],
+    4002: [atSchool(-16, { title: 'Unit 6 Test', kind: T, score: 17, max: 20 }), atSchool(6, { title: 'Homework 8.1', max: 10 }), atSchool(9, { title: 'Unit 8 Quiz', kind: T }),
+      atSchool(13, { title: 'Homework 8.3', max: 10 }), atSchool(20, { title: 'Unit 8 Test', kind: T }), atSchool(27, { title: 'Geometry in Art Project' })],
+    4003: [atSchool(-17, { title: 'Reading Journal 5', score: 18, max: 20, note: SUBMITTED }), atSchool(7, { title: 'Argument Essay Final' }), atSchool(14, { title: 'Vocabulary Quiz 8', kind: T }),
+      atSchool(21, { title: 'Novel Study Project' }), atSchool(28, { title: 'Reading Journal 7' })],
+    4004: [atSchool(-15, { title: 'Chapter 8 Questions', score: 18, max: 20 }), atSchool(-8, { title: 'Map Quiz: Africa', kind: T, score: 19, max: 20 }), atSchool(6, { title: 'Chapter 11 Notes' }),
+      atSchool(12, { title: 'Unit 5 Test', kind: T }), atSchool(19, { title: 'Revolutions Project' }), atSchool(26, { title: 'Chapter 12 Notes' })],
+    4005: [atSchool(-12, { title: 'Vocabulario 5 Quiz', kind: T, score: 17, max: 20 }), atSchool(8, { title: 'Workbook p. 120–121', max: 10 }), atSchool(15, { title: 'Unit 4 Test', kind: T }),
+      atSchool(23, { title: 'Cultural Project' })],
+    4006: [atSchool(-14, { title: 'Fitness Log 0', score: 10, max: 10 }), atSchool(7, { title: 'Fitness Log 5', page: 'none', max: 10 }), atSchool(14, { title: 'Fitness Log 6', page: 'none', max: 10 }),
+      atSchool(21, { title: 'Nutrition Project' })],
+    4007: [atSchool(-11, { title: 'Shading Study', score: 19, max: 20, note: SUBMITTED }), atSchool(9, { title: 'Portfolio Check', page: 'none' }), atSchool(23, { title: 'Final Art Project' })],
+    4008: [atSchool(-17, { title: 'Variables Quiz', kind: T, score: 18, max: 20 }), atSchool(-9, { title: 'Strings Lab', score: 19, max: 20, note: SUBMITTED }), atSchool(8, { title: 'Unit 3 Test', kind: T }),
+      atSchool(16, { title: 'Game Design Project' }), atSchool(30, { title: 'Final Project Demo' })],
+    5001: [atSchool(-12, { title: 'Grammar Check 4', score: 9, max: 10 }), atSchool(8, { title: 'Short Story Project' }), atSchool(15, { title: 'Vocabulary Quiz 8', kind: T })],
+    5002: [atSchool(-15, { title: 'Unit 3 Quiz', kind: T, score: 14, max: 20 }), atSchool(6, { title: 'Homework 4.2', max: 10 }), atSchool(12, { title: 'Unit 4 Test', kind: T })],
+    5003: [atSchool(-10, { title: 'Rock Cycle Quiz', kind: T, score: 17, max: 20 }), atSchool(9, { title: 'Science Fair Project' }), atSchool(20, { title: 'Unit 5 Test', kind: T })],
+    5004: [atSchool(7, { title: 'Chapter 7 Quiz', kind: T }), atSchool(18, { title: 'Ancient Greece Project' })],
+    5005: [atSchool(10, { title: 'Vocabulario 4 Quiz', kind: T })],
+    5006: [atSchool(8, { title: 'Fitness Log 3', page: 'none', max: 10 })],
+    5007: [atSchool(13, { title: 'Winter Concert', page: 'none' })],
+    5008: [atSchool(-13, { title: 'Typing Test 2', kind: T, score: 17, max: 20 }), atSchool(11, { title: 'Coding Project' })],
+  };
+  for (const c of [...sam.courses, ...jamie.courses]) {
+    if (extra[c.id]) c.periods[2].items.push(...extra[c.id]);
+  }
 
   // Teachers. Mr. Ortiz is a department admin on several classes, so those
   // show the "which teacher?" chooser.

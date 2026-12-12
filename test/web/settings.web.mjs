@@ -163,7 +163,9 @@ async function autoSavingStudentPage({ browser, base }) {
     await see(attr, 'range', '#doing-well-percent type', '#doing-well-percent', 'type');
     await see(text, '80%', '#doing-well-percent-out', '#doing-well-percent-out');
     await see(visible, true, 'privacy note shown', 'Nothing is sent, and marking work turned in or done does not notify anyone.');
-    await see(headingCount, 0, 'no Classes heading (no class switches)', HEADINGS, 'Classes');
+    // Classes: a color and icon for each class with grades, as in the dashboard's Classes.
+    await see(headingShown, true, 'Classes heading shown', HEADINGS, 'Classes');
+    await see((root, q) => q('#look-list .look-name').map((e) => e.textContent.trim()), (names) => Array.isArray(names) && names.length === 3 && !names.some((n) => /Advisory/.test(n)), 'the 3 classes with grades, no Advisory 11');
     await see(headingShown, true, 'Developer heading shown (dev build)', HEADINGS, 'Developer');
     // Only classes with grades posted count (Advisory 11 has none).
     await see(text, (t) => typeof t === 'string' && t.includes('3 classes'), '.kid says 3 classes', '.kid');

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { renderStudentBody, signedOutHtml, isSignedOutError, dueSoonWhen, tickDueSoon, letterFor, gradeTier, fullGradeText, daysAgoLabel } from '../../extension/src/dashboard-view.js';
+import { firstClassKey, renderStudentBody, signedOutHtml, isSignedOutError, dueSoonWhen, tickDueSoon, letterFor, gradeTier, fullGradeText, daysAgoLabel } from '../../extension/src/dashboard-view.js';
 import { DEFAULT_SETTINGS } from '../../extension/src/rules.js';
 import { aheadLabel, dueDayLabel, dueSoonByDay } from '../../extension/src/dashboard-format.js';
 
@@ -67,6 +67,17 @@ describe('trend line next to each class', () => {
     expect(out).not.toContain('up-pill');
     expect(out).toMatch(/class="trend-line" role="img" aria-label="Flat Class trend: from \d+% to \d+% over 6 grades"/);
     expect(out).toMatch(/class="class-row" data-act="toggle-chart"/); // the whole row opens the chart
+  });
+  it('firstClassKey: the first class shown, so the first dashboard of a session can open it', () => {
+    const empty = { id: 'e', name: 'No Grades Yet', assignments: [] };
+    const list = [empty, cls({ id: 'b', name: 'Flat Class', assignments: graded(6, 'b') }), cls({ id: 'c', name: 'Other', assignments: graded(6, 'c') })];
+    expect(firstClassKey(list, 'u1')).toBe('u1:b'); // a class with nothing to show is skipped, as on screen
+    expect(firstClassKey([empty], 'u1')).toBe(null);
+    expect(firstClassKey(undefined, 'u1')).toBe(null);
+    // That key opens it: the same key the class's toggle uses.
+    const out = renderStudentBody({ studentName: 'Sam Rivera', courses: list }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: true, openClass: firstClassKey(list, 'u1') }).html;
+    expect(out).toMatch(/data-key="u1:b" aria-expanded="true"/);
+    expect(out).toMatch(/data-key="u1:c" aria-expanded="false"/);
   });
   it('leaves the spot empty until there are 5 grades', () => {
     const out = html([cls({ id: 'c', name: 'New Class', quarterGrade: 80, grade: 80, assignments: graded(3, 'c') })]);
@@ -794,11 +805,13 @@ describe('own tasks in Due soon', () => {
   });
 
   it('a task turned off or past its end date stays out of Due soon', () => {
-    const html = render(false, [], [
+    const all = render(false, [], [
       { id: 'a', name: 'Off task', days: [3], off: true },
       { id: 'b', name: 'Ended task', days: [3], until: '2026-12-08' },
       { id: 'c', name: 'On task', days: [3] },
     ]);
+    // Due soon only (the small calendar still shows the days before it ended).
+    const html = all.slice(0, all.indexOf('mini-sec'));
     expect(html).toContain('On task');
     expect(html).not.toContain('Off task');
     expect(html).not.toContain('Ended task');
@@ -810,5 +823,53 @@ describe('own tasks in Due soon', () => {
     expect(html).toContain('data-aid="mine:b:2026-12-09"');
     expect(html).toMatch(/class="row due-row marked"[^>]*title="Spanish vocab"/);
     expect(html).toMatch(/data-act="my-tasks" data-uid="u1"[^>]*title="Add a task for Sam"/);
+  });
+});
+
+describe('the small calendar above Classes', () => {
+  it('a Calendar section just above Classes: this month, an Open calendar button, and the dots', () => {
+    const html = body();
+    const cal = html.indexOf('class="sec mini-sec"');
+    expect(cal).toBeGreaterThan(html.indexOf('Hot off the press'));
+    expect(cal).toBeLessThan(html.indexOf('>Classes<'));
+    const sec = html.slice(cal, html.indexOf('</section>', cal));
+    expect(sec).toContain(now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }));
+    // ‹ › then Open calendar, at the right of the heading.
+    const buttons = [...sec.matchAll(/<button[^>]*data-act="([^"]+)"[^>]*>([^<]*)<\/button>/g)].map((m) => [m[1], m[2]]);
+    expect(buttons).toEqual([['mini-prev', '‹'], ['mini-next', '›'], ['calendar', 'Open calendar']]);
+    expect(sec).toMatch(/data-act="mini-prev" aria-label="Earlier month"/);
+    expect(sec).toMatch(/data-act="mini-next" aria-label="Later month"/);
+    expect(sec).toContain('class="mini-cal"');
+    expect(sec).toContain('American Literature: Great Quiz (Graded)'); // for a screen reader
+    expect(sec).not.toMatch(/<a |data-tip|title=/); // not links, nothing to hover
+  });
+  it('the month the arrows picked, and the class colors picked in Settings', () => {
+    const later = new Date(now.getFullYear(), now.getMonth() + 2, 10).getTime();
+    const html = renderStudentBody({ studentName: 'Sam Rivera', courses }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: true, miniAnchor: later, looks: { c1: { color: 'teal' } } }).html;
+    const sec = html.slice(html.indexOf('mini-sec'));
+    expect(sec).toContain(`<div class="mini-month">${new Date(later).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</div>`);
+    const dots = renderStudentBody({ studentName: 'Sam Rivera', courses }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: true, looks: { c1: { color: 'teal' } } }).html;
+    expect(dots).toMatch(/<span class="mini-dot" style="background:#14b8a6">/);
+  });
+  it('a custom task shows as a dot; no section when the grades could not be read', () => {
+    const tasks = [{ id: 'piano', name: 'Piano', days: [0, 1, 2, 3, 4, 5, 6] }];
+    const withTask = renderStudentBody({ studentName: 'Sam Rivera', courses }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: false, myTasks: tasks }).html;
+    expect(withTask).toContain('Custom task: Piano (Coming up)');
+    const failed = renderStudentBody({ studentName: 'Sam Rivera', courses, error: 'oops' }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: true }).html;
+    expect(failed).not.toContain('mini-cal');
+  });
+});
+
+describe('each class\'s color bar and icon in Classes', () => {
+  const two = [...courses, { id: 'c2', name: '07 Band', grade: 95, assignments: [{ id: 'b1', title: 'Scales', status: 'graded', score: 10, maxPoints: 10, due: iso(-2) }] }];
+  const classes = (looks) => {
+    const html = renderStudentBody({ studentName: 'Sam Rivera', courses: two }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: true, looks }).html;
+    return [...html.matchAll(/<div class="class[^"]*" style="--bar:(#[0-9a-f]{6})">.*?<span class="class-icon" aria-hidden="true">([^<]+)<\/span><span class="class-name">([^<]+)</g)].map((m) => [m[3], m[1], m[2]]);
+  };
+  it('the bar in the class\'s calendar color, the icon before its name (the best guess)', () => {
+    expect(classes()).toEqual([['American Literature', '#3b82f6', '📚'], ['Band', '#22c55e', '🎺']]);
+  });
+  it('what was picked in Settings', () => {
+    expect(classes({ c2: { color: 'teal', icon: 'music' } })).toEqual([['American Literature', '#3b82f6', '📚'], ['Band', '#14b8a6', '🎵']]);
   });
 });

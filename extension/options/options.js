@@ -6,7 +6,8 @@
 import browser from 'webextension-polyfill';
 import { closeThisTab } from '../src/close-tab.js';
 import { DEFAULT_SETTINGS, hasGradeData } from '../src/rules.js';
-import { getSettings, setSettings, getDashboards, getAccount, getLiveTest, setSite, changedFor, getMyTasks, setMyTasks } from '../src/storage.js';
+import { getSettings, setSettings, getDashboards, getAccount, getLiveTest, setSite, changedFor, getMyTasks, setMyTasks, getClassLook, setClassLook } from '../src/storage.js';
+import { ICONS as CLASS_ICONS, PALETTE, classLooks } from '../src/class-look.js';
 import { normalizeTask, repeatLabel, tasksFor, isExpired, moveTask } from '../src/my-tasks.js';
 import { loadDemo, initials, feedbackHref, ABOUT_URL, REAL_SCHOOLOGY, MOCK_SCHOOLOGY } from '../src/dashboard-view.js';
 import { holidayFor } from '../src/holidays.js';
@@ -116,6 +117,11 @@ async function renderAccount() {
   $('my-tasks').hidden = !taskKids.length;
   $('my-tasks-link').hidden = !taskKids.length;
   if (taskKids.length) await renderMyTasks(taskKids, isStudent);
+  // Each class's color and icon (class-look.js), for the same children.
+  const lookKids = taskKids.filter(([uid]) => dashboards[uid]);
+  $('class-looks').hidden = !lookKids.length;
+  $('class-looks-link').hidden = !lookKids.length;
+  if (lookKids.length) await renderClassLooks(lookKids, isStudent, dashboards);
   const known = account && (account.type === 'parent' || account.type === 'student');
   $('account-status').classList.toggle('ok', Boolean(known));
   $('account-title').textContent = !account
@@ -359,6 +365,69 @@ function setupMyTasks() {
 
 // --- Menu highlight ---------------------------------------------------------------
 
+// --- Classes: each class's color and icon (class-look.js) -------------------------
+
+// Whose classes are shown: 'self' for a student; for a parent, the child
+// picked (?kid=, else the first), as in Custom tasks.
+let lookKid = null;
+let lookDashboards = {};
+
+async function renderClassLooks(kids, isStudent, dashboards) {
+  lookDashboards = dashboards;
+  const wanted = new URLSearchParams(location.search).get('kid');
+  if (!kids.some(([uid]) => uid === lookKid)) lookKid = kids.some(([uid]) => uid === wanted) ? wanted : kids[0][0];
+  const picker = $('look-kids');
+  picker.hidden = isStudent || kids.length < 2;
+  // eslint-disable-next-line no-unsanitized/property -- names go through escapeHtml
+  picker.innerHTML = kids.map(([uid, n]) => `<button type="button" role="radio" data-kid="${escapeHtml(uid)}" aria-checked="${uid === lookKid}">${escapeHtml(n)}</button>`).join('');
+  await drawClassLooks();
+}
+
+async function drawClassLooks() {
+  const courses = ((lookDashboards[lookKid] || {}).courses) || [];
+  const looks = classLooks(courses, (await getClassLook()) || {});
+  // eslint-disable-next-line no-unsanitized/property -- class names go through escapeHtml; icons and colors are our own
+  $('look-list').innerHTML = looks.size
+    ? [...looks].map(([cid, l]) => {
+      const name = escapeHtml(l.name || 'Class');
+      const icons = CLASS_ICONS.map((i) => `<option value="${i.id}"${i.id === l.iconId ? ' selected' : ''}>${i.emoji} ${escapeHtml(i.label)}</option>`).join('');
+      const swatches = PALETTE.map((p, n) => `<button type="button" role="radio" data-color="${p.id}" aria-checked="${n === l.color}" aria-label="${p.name}" title="${p.name}" style="--fill:${p.fill};--bar:${p.bar}"></button>`).join('');
+      return `<li data-cid="${escapeHtml(cid)}" style="--bar:${l.bar}">` +
+        `<select aria-label="Icon for ${name}">${icons}</select>` +
+        `<span class="strong look-name">${name}</span>` +
+        `<div class="swatches" role="radiogroup" aria-label="Color for ${name}">${swatches}</div></li>`;
+    }).join('')
+    : '<li class="empty">No classes yet.</li>';
+}
+
+// Saves this class's look: both its color and its icon, as shown now.
+async function saveClassLook(li, change) {
+  const cid = li.dataset.cid;
+  const color = change.color || li.querySelector('.swatches [aria-checked="true"]')?.dataset.color;
+  const icon = change.icon || li.querySelector('select').value;
+  const all = (await getClassLook()) || {};
+  await setClassLook({ ...all, [cid]: { color, icon } });
+  showSaved('saved');
+  await drawClassLooks();
+}
+
+function setupClassLooks() {
+  $('look-kids').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-kid]');
+    if (!b || b.dataset.kid === lookKid) return;
+    lookKid = b.dataset.kid;
+    for (const x of $('look-kids').querySelectorAll('button')) x.setAttribute('aria-checked', String(x === b));
+    await drawClassLooks();
+  });
+  $('look-list').addEventListener('click', (e) => {
+    const b = e.target.closest('.swatches button[data-color]');
+    if (b) saveClassLook(b.closest('li'), { color: b.dataset.color });
+  });
+  $('look-list').addEventListener('change', (e) => {
+    if (e.target.matches('select')) saveClassLook(e.target.closest('li'), { icon: e.target.value });
+  });
+}
+
 function setupMenu() {
   const links = [...document.querySelectorAll('.side a')];
   const mark = () => {
@@ -404,6 +473,7 @@ async function init() {
   $('version').textContent = `Version ${browser.runtime.getManifest().version}`;
   setupDev();
   setupMyTasks();
+  setupClassLooks();
   setupMenu();
   await renderAccount();
   await renderDataState();

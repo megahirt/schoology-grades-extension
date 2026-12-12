@@ -95,6 +95,17 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   no longer be turned in, so it neither shows nor counts toward NO-GO.
   Submitted work from an earlier period still waits on the teacher.
   Ungraded + not-Missing = in-between, OK, not counted. To Do overdue flags ignored.
+- "Calendar" section (every view, just above Classes; `renderMiniCalendar`,
+  `miniMonth` in `src/calendar-view.js`): a month in whole weeks of Monday
+  to Friday only (weekend work isn't shown there, even when there is some;
+  the calendar page shows it; a week whose weekdays are all another month's
+  is left off), each day's number and a dot per item in its class's border color
+  (red when missing or overdue, gray for custom tasks), at most 4, then
+  "+N". Today is outlined. Nothing to hover or tap on the days (a screen
+  reader hears each day's work). ‹ › flip to earlier and later months (the
+  dashboard keeps how far, for as long as it's open); then a bold gray Open
+  calendar button opens the calendar page (the dashboard's only way to
+  it: the header has no calendar button). Not shown when the grades couldn't be read.
 - "Hot off the press" section (every view, above Classes; `recentGrades`):
   graded items due today or in the 4 school days before it (weekdays only),
   newest due date first, at most the 10 newest, one line
@@ -175,6 +186,16 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   task stays in the list, turned off; turning it on clears the end date. A
   + by the Due soon heading ("Add your own task", or "Add a task for Sam")
   opens the card for that child (`options.html?kid=<uid>#my-tasks`).
+- Class looks (`src/class-look.js`, settings page "Classes"): each class has
+  a light color (10, `PALETTE`; no red, which means missing or overdue) and
+  an icon (`ICONS`, about 45 high-school subjects). Until one is picked,
+  colors go in turn by the class's place and the icon is a best guess from
+  the class's name (`guessIcon`; "other" 📘 when nothing fits). The
+  settings card lists one child's classes, the ones Classes shows (a parent picks the child), each
+  with an icon menu and ten color swatches; a pick saves at once to
+  `classLook`. The color shows on the calendar (items, dots, key) and as a
+  bar left of each class in Classes; the icon shows before the class's name
+  in Classes and in the calendar's key (`classLooks`).
 - Refresh: one at a time (`startRefresh` in background.js; a second request
   joins the running one; gives up after 2 minutes). Progress is stored as
   `refreshState` `{ running, startedAt, done, total, label, finishedAt, ok,
@@ -230,15 +251,40 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   small style element, both removed when the panel closes). The toolbar popup shows the same view
   (`src/dashboard-view.js`). `settings.showPanel` turns the panel off.
 - Calendar page (`popup/calendar.html`, `src/calendar-view.js`), opened by
-  the dashboard header's calendar button (message `open-calendar`): one
-  child's work by due date, a week (Monday to Sunday, a column a day) or a
-  month (whole weeks, up to 3 items a day, then "+N more"). Each item is
-  colored by where it stands (`weekState`: done, missing, overdue or coming
-  up), tests and projects are tagged (`bigKind`), graded work shows its
-  percent when grades are shown, and today is outlined. ‹ Today › move a week
+  the Calendar section's Open calendar button (message `open-calendar`): one
+  child's work by due date, a week (Monday to Friday, a column a day) or a
+  month (whole weeks of Monday to Friday, up to 3 items a day, then "+N
+  more"). Saturday and Sunday show only when a weekend shown has work on
+  it: then they share a narrow Weekend strip after Friday (about a third of
+  a day wide), Saturday over Sunday; in a month the strip is in every week
+  so the weeks line up, with 1 item a day there, then "+N". A month leaves
+  off a week whose Monday to Friday all belong to another month (the 1st
+  on a weekend; `monthWeeks`), unless its weekend is this month's and has
+  work; its counts leave that week out too. Close (right of Print, as on
+  Settings) closes the tab and goes back to Schoology. It shows the
+  same classes as the dashboard's Classes (`visibleCourses`: only classes
+  with grade data). Each class has its own color (`classColors`, from
+  `classLook`; custom tasks are gray): an item is white with black text,
+  its class's color a bar on its left; tests (light purple) and projects
+  (light blue) have their own fill, bold, whatever the class; missing and
+  overdue work is filled light red (over a test's or project's fill). The
+  key below lists each class in its color with its icon, then Missing /
+  Overdue, Test and Project in their fills (no Done entry).
+  Print (in the header, right of Week / Month; or the browser's own Print)
+  prints the week or month shown on one landscape page, drawn as on a wide
+  screen even from a phone or a narrow window (the phone layout is for
+  screens only), without the buttons, shrunk to fit if needed
+  (`printScale`). On paper each piece of work not done yet (and each
+  custom task not ticked off) has a box before its title to tick by pencil. Where an item stands (`weekState`) shows in its text:
+  done is struck through, missing and overdue are red (missing with
+  Schoology's Missing icon, overdue with 😬); tests and projects have their
+  own fill (`bigKind`). Graded work shows its percent and the emoji Hot off the
+  press uses when grades are shown. Class names show only in the key and
+  the hover text. Today is outlined. ‹ Today › move a week
   or month at a time (arrow keys too); a parent switches children; the
   choice stays in the address (`?uid=&view=&date=`). Excused work is left
-  out. On a phone the week is a list and the month shows colored dots.
+  out. On a phone the week is a list and the month shows a dot per item in
+  its class's color (red when missing or overdue).
   Custom tasks show on their days too (`calendarItems` with `{ tasks, done }`):
   done on each day ticked off (`mine:<task>:<date>` in `markedDone`, kept
   even if the task was later changed, turned off or ended), faint on past
@@ -379,6 +425,7 @@ User keys (one person's account on one site):
 - `dailyLog` — one entry a day (daily-log.js), for streaks and records.
 - `turnedIn` — `{ [studentUid]: [assignmentId, ...] }` marked turned in.
 - `markedDone` — `{ [studentUid]: [assignmentId, ...] }` (Due soon) marked done.
+- `classLook` — each class's color and icon picked in Settings (`src/class-look.js`): `{ [courseId]: { color: paletteId, icon: iconId } }`; a class not in it gets the color in turn and the best-guess icon.
 - `myTasks` — own repeating tasks (`src/my-tasks.js`): `{ [childUid]: [{ id, name, days: [0-6], time?: 'HH:MM', until?: 'YYYY-MM-DD', off?: true }] }`, in the person's order; a student's own under `self`.
 - `classAdmins` — `{ [courseId]: { uids, at } }`, each class's admins, kept a
   month (Email the teacher).
@@ -429,6 +476,12 @@ message; extension pages (popup, options, dashboard) may name a `site`.
 - `view-child` — `{ uid }`: make the parent's session view that child.
 - `open-print` — open the print sheet for a child.
 - `open-calendar` — open the calendar page for a child.
+- `first-class` — `{ open }`: true once per browser session, for the first
+  dashboard to show grades, which then opens its first class (its week and
+  grade chart) so people see that a class opens (`src/first-class.js`). Kept
+  as `firstClassShown` in `storage.session`, which the browser empties on a
+  restart and when the extension is updated or reloaded; without it (Safari
+  before 16.4), in the background's memory.
 - `open-options` — open the settings page (content scripts can't); with `section` (and `kid`), at that section for that child (`optionsPath`, `src/options-link.js`).
 - `run-live-probe` — dev builds, extension pages only.
 - `grades-page-url` — dev builds only: remember the last Grades URL.

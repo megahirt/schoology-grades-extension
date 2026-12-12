@@ -23,9 +23,10 @@
 
 import css from './dashboard.css';
 import npcLogo from '../icons/npc_icon_tiny.png';
-import { ABOUT_URL, COFFEE_URL, DEMO_BANNER, PRINT_LABEL, RELEASE_NOTES_URL, SHARE_LABEL, drawnCharts, feedbackHref, headLogoHtml, holidayLogoUrl, refreshProgress, renderStudentBody, signedOutHtml, tickDueSoon } from './dashboard-sections.js';
+import { ABOUT_URL, COFFEE_URL, DEMO_BANNER, PRINT_LABEL, RELEASE_NOTES_URL, SHARE_LABEL, drawnCharts, feedbackHref, firstClassKey, headLogoHtml, holidayLogoUrl, refreshProgress, renderStudentBody, signedOutHtml, tickDueSoon } from './dashboard-sections.js';
 import { ICON, STALE_MS, firstName, friendlyRefreshError, isPartial, isSignedOutError, refreshRunning, shortDate, updatedLabel } from './dashboard-format.js';
 import { captureDashboard, copyImage, isApplePlatform, saveImage, shareImage } from './screenshot.js';
+import { shiftAnchor } from './calendar-view.js';
 import { changedFor, getMarkedDone, loginUrlFor, storageGetMany, getSettings, getSite, getSites, getTurnedIn, setMarkedDone, setSettings, setSite, setTurnedIn, storageGet, storageRemove, storageSet } from './storage.js';
 import { chartHover, chartUnhover } from './grade-chart.js';
 import { cleanCourseNames } from './names.js';
@@ -61,7 +62,7 @@ async function loadState() {
   // One storage read for this site's keys (who is signed in is resolved
   // once), and one for the shared ones.
   const [mine, shared] = await Promise.all([
-    storageGetMany({ dashboards: {}, account: null, turnedIn: {}, markedDone: {}, refreshState: null, dashboardChild: null, records: null, user: null, loginUrl: null, myTasks: {} }),
+    storageGetMany({ dashboards: {}, account: null, turnedIn: {}, markedDone: {}, refreshState: null, dashboardChild: null, records: null, user: null, loginUrl: null, myTasks: {}, classLook: {} }),
     storageGetMany({ settings: null, [DEMO_KEY]: false }, null),
   ]);
   const dashboards = mine.dashboards || {};
@@ -75,6 +76,8 @@ async function loadState() {
     done: mine.markedDone || {},
     // Own repeating tasks per child (my-tasks.js), shown in Due soon.
     myTasks: mine.myTasks && typeof mine.myTasks === 'object' ? mine.myTasks : {},
+    // Each class's color and icon picked in Settings (class-look.js).
+    looks: mine.classLook && typeof mine.classLook === 'object' ? mine.classLook : {},
     refreshState: mine.refreshState || null,
     // The child last picked in any popup or panel (storage key dashboardChild).
     lastChild: mine.dashboardChild || null,
@@ -149,6 +152,8 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
   container.replaceChildren(root);
   let pickedUid = null;
   let openClass = null; // "<uid>:<courseId>" whose grade chart is open
+  let miniMonths = 0; // how far ‹ › have flipped the small calendar from this month
+  let firstClassChecked = false; // this dashboard has asked whether to open the first class
   let statusText = '';
   let viewIsParent = false;
   // Each time something is marked done (until "Do not show again"): a small notice to confirm,
@@ -409,7 +414,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
   }
 
   async function render() {
-    const { settings, dashboards, turnedIn, done, refreshState, lastChild, records, user, demo, loginUrl, myTasks } = await loadState();
+    const { settings, dashboards, turnedIn, done, refreshState, lastChild, records, user, demo, loginUrl, myTasks, looks } = await loadState();
     // The demo button only from nothing saved: leaving demo mode clears
     // everything, so it must never sit on top of real data.
     const offerDemo = showDemo && !demo && await hasNoSavedData(browser).catch(() => false);
@@ -429,6 +434,16 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     const hideData = signedOut && !demo;
     const current = pickedUid && !hideData ? dashboards[pickedUid] : null;
     lastDashboards = dashboards;
+    // The first time this browser session shows grades, the first class
+    // opens (its week and grade chart), so people learn a class opens. Not
+    // again in this session: not on other pages, tabs or the popup.
+    // The background says yes once per browser session (src/first-class.js).
+    const first = current && !firstClassChecked ? firstClassKey(current.courses, pickedUid) : null;
+    if (first) {
+      firstClassChecked = true;
+      const answer = await browser.runtime.sendMessage({ type: 'first-class' }).catch(() => null);
+      if (answer && answer.open && openClass === null) openClass = first;
+    }
 
     let latest = null;
     for (const d of Object.values(dashboards)) {
@@ -454,7 +469,6 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
         ? `<button class="icon-btn busy" type="button" data-act="refresh" disabled aria-label="Refreshing grades" title="Refreshing grades">${ICON.spinner}</button>`
         : `<button class="icon-btn" type="button" data-act="refresh" aria-label="Refresh grades" title="Refresh grades">${ICON.refresh}</button>`) +
       (current ? `<button class="icon-btn" type="button" data-act="share" aria-label="${SHARE_LABEL}" title="${SHARE_LABEL}">${shareIcon()}</button>` : '') +
-      (current ? `<button class="icon-btn" type="button" data-act="calendar" aria-label="Calendar" title="Calendar: what got done and what's coming">${ICON.calendar}</button>` : '') +
       (current ? `<button class="icon-btn" type="button" data-act="print" aria-label="${PRINT_LABEL}" title="${PRINT_LABEL}">${ICON.printer}</button>` : '') +
       `<button class="icon-btn" type="button" data-act="options" aria-label="Settings" title="Settings">${ICON.cog}</button>` +
       '<!--close--></div></div>';
@@ -495,7 +509,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       drawnCharts.clear();
       // School breaks are found from every child's due dates (rules.js).
       const withBreaks = { ...settings, schoolDueDates: familyDueDates(dashboards) };
-      body = renderStudentBody(current, pickedUid, withBreaks, marks, { isParentView, openClass, records: records[pickedUid], myTasks: tasksFor(myTasks, pickedUid) }).html;
+      body = renderStudentBody(current, pickedUid, withBreaks, marks, { isParentView, openClass, records: records[pickedUid], myTasks: tasksFor(myTasks, pickedUid), miniAnchor: shiftAnchor('month', Date.now(), miniMonths), looks }).html;
     }
     if (stale && !running && current) body = '<p class="stale">These grades are more than a day old. Press Refresh.</p>' + body;
     if (running) {
@@ -745,6 +759,11 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       await openCompose(chooser, chooser.picked);
       return;
     }
+    if (act === 'mini-prev' || act === 'mini-next') {
+      miniMonths += act === 'mini-next' ? 1 : -1;
+      await render();
+      return;
+    }
     if (act === 'toggle-chart') {
       // Opening a chart closes any other one. When that one is above, the
       // rows below would shift up: keep the clicked class's row where it
@@ -942,7 +961,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
   if (openLinksInActiveTab) root.addEventListener('auxclick', onClick); // middle-click
 
   // Only this site's data (and who is signed in there), plus the shared settings.
-  const WATCHED = ['dashboards', 'settings', 'turnedIn', 'markedDone', 'refreshState', 'dashboardChild', 'records', 'sites', 'myTasks'];
+  const WATCHED = ['dashboards', 'settings', 'turnedIn', 'markedDone', 'refreshState', 'dashboardChild', 'records', 'sites', 'myTasks', 'classLook'];
   // Several keys change together (a refresh writes dashboards, records and
   // the daily log): one render for all of them.
   let renderQueued = false;

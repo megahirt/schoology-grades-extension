@@ -12,6 +12,8 @@
   <div class="views" role="group" aria-label="View">
     <button type="button" data-view="week" aria-pressed="true">Week</button><button type="button" data-view="month" aria-pressed="false">Month</button>
   </div>
+  <button type="button" id="print" title="Print this week or month on one page">🖨️ Print</button>
+  <button type="button" id="close-btn" title="Close the calendar and go back to Schoology"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Close</button>
 </header>
 <nav class="nav">
   <button type="button" id="prev" aria-label="Earlier">‹</button>
@@ -21,7 +23,7 @@
   <div id="counts" class="counts"></div>
 </nav>
 <main id="cal"></main>
-<p class="legend"><span class="ev done"><span class="ev-mark">✓</span>Done</span><span class="ev missing"><span class="ev-mark">!</span>Missing</span><span class="ev overdue"><span class="ev-mark">•</span>Overdue</span><span class="ev open">Coming up</span><span class="ev skipped">Custom task not ticked off</span><span class="tag test">test</span><span class="tag project">project</span></p>
+<p class="legend" id="legend"></p>
 <script src="calendar.js"></script>
 </body>
 </html>

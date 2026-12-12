@@ -7,10 +7,13 @@
 // were ticked off, faint on past days that weren't, and coming up ahead.
 
 import { escapeHtml, safeUrl } from './html.js';
-import { assignmentPercent } from './rules.js';
+import missingIcon from '../icons/schoology-missing.png';
+import { assignmentPercent, isBonus } from './rules.js';
+import { LOW_ICON, gradeTier, isTopA } from './dashboard-format.js';
 import { weekStart, weekState } from './rewards.js';
 import { bigKind, categoryTitle } from './big-work.js';
 import { cleanCourseNames } from './names.js';
+import { PALETTE, classLooks, visibleCourses } from './class-look.js';
 
 const MONTH_MAX = 3; // items a month cell shows before "+N more"
 
@@ -106,28 +109,81 @@ export function calendarItems(courses, marks, now, days, { tasks = [], done = []
   return map;
 }
 
-// The color an item is drawn in: done (graded, turned in, marked done, or
-// paper work whose day has passed), missing, overdue, or still to come.
-// A custom task's past day that wasn't ticked off is 'skipped': faint, and
-// not counted.
+// Where an item stands: done (graded, turned in, marked done, or paper work
+// whose day has passed: struck through), missing (red text, Schoology's
+// Missing icon), overdue (red text, 😬, as on the dashboard), or still to
+// come. Each item has its class's color (classColors) as a left bar; tests
+// and projects have their own fill. A custom task's past day that wasn't
+// ticked off is 'skipped': drawn like one still to come, not counted.
 const TONE = { graded: 'done', submitted: 'done', turnedIn: 'done', done: 'done', passed: 'done', missing: 'missing', overdue: 'overdue', open: 'open', skipped: 'skipped' };
-const MARK = { done: '✓', missing: '!', overdue: '•', open: '', skipped: '' };
+const MARK = { missing: `<img class="missing-icon" src="${missingIcon}" alt="" width="14" height="12">`, overdue: '😬' };
+
+// Each class's color (class-look.js: picked in Settings, or in turn): the
+// CSS below has c0…c9, one per palette color, and ctask for custom tasks.
+// Tests (light purple) and projects (light blue) fill their items.
+const TEST_FILL = '#e9d5ff';
+const PROJECT_FILL = '#bfdbfe';
+// The left border of each item: a darker shade of its class color, same order.
+const CLASS_BORDERS = PALETTE.map((p) => p.bar);
+const TASK_BORDER = '#9ca3af';
+// classColors(courses, looks) -> Map course id -> 'c<N>' (N: palette index).
+export function classColors(courses, looks = {}) {
+  return new Map([...classLooks(courses, looks)].map(([id, l]) => [id, `c${l.color}`]));
+}
+const LOOK = { skipped: 'open' };
 const STATE_TEXT = { graded: 'Graded', submitted: 'Turned in', turnedIn: 'Marked turned in', done: 'Marked done', passed: 'Done (nothing to turn in online)', missing: 'Missing', overdue: 'Overdue', open: 'Coming up', skipped: 'Not ticked off' };
 
-function eventHtml({ a, course, state, kind, task }, { showGrades, compact }) {
+// The emoji Hot off the press gives a grade: 🚀 extra credit, and when
+// grades are shown 😮 below the passing grade or 🔥 for an A.
+function gradeEmoji(a, { showGrades, settings }) {
+  const out = [];
+  if (isBonus(a)) out.push('🚀');
+  if (showGrades) {
+    if (gradeTier(a, settings) === 'low') out.push(LOW_ICON.icon);
+    else if (isTopA(a)) out.push('🔥');
+  }
+  return out.join(' ');
+}
+
+function eventHtml({ a, course, state, kind, task }, { showGrades, settings, colors }) {
   const tone = TONE[state] || 'open';
-  const cls = `ev ${tone}${kind ? ' big' : ''}${task ? ' task' : ''}`;
+  const look = LOOK[tone] || tone;
+  const big = kind === 'test' || kind === 'project' ? ` ${kind}` : '';
+  const color = task ? 'ctask' : colors.get(String(course.id)) || 'c0';
+  const cls = `ev ${look}${big}${task ? ' task' : ''} ${color}`;
   const pct = showGrades && state === 'graded' ? assignmentPercent(a) : null;
+  const emoji = state === 'graded' ? gradeEmoji(a, { showGrades, settings }) : '';
   const tip = [a.title, task ? 'Custom task' : course.name, STATE_TEXT[state], pct !== null ? `${Math.round(pct)}%` : ''].filter(Boolean).join(' · ');
   const url = safeUrl(a.url);
   const title = `<span class="ev-title">${escapeHtml(a.title)}</span>`;
-  const tag = kind && kind !== 'review' ? `<span class="tag ${kind}">${kind}</span>` : '';
-  const inner = `<span class="ev-mark" aria-hidden="true">${MARK[tone]}</span>${title}${tag}` +
-    (compact ? '' : `<span class="ev-sub">${escapeHtml(task ? 'Custom task' : course.name || '')}</span>`) +
-    (pct !== null ? `<span class="ev-pct">${Math.round(pct)}%</span>` : '');
+  // A box to tick by pencil, on paper, before work not done yet.
+  const inner = (tone === 'done' ? '' : '<span class="ev-box" aria-hidden="true"></span>') +
+    (MARK[tone] ? `<span class="ev-mark" aria-hidden="true">${MARK[tone]}</span>` : '') + title +
+    // The grade, with its emoji next to it as in Hot off the press.
+    (emoji || pct !== null ? `<span class="ev-grade">${[emoji, pct !== null ? `${Math.round(pct)}%` : ''].filter(Boolean).join(' ')}</span>` : '');
   return url
     ? `<a class="${cls}" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(tip)}">${inner}</a>`
     : `<div class="${cls}" title="${escapeHtml(tip)}">${inner}</div>`;
+}
+
+// The classes to show: as in the dashboard's Classes (tidied names, only
+// those with grade data), so the key and the colors match it.
+const shownCourses = (d) => visibleCourses(cleanCourseNames((d && d.courses) || []));
+
+// A month's weeks, leaving off a week whose Monday to Friday are all another
+// month (the 1st on a weekend): unless, with `weekends`, its Saturday or
+// Sunday is this month's and has work (the Weekend strip shows it).
+export function monthWeeks(days, anchor, items, { weekends = true } = {}) {
+  const month = new Date(anchor).getMonth();
+  const mine = (t) => new Date(t).getMonth() === month;
+  const out = [];
+  for (let w = 0; w < days.length; w += 7) {
+    const week = days.slice(w, w + 7);
+    const keep = week.slice(0, 5).some(mine) ||
+      (weekends && week.slice(5).some((t) => mine(t) && (items.get(dayKey(t)) || []).length));
+    if (keep) out.push(...week);
+  }
+  return out;
 }
 
 // The heading: "Dec 7 – 13, 2026" for a week, "December 2026" for a month.
@@ -142,44 +198,143 @@ export function calendarTitle(view, anchor) {
   return `${left} – ${right}, ${b.getFullYear()}`;
 }
 
-// renderCalendar({ d, marks, now, view, anchor, showGrades, tasks, taskDone })
-// -> the grid's HTML. tasks: the child's custom tasks; taskDone: the done
+// renderCalendar({ d, marks, now, view, anchor, showGrades, settings, tasks,
+// taskDone }) -> the grid's HTML. settings: for 😮 (gradeThreshold). tasks: the child's custom tasks; taskDone: the done
 // marks that tick them off ('mine:<task>:<date>').
-export function renderCalendar({ d, marks = {}, now = Date.now(), view = 'week', anchor = now, showGrades = true, tasks = [], taskDone = [] }) {
-  const courses = cleanCourseNames((d && d.courses) || []);
-  const days = calendarDays(view, anchor);
-  const items = calendarItems(courses, marks, now, days, { tasks, done: taskDone });
+export function renderCalendar({ d, marks = {}, now = Date.now(), view = 'week', anchor = now, showGrades = true, settings = {}, tasks = [], taskDone = [], looks = {} }) {
+  const courses = shownCourses(d);
+  const all = calendarDays(view, anchor);
+  const items = calendarItems(courses, marks, now, all, { tasks, done: taskDone });
+  const days = view === 'month' ? monthWeeks(all, anchor, items) : all;
+  const colors = classColors(courses, looks);
   const today = dayKey(now);
   const month = new Date(anchor).getMonth();
-  const heads = days.slice(0, 7).map((t) => `<div class="dow">${new Date(t).toLocaleDateString(undefined, { weekday: 'short' })}</div>`).join('');
-  const cells = days.map((t) => {
+  // Monday to Friday; Saturday and Sunday share a narrow Weekend strip
+  // after Friday, only when a weekend shown has work on it (for a month, the
+  // column is in every week then, so the weeks line up).
+  const isWeekend = (t) => new Date(t).getDay() % 6 === 0;
+  const weekend = days.some((t) => isWeekend(t) && (items.get(dayKey(t)) || []).length);
+  const heads = days.slice(0, 5).map((t) => `<div class="dow">${new Date(t).toLocaleDateString(undefined, { weekday: 'short' })}</div>`).join('') +
+    (weekend ? '<div class="dow dow-weekend">Weekend</div>' : '');
+  const cell = (t) => {
     const k = dayKey(t);
     const list = items.get(k) || [];
     const date = new Date(t);
-    const cls = ['day', k === today ? 'today' : '', k < today ? 'past' : '', view === 'month' && date.getMonth() !== month ? 'other' : '', date.getDay() % 6 === 0 ? 'weekend' : ''].filter(Boolean).join(' ');
-    const shown = view === 'month' ? list.slice(0, MONTH_MAX) : list;
+    const off = isWeekend(t);
+    const cls = ['day', off ? 'weekend' : '', k === today ? 'today' : '', k < today ? 'past' : '', view === 'month' && date.getMonth() !== month ? 'other' : ''].filter(Boolean).join(' ');
+    const shown = view === 'month' ? list.slice(0, off ? 1 : MONTH_MAX) : list;
     const more = list.length - shown.length;
-    const num = view === 'month' ? date.getDate() : date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    const num = view === 'month' && !off ? date.getDate() : date.toLocaleDateString(undefined, off ? { weekday: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' });
     return `<div class="${cls}" data-day="${k}"><div class="day-num">${escapeHtml(String(num))}</div>` +
-      shown.map((i) => eventHtml(i, { showGrades, compact: view === 'month' })).join('') +
-      (more > 0 ? `<div class="more">+${more} more</div>` : '') +
-      (view === 'week' && !list.length ? '<div class="none">Nothing due</div>' : '') + '</div>';
+      shown.map((i) => eventHtml(i, { showGrades, settings, colors })).join('') +
+      (more > 0 ? `<div class="more">+${more}${off ? '' : ' more'}</div>` : '') +
+      (view === 'week' && !off && !list.length ? '<div class="none">Nothing due</div>' : '') + '</div>';
+  };
+  let cells = '';
+  for (let w = 0; w < days.length; w += 7) {
+    cells += days.slice(w, w + 5).map(cell).join('');
+    if (weekend) cells += `<div class="weekend-strip"><div class="weekend-head">Weekend</div>${days.slice(w + 5, w + 7).map(cell).join('')}</div>`;
+  }
+  const grid = weekend ? 'grid with-weekend' : 'grid';
+  return `<div class="cal ${view === 'month' ? 'month' : 'week'}">${view === 'month' ? `<div class="dows${weekend ? ' with-weekend' : ''}">${heads}</div>` : ''}<div class="${grid}">${cells}</div></div>`;
+}
+
+// The dashboard's small month (dashboard-sections.js, above Classes): the
+// month holding `anchor` (‹ › flip it) in weeks of Monday to Friday, each day's number and a
+// dot per item, in its class's border shade (red when missing or overdue;
+// gray for custom tasks), at most MINI_MAX, then "+N". Nothing to hover or
+// click on the days (a screen reader hears each day's work); the Open
+// calendar button above opens the full calendar. looks: classLook.
+const MINI_MAX = 4;
+const MINI_RED = '#dc2626';
+export function miniMonth({ d, marks = {}, now = Date.now(), anchor = now, tasks = [], taskDone = [], looks = {} }) {
+  const courses = shownCourses(d);
+  const all = calendarDays('month', anchor);
+  const items = calendarItems(courses, marks, now, all, { tasks, done: taskDone });
+  const days = monthWeeks(all, anchor, items, { weekends: false });
+  const colors = classColors(courses, looks);
+  const today = dayKey(now);
+  const month = new Date(anchor).getMonth();
+  const dotColor = ({ course, state, task }) => {
+    if (state === 'missing' || state === 'overdue') return MINI_RED;
+    if (task) return TASK_BORDER;
+    return CLASS_BORDERS[Number((colors.get(String(course.id)) || 'c0').slice(1))];
+  };
+  // Monday to Friday only: the weekend isn't shown, even when it has work
+  // (the calendar page shows it).
+  const heads = days.slice(0, 5).map((t) => `<div class="mini-dow">${escapeHtml(new Date(t).toLocaleDateString(undefined, { weekday: 'narrow' }))}</div>`).join('');
+  const cells = days.filter((t) => new Date(t).getDay() % 6 !== 0).map((t) => {
+    const k = dayKey(t);
+    const list = items.get(k) || [];
+    const date = new Date(t);
+    const cls = ['mini-day', k === today ? 'today' : '', k < today ? 'past' : '', date.getMonth() !== month ? 'other' : ''].filter(Boolean).join(' ');
+    const said = list.length
+      ? `<span class="mini-sr">${escapeHtml(`${date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}: ${list.map((i) => `${i.task ? 'Custom task' : i.course.name}: ${i.a.title} (${STATE_TEXT[i.state] || 'Coming up'})`).join('; ')}`)}</span>`
+      : '';
+    const dots = list.slice(0, MINI_MAX).map((i) => `<span class="mini-dot" style="background:${dotColor(i)}"></span>`).join('') +
+      (list.length > MINI_MAX ? `<span class="mini-more">+${list.length - MINI_MAX}</span>` : '');
+    return `<div class="${cls}" data-day="${k}"><span class="mini-num">${date.getDate()}</span><span class="mini-dots" aria-hidden="true">${dots}</span>${said}</div>`;
   }).join('');
-  return `<div class="cal ${view === 'month' ? 'month' : 'week'}">${view === 'month' ? `<div class="dows">${heads}</div>` : ''}<div class="grid">${cells}</div></div>`;
+  return `<div class="mini-cal">${heads}${cells}</div>`;
 }
 
 // The counts under the heading: what's done, missing, overdue and coming in
 // the days shown.
 export function calendarCounts(d, marks, now, view, anchor, own = {}) {
-  const map = calendarItems(cleanCourseNames((d && d.courses) || []), marks, now, calendarDays(view, anchor), own);
+  const all = calendarDays(view, anchor);
+  const map = calendarItems(shownCourses(d), marks, now, all, own);
+  // Only the days shown: a month leaves off an all-other-month week.
+  const shown = new Set((view === 'month' ? monthWeeks(all, anchor, map) : all).map(dayKey));
   const out = { done: 0, missing: 0, overdue: 0, open: 0 };
-  for (const list of map.values()) {
+  for (const [k, list] of map) {
+    if (!shown.has(k)) continue;
     for (const i of list) {
       const tone = TONE[i.state] || 'open';
       if (tone in out) out[tone] += 1;
     }
   }
   return out;
+}
+
+// The key under the calendar: each class in its color with its icon (and
+// custom tasks, when the child has some), then what the text shows.
+// looks: classLook (colors and icons picked in Settings).
+export function calendarLegend(d, tasks = [], looks = {}) {
+  const courses = shownCourses(d);
+  const byClass = classLooks(courses, looks);
+  const key = (cls, text, icon = '') => `<span class="key ${cls}">${icon ? `<span class="key-icon" aria-hidden="true">${icon}</span>` : ''}${escapeHtml(text)}</span>`;
+  return courses.map((c) => { const l = byClass.get(String(c.id ?? c.name)); return key(`c${l.color}`, c.name || 'Class', l.icon); }).join('') +
+    ((tasks || []).length ? key('ctask', 'Custom tasks') : '') +
+    key('missing', 'Missing / Overdue') + key('test', 'Test') + key('project', 'Project');
+}
+
+// The printable part of a landscape page (Letter or A4, 10 mm margins), in
+// CSS pixels, a little under, so nothing spills onto a second page.
+export const PRINT_PAGE = { width: 980, height: 690 };
+// printScale({ width, height }) -> the zoom that fits the laid-out page on
+// one printed page: 1 when it fits, smaller when it doesn't.
+export function printScale({ width, height }) {
+  const fit = Math.min(width > 0 ? PRINT_PAGE.width / width : 1, height > 0 ? PRINT_PAGE.height / height : 1);
+  return Math.min(1, fit);
+}
+
+// The print layout's rules, each selector under `pre` ('' on paper,
+// 'html.printing ' while measuring before printing).
+function printRules(pre) {
+  const rule = (sels, body) => `${sels.split(', ').map((x) => pre + x).join(', ')} { ${body} }`;
+  return [
+    rule('body', 'background: #fff;'),
+    rule('.kids, .views, .nav button, #print, #close-btn', 'display: none;'),
+    rule('.top, .nav, main, .legend', 'padding-left: 0; padding-right: 0;'),
+    rule('.top', 'border-bottom: none; padding-top: 0; padding-bottom: 2px;'),
+    rule('.nav', 'padding-top: 4px;'),
+    rule('.legend', 'padding-bottom: 0;'),
+    rule('.week .day', 'min-height: 470px;'),
+    rule('.month .day', 'min-height: 84px;'),
+    rule('.day.today', 'box-shadow: none;'),
+    rule('.cal, .day, .ev', 'break-inside: avoid;'),
+    rule('.ev-box', 'display: inline-block; width: 11px; height: 11px; border: 1.5px solid #374151; border-radius: 2px; background: #fff; align-self: center;'),
+  ].join('\n');
 }
 
 // The page's look (popup/calendar.js adds it).
@@ -200,65 +355,93 @@ button { font: inherit; cursor: pointer; }
 .nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 14px 24px 8px; }
 .nav button { height: 32px; min-width: 32px; padding: 0 10px; border: 1px solid #d3d7dc; border-radius: 8px; background: #fff; font-weight: 600; }
 .nav h2 { margin: 0 12px 0 6px; font-size: 18px; }
+/* Close, as on Settings: gray, with an ✕. */
+#close-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #6b7785; border-radius: 9px; background: #6b7785; color: #fff; padding: 6px 14px; font-weight: 600; }
+#close-btn:hover { background: #4b5563; border-color: #4b5563; }
+#print { border: 1px solid #d3d7dc; border-radius: 9px; background: #fff; padding: 6px 14px; font-weight: 600; color: #4b5563; }
 .counts { display: flex; gap: 12px; color: var(--muted); font-size: 13px; }
 .counts b { color: var(--ink); }
 .counts .c-missing b { color: #b42318; }
-.counts .c-overdue b { color: #92400e; }
+.counts .c-overdue b { color: #b42318; }
 main { padding: 4px 24px 8px; }
-.cal .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.cal .dows { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 4px; }
+.cal .grid, .cal .dows { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.cal .dows { margin-bottom: 4px; }
+/* Saturday and Sunday: one narrow strip after Friday, about a third of a day. */
+.cal .with-weekend { grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 0.3fr); }
+.weekend-strip { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.weekend-head { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; text-align: center; }
+.month .weekend-head { display: none; }
+.cal .weekend-strip .day { flex: 1 1 0; min-height: 0; padding: 4px; }
+.weekend-strip .day-num { font-size: 11px; }
+.weekend-strip .ev { padding: 2px 4px; font-size: 11px; }
+.weekend-strip .ev-grade { display: none; }
+.dow-weekend { padding-left: 0; text-align: center; }
 .dow { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding-left: 6px; }
 .day { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .week .day { min-height: 340px; }
 .month .day { min-height: 118px; }
 .day.weekend { background: #fafafa; }
+.weekend-strip .ev .ev-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day.other { opacity: .45; }
 .day.today { border: 2px solid var(--blue); box-shadow: 0 0 0 3px #dbeafe; }
 .day-num { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
 .day.today .day-num { color: var(--blue); }
 .none { color: #9ca3af; font-size: 12px; font-style: italic; }
 .more { color: var(--muted); font-size: 12px; padding-left: 4px; }
-.ev { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; padding: 5px 7px 5px 22px; border-radius: 7px; border-left: 4px solid; text-decoration: none; color: var(--ink); font-size: 13px; }
-.month .ev { padding: 2px 6px 2px 20px; font-size: 12px; flex-wrap: nowrap; overflow: hidden; }
-.month .ev .ev-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+.ev { display: flex; align-items: baseline; gap: 2px 6px; padding: 4px 6px; border-radius: 6px; text-decoration: none; color: var(--ink); font-size: 13px; }
+.month .ev { padding: 2px 5px; font-size: 12px; overflow: hidden; }
+.ev-title { font-weight: 600; min-width: 0; }
+.month .ev .ev-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
 a.ev:hover .ev-title { text-decoration: underline; }
-.ev.done { background: #ecfdf3; border-color: #16a34a; }
-.ev.done .ev-title { color: #3f4b57; }
-.ev.missing { background: #fef2f2; border-color: #dc2626; }
-.ev.overdue { background: #fffbeb; border-color: #d97706; }
-.ev.open { background: #eff6ff; border-color: #3b82f6; }
-.ev.skipped { background: #f6f7f9; border-color: #d3d7dc; }
-.ev.skipped .ev-title { color: var(--muted); font-weight: 500; }
-.ev.big .ev-title { font-weight: 700; }
-.ev-mark { position: absolute; left: 6px; top: 5px; font-weight: 800; width: 10px; text-align: center; }
-.month .ev-mark { top: 2px; }
-.ev.done .ev-mark { color: #16a34a; }
-.ev.missing .ev-mark { color: #dc2626; }
-.ev.overdue .ev-mark { color: #d97706; }
-.ev-title { font-weight: 600; }
-.ev-sub { flex: 1 1 auto; color: var(--muted); font-size: 12px; }
-.ev-pct { margin-left: auto; font-weight: 700; color: #15803d; font-size: 12px; }
-.tag { display: inline-block; padding: 0 5px; border-radius: 5px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; flex: 0 0 auto; }
-.tag.test { background: #ede9fe; color: #5b21b6; }
-.tag.project { background: #fce7f3; color: #9d174d; }
+.ev.done .ev-title { text-decoration: line-through; font-weight: 500; }
+/* Each item: white, black text, its class's color as the bar on the left.
+   Tests and projects have their own fill (the same in the key), bold, so
+   they stand out whatever the class. */
+${CLASS_BORDERS.map((c, i) => `.c${i} { background: #fff; border-left: 4px solid ${c}; }`).join('\n')}
+.ctask { background: #fff; border-left: 4px solid ${TASK_BORDER}; }
+.ev.test, .key.test { background: ${TEST_FILL}; }
+.ev.project, .key.project { background: ${PROJECT_FILL}; }
+.ev.test .ev-title, .ev.project .ev-title, .key.test, .key.project { font-weight: 800; }
+/* Missing and overdue: filled light red, red text, whatever the class or
+   kind: last, so it wins over a test's or project's fill. */
+.ev.missing, .ev.overdue, .key.missing { background: #fee2e2; }
+.ev.missing .ev-title, .ev.overdue .ev-title, .key.missing { color: #b42318; }
+/* The box to tick by pencil: on paper only (printRules). */
+.ev-box { display: none; flex: 0 0 auto; }
+.ev-mark { flex: 0 0 auto; font-size: 12px; }
+.missing-icon { display: inline-block; vertical-align: -1px; }
+.ev-grade { margin-left: auto; font-weight: 700; color: #15803d; font-size: 12px; white-space: nowrap; }
+.key { padding: 2px 8px; border-radius: 6px; }
+.key-icon { margin-right: 4px; }
 .legend { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 4px 24px 24px; margin: 0; color: var(--muted); font-size: 12px; }
-.legend .ev { font-size: 12px; padding: 2px 8px 2px 22px; }
-.legend .ev.open { padding-left: 8px; }
-.legend .ev-mark { top: 2px; }
-@media (max-width: 760px) {
-  .top, .nav, main, .legend { padding-left: 12px; padding-right: 12px; }
-  .week .grid { grid-template-columns: 1fr; }
-  .week .day { min-height: 0; }
-  .month .day { min-height: 64px; padding: 4px; }
-  .month .ev .ev-title, .month .ev .tag { display: none; }
-  .month .ev { padding: 0; border-left-width: 0; background: none; }
-  .month .ev-mark { position: static; width: 8px; height: 8px; border-radius: 50%; font-size: 0; background: currentColor; }
-  .month .ev.open .ev-mark { color: #3b82f6; }
-  .month .ev.skipped .ev-mark { color: #c9ced5; }
-  .month .day { flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 4px; }
-  .month .day-num { flex-basis: 100%; }
-  .month .day > .ev { display: inline-flex; }
-  .month .ev-pct { display: none; }
-  .month .more { font-size: 10px; padding: 0; line-height: 8px; }
+/* Phones (screens only: paper always gets the wide calendar). */
+@media screen and (max-width: 760px) {
+  /* Not while measuring for print (html.printing): paper gets the wide calendar. */
+  html:not(.printing) .top, html:not(.printing) .nav, html:not(.printing) main, html:not(.printing) .legend { padding-left: 12px; padding-right: 12px; }
+  html:not(.printing) .week .grid { grid-template-columns: 1fr; }
+  html:not(.printing) .week .day { min-height: 0; }
+  html:not(.printing) .month .day { min-height: 64px; padding: 4px; }
+  html:not(.printing) .month .ev { width: 9px; height: 9px; padding: 0; border-left-width: 0; border-radius: 50%; font-size: 0; }
+  html:not(.printing) .month .ev > * { display: none; }
+  html:not(.printing) .month .day > .ev { display: inline-block; margin: 1px; }
+  /* Dots in the class's border color, as on the dashboard's small month. */
+${CLASS_BORDERS.map((c, i) => `  html:not(.printing) .month .ev.c${i} { background: ${c}; }`).join('\n')}
+  html:not(.printing) .month .ev.ctask { background: ${TASK_BORDER}; }
+  html:not(.printing) .month .ev.missing, html:not(.printing) .month .ev.overdue { background: #dc2626; }
+  html:not(.printing) .month .ev-grade { display: none; }
+  html:not(.printing) .month .more { font-size: 10px; padding: 0; line-height: 8px; }
+}
+/* Printing (the Print button, or the browser's own Print): the calendar as
+   on a wide screen, on one landscape page, without the buttons. The same
+   rules apply on paper (@media print) and under html.printing, which
+   calendar.js adds before printing to measure the page and shrink it to fit
+   (printScale) when it's too tall. */
+html.printing body { width: ${PRINT_PAGE.width}px; }
+${printRules('html.printing ')}
+@page { size: landscape; margin: 10mm; }
+@media print {
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+${printRules('')}
 }
 `;
+

@@ -131,6 +131,15 @@ body:has(.demo-banner:not([hidden])) { padding-bottom: 40px; }
 .task-list li.editing { background: #f5f8ff; }
 .tasks-kids { margin: 4px 0 6px; max-width: 420px; }
 .task-list .empty { color: #6b7280; font-size: 13px; }
+/* Classes: each class's icon and color (class-look.js). */
+.look-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.look-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0 10px 12px; border-top: 1px solid var(--line-2); border-left: 4px solid var(--bar, transparent); flex-wrap: wrap; }
+.look-list .look-name { flex: 1 1 160px; min-width: 0; }
+.look-list select { height: 34px; border: 1px solid #d3d7dc; border-radius: 8px; background: #fff; font-size: 14px; padding: 0 8px; max-width: 230px; }
+.look-list .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+.look-list .swatches button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--bar); background: var(--fill); padding: 0; cursor: pointer; }
+.look-list .swatches button[aria-checked="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+.look-list .empty { color: #6b7280; font-size: 13px; border-left: none; padding-left: 0; }
 .task-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line-2); margin-top: 6px; }
 .task-form input[type="text"] { flex: 1 1 220px; height: 36px; padding: 0 10px; border: 1px solid #d3d7dc; border-radius: 8px; font-size: 14px; }
 .task-form .days { display: inline-flex; gap: 3px; }
