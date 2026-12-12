@@ -142,6 +142,7 @@ async function main() {
     'popup/popup': path.join(extDir, 'popup', 'popup.js'),
     'popup/dashboard': path.join(extDir, 'popup', 'dashboard.js'),
     'popup/print': path.join(extDir, 'popup', 'print.js'),
+    'popup/calendar': path.join(extDir, 'popup', 'calendar.js'),
     'options/options': path.join(extDir, 'options', 'options.js'),
   };
   // Each bundle has its own defines (What's new, the web role), so one
@@ -178,6 +179,7 @@ async function main() {
   await cp(path.join(extDir, 'popup', 'popup.html'), path.join(distDir, 'popup', 'popup.html'));
   await cp(path.join(extDir, 'popup', 'dashboard.html'), path.join(distDir, 'popup', 'dashboard.html'));
   await cp(path.join(extDir, 'popup', 'print.html'), path.join(distDir, 'popup', 'print.html'));
+  await cp(path.join(extDir, 'popup', 'calendar.html'), path.join(distDir, 'popup', 'calendar.html'));
   await cp(path.join(extDir, 'popup', 'demo-data.json'), path.join(distDir, 'popup', 'demo-data.json'));
   await cp(path.join(extDir, 'options', 'options.html'), path.join(distDir, 'options', 'options.html'));
   await cp(path.join(extDir, 'options', 'options.css'), path.join(distDir, 'options', 'options.css'));
@@ -186,7 +188,7 @@ async function main() {
   // Web build: the popup and options pages run on the mock server's origin
   // with no background of their own, so each loads the background script first.
   if (isWeb) {
-    for (const page of ['popup/popup.html', 'popup/dashboard.html', 'popup/print.html', 'options/options.html']) {
+    for (const page of ['popup/popup.html', 'popup/dashboard.html', 'popup/print.html', 'popup/calendar.html', 'options/options.html']) {
       const file = path.join(distDir, page);
       const html = await readFile(file, 'utf8');
       const own = html.match(/<script src="[^"]+"><\/script>/);

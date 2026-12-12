@@ -451,6 +451,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
         ? `<button class="icon-btn busy" type="button" data-act="refresh" disabled aria-label="Refreshing grades" title="Refreshing grades">${ICON.spinner}</button>`
         : `<button class="icon-btn" type="button" data-act="refresh" aria-label="Refresh grades" title="Refresh grades">${ICON.refresh}</button>`) +
       (current ? `<button class="icon-btn" type="button" data-act="share" aria-label="${SHARE_LABEL}" title="${SHARE_LABEL}">${shareIcon()}</button>` : '') +
+      (current ? `<button class="icon-btn" type="button" data-act="calendar" aria-label="Calendar" title="Calendar: what got done and what's coming">${ICON.calendar}</button>` : '') +
       (current ? `<button class="icon-btn" type="button" data-act="print" aria-label="${PRINT_LABEL}" title="${PRINT_LABEL}">${ICON.printer}</button>` : '') +
       `<button class="icon-btn" type="button" data-act="options" aria-label="Settings" title="Settings">${ICON.cog}</button>` +
       '<!--close--></div></div>';
@@ -707,6 +708,15 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     const { act, uid, aid } = btn.dataset;
     if (act === 'share') {
       await sharePicture(btn);
+      return;
+    }
+    if (act === 'calendar') {
+      // The calendar page opens in its own tab (popup/calendar.html).
+      try {
+        await browser.runtime.sendMessage({ type: 'open-calendar', site: getSite() || null, uid: pickedUid });
+      } catch (err) {
+        setStatus(`Couldn’t open the calendar: ${err && err.message ? err.message : err}`);
+      }
       return;
     }
     if (act === 'print') {

@@ -216,6 +216,16 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   Schoology's page narrows to the space left via a class on <html> and a
   small style element, both removed when the panel closes). The toolbar popup shows the same view
   (`src/dashboard-view.js`). `settings.showPanel` turns the panel off.
+- Calendar page (`popup/calendar.html`, `src/calendar-view.js`), opened by
+  the dashboard header's calendar button (message `open-calendar`): one
+  child's work by due date, a week (Monday to Sunday, a column a day) or a
+  month (whole weeks, up to 3 items a day, then "+N more"). Each item is
+  colored by where it stands (`weekState`: done, missing, overdue or coming
+  up), tests and projects are tagged (`bigKind`), graded work shows its
+  percent when grades are shown, and today is outlined. ‹ Today › move a week
+  or month at a time (arrow keys too); a parent switches children; the
+  choice stays in the address (`?uid=&view=&date=`). Excused work is left
+  out. On a phone the week is a list and the month shows colored dots.
 
 `extension/src/rules.js` (pure JS, no chrome APIs, importable by node tests):
 - `DEFAULT_SETTINGS` — object: `{ gradeThreshold: 75, missingThreshold: 2, overdueThreshold: 4,
@@ -386,6 +396,7 @@ message; extension pages (popup, options, dashboard) may name a `site`.
   the class's teachers (same origin as the site only).
 - `view-child` — `{ uid }`: make the parent's session view that child.
 - `open-print` — open the print sheet for a child.
+- `open-calendar` — open the calendar page for a child.
 - `open-options` — open the settings page (content scripts can't).
 - `run-live-probe` — dev builds, extension pages only.
 - `grades-page-url` — dev builds only: remember the last Grades URL.

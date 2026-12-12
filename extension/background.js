@@ -650,6 +650,16 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
       await browser.tabs.create(opts);
       return { ok: true };
     }
+    case 'open-calendar': {
+      // The dashboard's calendar button: the child's work by due date
+      // (popup/calendar.html), in a new tab next to this one.
+      const site = await siteOf(requestedSite(message.site, sender));
+      const q = new URLSearchParams({ site, uid: String(message.uid || '') });
+      const opts = { url: browser.runtime.getURL(`popup/calendar.html?${q}`) };
+      if (sender && sender.tab && typeof sender.tab.index === 'number') opts.index = sender.tab.index + 1;
+      await browser.tabs.create(opts);
+      return { ok: true };
+    }
     case 'open-options': {
       // From the in-page panel: content scripts cannot open the options page.
       await browser.runtime.openOptionsPage();

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snoopy's Grades – calendar</title>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img id="logo" alt="" width="32" height="32"><h1 id="who">Calendar</h1></div>
+  <div id="kids" class="kids" role="group" aria-label="Child"></div>
+  <div class="views" role="group" aria-label="View">
+    <button type="button" data-view="week" aria-pressed="true">Week</button><button type="button" data-view="month" aria-pressed="false">Month</button>
+  </div>
+</header>
+<nav class="nav">
+  <button type="button" id="prev" aria-label="Earlier">‹</button>
+  <button type="button" id="today">Today</button>
+  <button type="button" id="next" aria-label="Later">›</button>
+  <h2 id="title"></h2>
+  <div id="counts" class="counts"></div>
+</nav>
+<main id="cal"></main>
+<p class="legend"><span class="ev done"><span class="ev-mark">✓</span>Done</span><span class="ev missing"><span class="ev-mark">!</span>Missing</span><span class="ev overdue"><span class="ev-mark">•</span>Overdue</span><span class="ev open">Coming up</span><span class="tag test">test</span><span class="tag project">project</span></p>
+<script src="calendar.js"></script>
+</body>
+</html>
