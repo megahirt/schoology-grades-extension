@@ -60,7 +60,7 @@ function hasBrowserStorage() {
 
 // Keys about one person's account on one site, and about the site itself
 // (see PER SITE AND PER USER above).
-export const USER_KEYS = ['dashboards', 'account', 'records', 'dailyLog', 'turnedIn', 'markedDone', 'classAdmins', 'classTeacher', 'dashboardChild', 'noSubmissions'];
+export const USER_KEYS = ['dashboards', 'account', 'records', 'dailyLog', 'turnedIn', 'markedDone', 'classAdmins', 'classTeacher', 'dashboardChild', 'noSubmissions', 'myTasks'];
 export const ORIGIN_KEYS = ['refreshState', 'user', 'loginUrl'];
 export const SITE_KEYS = [...USER_KEYS, ...ORIGIN_KEYS];
 
@@ -218,6 +218,9 @@ export const setTurnedIn = (v, site = currentSite) => storageSet('turnedIn', v, 
 // (usually Due soon) marked done. See summarizeStudent in rules.js.
 export const getMarkedDone = (site = currentSite) => storageGet('markedDone', {}, site);
 export const setMarkedDone = (v, site = currentSite) => storageSet('markedDone', v, site);
+// Own repeating tasks (my-tasks.js): { [childUid]: [task, ...] }, a student's under 'self'.
+export const getMyTasks = (site = currentSite) => storageGet('myTasks', {}, site);
+export const setMyTasks = (v, site = currentSite) => storageSet('myTasks', v, site);
 // Who is signed in on a site (see PER SITE AND PER USER above).
 export const getUser = (site = currentSite) => storageGet('user', null, originOf(site));
 export async function setUser(v, site = currentSite) {

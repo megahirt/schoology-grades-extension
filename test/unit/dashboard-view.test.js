@@ -760,3 +760,38 @@ describe('dueSoonByDay', () => {
     expect(dueSoonByDay(list).map((a) => a.title)).toEqual(['Mon evening', 'Tue bare']);
   });
 });
+
+describe('own tasks in Due soon', () => {
+  const WED = new Date(2026, 11, 9, 12, 0).getTime();
+  const tasks = [{ id: 'b', name: 'Band practice', days: [1, 3, 5], time: '18:30' }, { id: 'v', name: 'Spanish vocab', days: [1, 2, 3, 4, 5] }];
+  const render = (isParentView, done = [], myTasks = tasks) => renderStudentBody({ studentName: 'Sam Rivera', courses: [] }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done },
+    { isParentView, now: WED, myTasks }).html;
+
+  it('shows each on its days, with no tag, and a mark button', () => {
+    const html = render(false);
+    expect(html).toContain('Due soon · 2'); // once each, on its next day
+    expect(html).toContain('Band practice');
+    expect(html).not.toContain('big-tag mine');
+    expect(html).toContain('data-aid="mine:b:2026-12-09"');
+  });
+
+  it('checks off like other work', () => {
+    const html = render(false, ['mine:v:2026-12-09']);
+    expect(html).toContain('Due soon · 1');
+    expect(html).toMatch(/class="row due-row marked"[^>]*title="Spanish vocab"/);
+  });
+
+  it('a + button by the Due soon heading adds one, with no text link', () => {
+    const html = render(false);
+    expect(html).toMatch(/<h2 class="sec-h[^"]*">.*Due soon · 2<button[^>]*data-act="my-tasks"[^>]*title="Add your own task"/);
+    expect(html).not.toContain('＋ Add your own task');
+  });
+
+  it('a parent sees the child\'s tasks and can tick them off, but not the school work', () => {
+    const html = render(true, ['mine:v:2026-12-09']);
+    expect(html).toContain('Band practice');
+    expect(html).toContain('data-aid="mine:b:2026-12-09"');
+    expect(html).toMatch(/class="row due-row marked"[^>]*title="Spanish vocab"/);
+    expect(html).toMatch(/data-act="my-tasks" data-uid="u1"[^>]*title="Add a task for Sam"/);
+  });
+});
