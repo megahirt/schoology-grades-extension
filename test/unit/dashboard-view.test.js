@@ -787,6 +787,23 @@ describe('own tasks in Due soon', () => {
     expect(html).not.toContain('＋ Add your own task');
   });
 
+  it('escapes a task\'s name', () => {
+    const html = render(false, [], [{ id: 'x', name: '<img src=x onerror=alert(1)>', days: [0, 1, 2, 3, 4, 5, 6] }]);
+    expect(html).not.toContain('<img src=x');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  });
+
+  it('a task turned off or past its end date stays out of Due soon', () => {
+    const html = render(false, [], [
+      { id: 'a', name: 'Off task', days: [3], off: true },
+      { id: 'b', name: 'Ended task', days: [3], until: '2026-12-08' },
+      { id: 'c', name: 'On task', days: [3] },
+    ]);
+    expect(html).toContain('On task');
+    expect(html).not.toContain('Off task');
+    expect(html).not.toContain('Ended task');
+  });
+
   it('a parent sees the child\'s tasks and can tick them off, but not the school work', () => {
     const html = render(true, ['mine:v:2026-12-09']);
     expect(html).toContain('Band practice');

@@ -413,7 +413,7 @@ message; extension pages (popup, options, dashboard) may name a `site`.
   the class's teachers (same origin as the site only).
 - `view-child` — `{ uid }`: make the parent's session view that child.
 - `open-print` — open the print sheet for a child.
-- `open-options` — open the settings page (content scripts can't); with `section` (and `kid`), at that section for that child.
+- `open-options` — open the settings page (content scripts can't); with `section` (and `kid`), at that section for that child (`optionsPath`, `src/options-link.js`).
 - `run-live-probe` — dev builds, extension pages only.
 - `grades-page-url` — dev builds only: remember the last Grades URL.
 

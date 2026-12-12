@@ -59,6 +59,13 @@ describe('withMyTasks', () => {
     expect(out.dueTomorrow.map((a) => [a.title, a.due])).toEqual([['Band', '2026-12-10T23:59:00']]);
     expect(full.dueToday).toHaveLength(1);
   });
+  it('on a Friday, a Monday-only task shows as Monday\'s (Due soon runs to the next school day)', () => {
+    const fri = at(11);
+    const mon = new Date(2026, 11, 15, 0, 0); // dueSoonEnd: through Monday
+    const out = withMyTasks({ dueToday: [], dueTomorrow: [] }, [{ id: 'm', name: 'Lab prep', days: [1] }], fri, mon);
+    expect(out.dueToday).toEqual([]);
+    expect(out.dueTomorrow.map((a) => a.due)).toEqual(['2026-12-14T23:59:00']);
+  });
   it('is the same summary with no tasks', () => {
     const full = { dueToday: [], dueTomorrow: [] };
     expect(withMyTasks(full, [], at(9))).toBe(full);
