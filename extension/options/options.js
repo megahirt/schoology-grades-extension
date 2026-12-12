@@ -4,6 +4,7 @@
 //   Developer (dev builds only).
 
 import browser from 'webextension-polyfill';
+import { closeThisTab } from '../src/close-tab.js';
 import { DEFAULT_SETTINGS, hasGradeData } from '../src/rules.js';
 import { getSettings, setSettings, getDashboards, getAccount, getLiveTest, setSite, changedFor } from '../src/storage.js';
 import { loadDemo, initials, feedbackHref, ABOUT_URL, REAL_SCHOOLOGY, MOCK_SCHOOLOGY } from '../src/dashboard-view.js';
@@ -275,7 +276,7 @@ async function init() {
   } else {
     logo.src = browser.runtime.getURL('icons/icon128.png');
   }
-  $('close-btn').addEventListener('click', closeSettings);
+  $('close-btn').addEventListener('click', closeThisTab);
   $('about-site').href = ABOUT_URL;
   $('about-name').href = ABOUT_URL;
   $('feedback-link').href = feedbackHref(browser);
@@ -298,19 +299,3 @@ async function init() {
 }
 
 init();
-
-// Close: go back to Schoology and close this tab. If a Schoology tab is
-// open in this window, bring the one used last to the front first; the
-// browser picks the tab to show otherwise.
-async function closeSettings() {
-  try {
-    const me = await browser.tabs.getCurrent();
-    const tabs = await browser.tabs.query({ currentWindow: true });
-    const isSchoology = (t) => { try { return /schoology/i.test(new URL(t.url).hostname); } catch { return false; } };
-    const back = tabs.filter((t) => (!me || t.id !== me.id) && isSchoology(t))
-      .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0];
-    if (back) await browser.tabs.update(back.id, { active: true });
-    if (me) { await browser.tabs.remove(me.id); return; }
-  } catch { /* fall through */ }
-  window.close();
-}
