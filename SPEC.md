@@ -162,8 +162,7 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
     here until graded, even after its due date. If the teacher marks it
     Missing it counts as Missing again (a "done" mark never hides Missing).
   Stored as `turnedIn` and `markedDone`: `{ [studentUid]: [assignmentId] }`.
-- Own tasks (`src/my-tasks.js`, settings page "Own tasks" / "My own
-  tasks"): things Schoology doesn't track (band practice, vocabulary
+- Own tasks (`src/my-tasks.js`, settings page "Custom tasks"): things Schoology doesn't track (band practice, vocabulary
   review), each on chosen days of the week, with an optional time and end
   date. A student keeps their own; a parent keeps a list per child (a box
   per child on the card). Each shows in Due soon once, on its next day in

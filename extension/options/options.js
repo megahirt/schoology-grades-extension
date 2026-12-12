@@ -265,10 +265,6 @@ async function writeTasks(list) {
 async function renderMyTasks(kids, isStudent) {
   const wanted = new URLSearchParams(location.search).get('kid');
   if (!kids.some(([uid]) => uid === taskKid)) taskKid = kids.some(([uid]) => uid === wanted) ? wanted : kids[0][0];
-  $('tasks-title').textContent = isStudent ? 'My own tasks' : 'Own tasks';
-  $('tasks-intro').textContent = isStudent
-    ? "Things to do that Schoology doesn't track, like band practice or vocabulary review. Each shows in Due soon on its days, and you tick it off like other work. A missed day just goes away: it never counts as Missing or Overdue."
-    : "Things to do that Schoology doesn't track, like band practice or reading minutes. Each shows in the child's Due soon on its days, and you tick it off there. A missed day just goes away: it never counts as Missing or Overdue, or toward GO/NO-GO.";
   const picker = $('task-kids');
   picker.hidden = isStudent || kids.length < 2;
   // eslint-disable-next-line no-unsanitized/property -- names go through escapeHtml
