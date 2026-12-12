@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   setSite, getSite, siteKey, storageGet, storageSet, getSites,
   getDashboards, setDashboards, getAccount, setAccount, getTurnedIn, setTurnedIn, getSettings, setSettings, __clearMemoryStore,
-  getUser, setUser, scopeOf, changedFor, getLoginUrl, setLoginUrl, loginUrlFor,
+  getUser, setUser, scopeOf, changedFor, getLoginUrl, setLoginUrl, loginUrlFor, getMyTasks, setMyTasks,
 } from '../../extension/src/storage.js';
 
 const APP = 'https://app.schoology.com';
@@ -80,6 +80,18 @@ describe('per-user storage', () => {
     expect((await getDashboards()).self.studentName).toBe('Sam Rivera');
     expect(await getTurnedIn()).toEqual({ self: ['a'] });
     expect(await getSites()).toEqual([NPC]);
+  });
+
+  it('custom tasks are each person\'s own on a site (none to start)', async () => {
+    setSite(NPC);
+    await setUser({ uid: '11', signedOut: false });
+    expect(await getMyTasks()).toEqual({});
+    await setMyTasks({ self: [{ id: 't1', name: 'Piano', days: [1] }] });
+    expect(await storageGet('myTasks', null, `${NPC}#11`)).toEqual({ self: [{ id: 't1', name: 'Piano', days: [1] }] });
+    await setUser({ uid: '22', signedOut: false });
+    expect(await getMyTasks()).toEqual({});
+    await setUser({ uid: '11', signedOut: false });
+    expect((await getMyTasks()).self).toHaveLength(1);
   });
 
   it('two parents on one site keep their own children', async () => {
