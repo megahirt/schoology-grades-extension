@@ -174,6 +174,16 @@ async function seedUserData(worker, values) {
   }, { site: new URL(base).origin, values });
 }
 
+// One user key (e.g. myTasks) for whoever is signed in, as the extension
+// keeps it ("<key>@<origin>#<uid>"). Run after the first refresh.
+async function setUserKey(worker, key, value) {
+  await worker.evaluate(async ({ site, key, value }) => {
+    const { [`user@${site}`]: user } = await chrome.storage.local.get(`user@${site}`);
+    if (!user || !user.uid) throw new Error(`no signed-in user recorded for ${site}`);
+    await chrome.storage.local.set({ [`${key}@${site}#${user.uid}`]: value });
+  }, { site: new URL(base).origin, key, value });
+}
+
 // Daily log: one entry per day. `missingOn(daysAgo)` says how many items
 // were teacher-marked Missing that day.
 function dailyLog(missingOn, days = 60) {
@@ -498,6 +508,61 @@ try {
       const flat = await save(print.locator('.paper'), 'print-sheet');
       await print.close();
       await paperShot(flat, 'print-paper');
+
+      // New in 2.1. Sam gets a custom task (piano practice on Tuesdays and
+      // Thursdays, the past ones ticked off), added only now so the shots
+      // above stay as they were.
+      await setUserKey(worker, 'myTasks', { 2000001: [{ id: 'piano', name: 'Piano practice', days: [2, 4], time: '19:00' }] });
+      await setUserKey(worker, 'markedDone', { 2000001: ['mine:piano:2026-11-03', 'mine:piano:2026-11-05'] });
+      {
+        const { page: p2, sheet: s2, body: b2 } = await openPanel(ctx, '/showcase', { width: DESKTOP.width, height: 1500 });
+        await waitIdle(s2);
+        await s2.getByRole('tab', { name: 'Sam' }).click();
+        await s2.locator('.card', { hasText: 'Sam Rivera' }).waitFor();
+        await s2.locator('h2', { hasText: 'Due soon' }).waitFor();
+        await p2.waitForTimeout(400);
+        const crop = async (title, name) => {
+          const sec = s2.locator('section.sec').filter({ has: p2.locator('h2', { hasText: title }) });
+          await scrollTo(sec);
+          await b2.evaluate((el) => { el.scrollTop -= 160; });
+          await p2.waitForTimeout(400);
+          const b = await sec.boundingBox();
+          const pad = 12;
+          await save(p2, name, { clip: { x: b.x - pad, y: b.y - pad, width: b.width + 2 * pad, height: b.height + 2 * pad } });
+        };
+        // Due soon with the custom task in it, and the Tests & projects section.
+        await crop('Due soon', 'custom-task');
+        await crop('Tests & projects', 'tests-projects');
+        await p2.close();
+      }
+
+      // The calendar page: Sam's month.
+      {
+        const cal = await ctx.newPage();
+        await cal.emulateMedia({ reducedMotion: 'reduce' });
+        await cal.setViewportSize({ width: 1280, height: 900 });
+        const cq = new URLSearchParams({ site: new URL(base).origin, uid: '2000001', view: 'month' });
+        await cal.goto(`chrome-extension://${extId}/popup/calendar.html?${cq}`);
+        await cal.locator('#cal .ev').first().waitFor();
+        await hideDev(cal);
+        await cal.waitForTimeout(400);
+        await save(cal, 'calendar', { fullPage: true });
+        await cal.close();
+      }
+
+      // Both kids printed on one sheet, as strips with a cut line.
+      {
+        const fam = await ctx.newPage();
+        await fam.setViewportSize({ width: 900, height: 1200 });
+        const fq = new URLSearchParams({ site: new URL(base).origin, uid: jamieUid, uids: `2000001,${jamieUid}`, auto: '0' });
+        await fam.goto(`chrome-extension://${extId}/popup/print.html?${fq}`);
+        await fam.locator('.paper').first().waitFor();
+        await hideDev(fam);
+        await fam.waitForTimeout(400);
+        const strips = await save(fam.locator('.paper').first(), 'print-family-raw');
+        await fam.close();
+        await paperShot(strips, 'print-family');
+      }
 
       // Settings page.
       const opts = await ctx.newPage();

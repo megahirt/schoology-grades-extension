@@ -373,7 +373,8 @@ main { padding: 4px 24px 8px; }
 .weekend-strip { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .weekend-head { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; text-align: center; }
 .month .weekend-head { display: none; }
-.cal .weekend-strip .day { flex: 1 1 0; min-height: 0; padding: 4px; }
+.cal .weekend-strip .day { flex: 1 1 0; min-height: min-content; padding: 4px; }
+.cal .weekend-strip .day > * { flex-shrink: 0; } /* a short cell never squashes its item */
 .weekend-strip .day-num { font-size: 11px; }
 .weekend-strip .ev { padding: 2px 4px; font-size: 11px; }
 .weekend-strip .ev-grade { display: none; }
