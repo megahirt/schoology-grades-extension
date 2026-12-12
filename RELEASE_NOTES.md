@@ -8,6 +8,21 @@ becomes the What's new note the extension shows once after updating, the
 App Store's What's New, the Firefox release notes and the top of the
 GitHub release. Format: `scripts/release-notes.mjs`.
 
+## 2.1.0 — December 12, 2026
+
+### ✨ New
+
+- 📅 A calendar: a week or a month of work by due date, opened from a new Calendar section on the dashboard with a small month view. It prints on one page, with boxes to tick off by pencil.
+- 🎨 Pick a color and an icon for each class in Settings → Classes; they show beside each class and on the calendar.
+- ✅ Custom tasks: repeating to-dos like band practice or reading minutes, shown in Due soon and on the calendar.
+- 🗓️ A Tests & projects section under Due soon, and Due soon now covers the next two school days.
+- 🖨️ Parents can print several kids at once, up to three to a page with cut lines.
+- 📂 The first class opens by itself the first time you see your grades each session.
+
+### 🛠️ Fixed
+
+- 🔥 Hot off the press shows the past 4 school days, at most 10 grades.
+
 ## 2.0.0 — December 5, 2026
 
 ### ✨ New

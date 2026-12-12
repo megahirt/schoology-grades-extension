@@ -30,7 +30,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .side a { display: block; padding: 9px 12px; border-radius: 8px; text-decoration: none; font-weight: 500; color: #4b5563; }
 .side a:hover, .side a.active { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
 .content { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
-@media (max-width: 720px) { .side { position: static; max-width: none; flex-direction: row; flex-wrap: wrap; } }
+/* Once the menu no longer fits beside the settings (200 + 24 + 560 + 48 px),
+   it sits above them as a row, not sticky: a sticky column would cover them. */
+@media (max-width: 840px) { .side { position: static; max-width: none; flex-direction: row; flex-wrap: wrap; } }
 
 .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 4px; scroll-margin-top: 16px; }
 .card-h { margin-bottom: 10px; display: flex; flex-direction: column; gap: 4px; }

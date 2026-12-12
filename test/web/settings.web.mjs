@@ -55,6 +55,7 @@ import {
   WAIT_PREFIX, clickDashboard, count, countIn, expectDashboard, freshStart, inDashboard, realClickDashboard, refreshNow,
   requestsTo, sessionSuite, signIn, skipReason, switchToNewWindow, text, updateSettings, useMock, visible, waitForPanel,
 } from './helpers.mjs';
+import { BROWSER } from './driver.mjs';
 
 const OPTIONS = '/__ext/options/options.html';
 const POPUP = '/__ext/popup/dashboard.html';
@@ -153,6 +154,20 @@ async function autoSavingStudentPage({ browser, base }) {
     await see(link, (l) => l && l.href === 'https://buymeacoffee.com/megahirt', 'Buy me a coffee link', 'Buy me a coffee');
     await see(link, (l) => l && l.href === 'mailto:gradesdashboard@hirtfamily.net?subject=A%20note%20of%20encouragement', 'Send an encouraging note link', 'Send an encouraging note');
     await see(text, /^Version \d+\.\d+\.\d+/, '#version', '#version');
+    // The section menu never covers the settings: beside them it can stick,
+    // above them (a narrow window) it's a row that scrolls away.
+    await see((root, q) => {
+      const side = q('.side')[0]; const content = q('.content')[0];
+      const above = content.getBoundingClientRect().top >= side.getBoundingClientRect().bottom - 1 && content.getBoundingClientRect().left < side.getBoundingClientRect().right;
+      return above ? getComputedStyle(side).position : 'beside';
+    }, (v) => v === 'beside' || v === 'static', 'the menu is beside the settings, or above them and not sticky');
+    if (BROWSER === 'chrome') {
+      // 800 px wide (Safari's CI window): the menu wraps above the settings.
+      const was = await browser.getWindowSize();
+      await browser.setWindowSize(800, was.height);
+      await see((root, q) => getComputedStyle(q('.side')[0]).position, 'static', 'at 800 px the menu sits above, not sticky');
+      await browser.setWindowSize(was.width, was.height);
+    }
     // Family rules are for parents only; removed choices are gone.
     await see((root, q, sel, name) => q(sel).filter((e) => e.textContent.trim() === name).every((e) => !shown(e)), true, 'Family rules heading hidden', HEADINGS, 'Family rules');
     for (const gone of ['Who sees grades', 'Not so good', 'Show the GO/NO-GO badge', 'Dashboard panel on Schoology pages']) {
