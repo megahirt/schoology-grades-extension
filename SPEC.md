@@ -162,6 +162,19 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
     here until graded, even after its due date. If the teacher marks it
     Missing it counts as Missing again (a "done" mark never hides Missing).
   Stored as `turnedIn` and `markedDone`: `{ [studentUid]: [assignmentId] }`.
+- Own tasks (`src/my-tasks.js`, settings page "Custom tasks"): things Schoology doesn't track (band practice, vocabulary
+  review), each on chosen days of the week, with an optional time and end
+  date. A student keeps their own; a parent keeps a list per child (a box
+  per child on the card). Each shows in Due soon once, on its next day in
+  Due soon's span (no tag), and is ticked off like other work by
+  whoever is looking, a parent too (id `mine:<task>:<date>`). Only the days ticked off are stored, and they
+  are kept, for a future calendar of what was done. A missed day
+  just goes away: never Missing or Overdue, and never part of GO/NO-GO, the
+  week's bar or records. On the card each task can be edited, turned off
+  and on, moved up or down, and removed (trash icon). Past its end date a
+  task stays in the list, turned off; turning it on clears the end date. A
+  + by the Due soon heading ("Add your own task", or "Add a task for Sam")
+  opens the card for that child (`options.html?kid=<uid>#my-tasks`).
 - Refresh: one at a time (`startRefresh` in background.js; a second request
   joins the running one; gives up after 2 minutes). Progress is stored as
   `refreshState` `{ running, startedAt, done, total, label, finishedAt, ok,
@@ -226,6 +239,19 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   or month at a time (arrow keys too); a parent switches children; the
   choice stays in the address (`?uid=&view=&date=`). Excused work is left
   out. On a phone the week is a list and the month shows colored dots.
+- Print page (`popup/print.html`, `src/print-view.js`): one child on one
+  sheet of Letter paper; long lists are cut with "+N more", then the sheet
+  shrinks to fit. A grey Close button closes the tab and goes back to
+  Schoology (`closeThisTab` in `src/close-tab.js`, shared with Settings).
+  A parent with two or more children gets a box per child
+  in the bar instead, with the child they were looking at ticked, and the
+  page waits for the Print button. One ticked: that child's sheet. Two or
+  more (`?uids=`): a strip per child, up to 3 a page (4 = 2 +
+  2, 5 = 3 + 2: `familyPages`), with a dotted cut line between strips. A strip (`renderSlip`) has a
+  one-line header (name, GO/NO-GO when shown, date) and Missing, Overdue, Due
+  soon and Tests & projects, each with a box to tick; no class table. Hot off
+  the press comes last when there's room: it's shortened first (to 2, `shortenOptional`), then
+  left out, before the to-do lists are cut (to 2 each).
 
 `extension/src/rules.js` (pure JS, no chrome APIs, importable by node tests):
 - `DEFAULT_SETTINGS` — object: `{ gradeThreshold: 75, missingThreshold: 2, overdueThreshold: 4,
@@ -348,6 +374,7 @@ User keys (one person's account on one site):
 - `dailyLog` — one entry a day (daily-log.js), for streaks and records.
 - `turnedIn` — `{ [studentUid]: [assignmentId, ...] }` marked turned in.
 - `markedDone` — `{ [studentUid]: [assignmentId, ...] }` (Due soon) marked done.
+- `myTasks` — own repeating tasks (`src/my-tasks.js`): `{ [childUid]: [{ id, name, days: [0-6], time?: 'HH:MM', until?: 'YYYY-MM-DD', off?: true }] }`, in the person's order; a student's own under `self`.
 - `classAdmins` — `{ [courseId]: { uids, at } }`, each class's admins, kept a
   month (Email the teacher).
 - `classTeacher` — `{ [courseId]: uid }`, the teacher last emailed per class.
@@ -397,7 +424,7 @@ message; extension pages (popup, options, dashboard) may name a `site`.
 - `view-child` — `{ uid }`: make the parent's session view that child.
 - `open-print` — open the print sheet for a child.
 - `open-calendar` — open the calendar page for a child.
-- `open-options` — open the settings page (content scripts can't).
+- `open-options` — open the settings page (content scripts can't); with `section` (and `kid`), at that section for that child.
 - `run-live-probe` — dev builds, extension pages only.
 - `grades-page-url` — dev builds only: remember the last Grades URL.
 

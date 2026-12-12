@@ -29,6 +29,7 @@
   <nav class="side" aria-label="Settings sections">
     <a href="#account">Account</a>
     <a href="#rules" id="rules-link" hidden>Family rules</a>
+    <a href="#my-tasks" id="my-tasks-link" hidden>Custom tasks</a>
     <a href="#display">Display</a>
     <a href="#privacy">Privacy &amp; data</a>
     <a href="#about">About</a>
@@ -77,6 +78,22 @@
         </div>
         <div class="field slider"><input id="overdue-threshold" type="range" min="2" max="8" step="1"><output for="overdue-threshold" id="overdue-threshold-out"></output></div>
       </div>
+    </section>
+
+    <section id="my-tasks" class="card" hidden>
+      <div class="card-h"><h2>Custom tasks</h2></div>
+      <div id="task-kids" class="seg tasks-kids" role="radiogroup" aria-label="Whose tasks" hidden></div>
+      <ul id="task-list" class="task-list"></ul>
+      <form id="task-form" class="task-form" autocomplete="off">
+        <input id="task-name" type="text" maxlength="60" placeholder="e.g. Band practice, 20 minutes" aria-label="Task">
+        <div class="days" role="group" aria-label="Days">
+          <button type="button" data-day="0" aria-pressed="false" title="Sunday">S</button><button type="button" data-day="1" aria-pressed="true" title="Monday">M</button><button type="button" data-day="2" aria-pressed="true" title="Tuesday">T</button><button type="button" data-day="3" aria-pressed="true" title="Wednesday">W</button><button type="button" data-day="4" aria-pressed="true" title="Thursday">T</button><button type="button" data-day="5" aria-pressed="true" title="Friday">F</button><button type="button" data-day="6" aria-pressed="false" title="Saturday">S</button>
+        </div>
+        <label class="opt">By <input id="task-time" type="time"></label>
+        <label class="opt">Until <input id="task-until" type="date"></label>
+        <button id="task-add" type="submit" class="btn primary">Add</button>
+        <button id="task-cancel" type="button" class="btn" hidden>Cancel</button>
+      </form>
     </section>
 
     <section id="display" class="card">

@@ -662,6 +662,13 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
     }
     case 'open-options': {
       // From the in-page panel: content scripts cannot open the options page.
+      // `section` opens it at one section (its id, e.g. "my-tasks"), and
+      // `kid` for one child (own tasks).
+      if (message.section && /^[a-z-]+$/.test(String(message.section))) {
+        const kid = /^[\w-]+$/.test(String(message.kid || '')) ? `?kid=${message.kid}` : '';
+        await browser.tabs.create({ url: browser.runtime.getURL(`options/options.html${kid}#${message.section}`) });
+        return { ok: true };
+      }
       await browser.runtime.openOptionsPage();
       return { ok: true };
     }

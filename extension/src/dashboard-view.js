@@ -35,6 +35,7 @@ import { escapeHtml, safeUrl } from './html.js';
 import { familyDueDates, summarizeStudent, effectiveSettings, isStudentAccount } from './rules.js';
 import { holidayFor } from './holidays.js';
 import { weekRange } from './rewards.js';
+import { tasksFor } from './my-tasks.js';
 
 export const DASHBOARD_CSS = css;
 
@@ -60,7 +61,7 @@ async function loadState() {
   // One storage read for this site's keys (who is signed in is resolved
   // once), and one for the shared ones.
   const [mine, shared] = await Promise.all([
-    storageGetMany({ dashboards: {}, account: null, turnedIn: {}, markedDone: {}, refreshState: null, dashboardChild: null, records: null, user: null, loginUrl: null }),
+    storageGetMany({ dashboards: {}, account: null, turnedIn: {}, markedDone: {}, refreshState: null, dashboardChild: null, records: null, user: null, loginUrl: null, myTasks: {} }),
     storageGetMany({ settings: null, [DEMO_KEY]: false }, null),
   ]);
   const dashboards = mine.dashboards || {};
@@ -72,6 +73,8 @@ async function loadState() {
     dashboards,
     turnedIn: mine.turnedIn || {},
     done: mine.markedDone || {},
+    // Own repeating tasks per child (my-tasks.js), shown in Due soon.
+    myTasks: mine.myTasks && typeof mine.myTasks === 'object' ? mine.myTasks : {},
     refreshState: mine.refreshState || null,
     // The child last picked in any popup or panel (storage key dashboardChild).
     lastChild: mine.dashboardChild || null,
@@ -406,7 +409,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
   }
 
   async function render() {
-    const { settings, dashboards, turnedIn, done, refreshState, lastChild, records, user, demo, loginUrl } = await loadState();
+    const { settings, dashboards, turnedIn, done, refreshState, lastChild, records, user, demo, loginUrl, myTasks } = await loadState();
     // The demo button only from nothing saved: leaving demo mode clears
     // everything, so it must never sit on top of real data.
     const offerDemo = showDemo && !demo && await hasNoSavedData(browser).catch(() => false);
@@ -492,7 +495,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
       drawnCharts.clear();
       // School breaks are found from every child's due dates (rules.js).
       const withBreaks = { ...settings, schoolDueDates: familyDueDates(dashboards) };
-      body = renderStudentBody(current, pickedUid, withBreaks, marks, { isParentView, openClass, records: records[pickedUid] }).html;
+      body = renderStudentBody(current, pickedUid, withBreaks, marks, { isParentView, openClass, records: records[pickedUid], myTasks: tasksFor(myTasks, pickedUid) }).html;
     }
     if (stale && !running && current) body = '<p class="stale">These grades are more than a day old. Press Refresh.</p>' + body;
     if (running) {
@@ -835,6 +838,9 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
     } else if (act === 'options') {
       if (openOptions) openOptions();
       else browser.runtime.openOptionsPage();
+    } else if (act === 'my-tasks') {
+      // The settings page, at own tasks, for this child.
+      browser.runtime.sendMessage({ type: 'open-options', section: 'my-tasks', kid: btn.dataset.uid || '' }).catch(() => {});
     } else if (act === 'replay-cues' && IS_DEV) {
       // Dev only: forget what this person has seen, so every animation plays
       // again: items fade in (and every piece of good news celebrates, not
@@ -936,7 +942,7 @@ export function mountDashboard(container, { browser, showDemo = true, openOption
   if (openLinksInActiveTab) root.addEventListener('auxclick', onClick); // middle-click
 
   // Only this site's data (and who is signed in there), plus the shared settings.
-  const WATCHED = ['dashboards', 'settings', 'turnedIn', 'markedDone', 'refreshState', 'dashboardChild', 'records', 'sites'];
+  const WATCHED = ['dashboards', 'settings', 'turnedIn', 'markedDone', 'refreshState', 'dashboardChild', 'records', 'sites', 'myTasks'];
   // Several keys change together (a refresh writes dashboards, records and
   // the daily log): one render for all of them.
   let renderQueued = false;

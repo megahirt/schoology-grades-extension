@@ -52,7 +52,8 @@ function shortDate(t, fullYear) {
 }
 
 // buildShowcase(now) -> { student, parent, admins(courseId) }
-export function buildShowcase(now = Date.now()) {
+// kids: 3 adds a third child, Alex (for the family print page).
+export function buildShowcase(now = Date.now(), { kids = 2 } = {}) {
   const today = startOfDay(now);
   // Semester 1 started 11 weeks ago; Quarter 1 ran 7.5 weeks, Quarter 2 is now.
   const semStart = today - 77 * DAY;
@@ -212,9 +213,34 @@ export function buildShowcase(now = Date.now()) {
     return list.map((uid) => ({ uid: String(uid), name: SHOWCASE_ADMINS[uid] }));
   }
 
+  const alex = {
+    uid: '2000003',
+    name: 'Alex Rivera',
+    courses: [
+      course('6001', '05 Reading: Section 2', { q2: 91, q1: 89, sem: 90 }, [
+        ...graded(['Book Report Plan', 'Spelling Test 9', 'Reading Log', 'Vocabulary Quiz'], [92, 88, 100, 90], 10),
+        at(0, { title: 'Spelling Practice' }),
+        at(3, { title: 'Spelling Test 10', kind: 'assessment' }),
+      ]),
+      course('6002', '05 Math: Section 1', { q2: 84, q1: 86, sem: 85 }, [
+        ...graded(['Fractions Practice', 'Decimals Quiz', 'Times Tables', 'Word Problems'], [80, 86, 95, 78]),
+        at(-2, { title: 'Fractions Homework', exception: 'missing', max: 10 }),
+        at(1, { title: 'Decimals Worksheet' }),
+        at(4, { title: 'Chapter 4 Test', kind: 'assessment' }),
+      ]),
+      course('6003', '05 Science: Section 3', { q2: 93, q1: 90, sem: 91 }, [
+        ...graded(['Weather Journal', 'Water Cycle Quiz', 'Cloud Poster'], [95, 90, 94]),
+        at(2, { title: 'Solar System Project' }),
+      ]),
+      course('6004', '05 Art: Section 1', { q2: 98, q1: 97, sem: 98 }, [
+        ...graded(['Color Wheel', 'Self Portrait'], [100, 96], 10),
+      ]),
+    ],
+  };
+
   return {
     student: { name: sam.name, courses: sam.courses },
-    parent: { children: [sam, jamie] },
+    parent: { children: kids >= 3 ? [sam, jamie, alex] : [sam, jamie] },
     admins,
   };
 }

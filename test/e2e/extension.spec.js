@@ -459,4 +459,48 @@ test.describe("Snoopy's Grades extension (mock Schoology)", () => {
       rmSync(userDataDir, { recursive: true, force: true });
     }
   });
+
+  test('print page: a parent picks kids with boxes, no print dialog by itself, and Close', async () => {
+    test.skip(isFirefox(), "Playwright's Firefox can't open moz-extension:// pages (the print page).");
+    const userDataDir = freshUserDataDir();
+    const { context, extensionId, worker } = await launchWithExtension(userDataDir);
+    try {
+      // Count print dialogs instead of opening them.
+      await context.addInitScript(() => { window.__prints = 0; window.print = () => { window.__prints += 1; }; });
+      await loginAs(context, 'parent');
+      await configureExtension(context, extensionId, worker);
+      const page = await context.newPage();
+      await page.goto(`${mockBase}/home`);
+      const panel = page.locator('#sgd-panel-host aside.sheet');
+      await panel.getByRole('tab', { name: 'Jamie' }).click({ timeout: 30000 });
+      const [print] = await Promise.all([context.waitForEvent('page'), panel.locator('[data-act="print"]').click()]);
+      await expect(print).toHaveURL(/\/popup\/print\.html\?/);
+      // Only the kid in view is ticked, and that kid gets the full sheet.
+      await expect(print.getByLabel('Jamie')).toBeChecked();
+      await expect(print.getByLabel('Sam')).not.toBeChecked();
+      await expect(print.locator('.paper .p-name')).toContainText('Jamie');
+      await expect(print.locator('.bar')).not.toContainText('kids');
+      // Two kids: a strip each with a cut line between, and the choice in the URL.
+      await print.getByLabel('Sam').check();
+      await expect(print.locator('.slip')).toHaveCount(2);
+      await expect(print.locator('.cut')).toHaveCount(1);
+      expect(new URL(print.url()).searchParams.get('uids').split(',')).toHaveLength(2);
+      // Nobody ticked: nothing to print.
+      await print.getByLabel('Sam').uncheck();
+      await print.getByLabel('Jamie').uncheck();
+      await expect(print.getByRole('button', { name: 'Print' })).toBeDisabled();
+      // A parent's print page waits for the Print button.
+      await print.waitForTimeout(1000);
+      expect(await print.evaluate(() => window.__prints)).toBe(0);
+      await print.getByLabel('Sam').check();
+      await print.getByRole('button', { name: 'Print' }).click();
+      expect(await print.evaluate(() => window.__prints)).toBe(1);
+      // Close shuts the tab.
+      await Promise.all([print.waitForEvent('close'), print.getByRole('button', { name: 'Close' }).click()]);
+      await page.close();
+    } finally {
+      await context.close();
+      rmSync(userDataDir, { recursive: true, force: true });
+    }
+  });
 });
