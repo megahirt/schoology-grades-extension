@@ -436,3 +436,14 @@ describe('printing: a box to tick by hand before each piece of work not done yet
     expect(CALENDAR_CSS).toMatch(/html\.printing \.ev-box \{ display: inline-block;/);
   });
 });
+
+describe('the same icons and colors as Settings and the dashboard', () => {
+  it('class names are tidied once, not twice ("BPL PE Health" is PE, not Health)', () => {
+    const d = { courses: [
+      { id: 'h', name: 'BPL PE Health', grade: 90, assignments: [] },
+      { id: 'w', name: 'BPL PE Weights', grade: 90, assignments: [] },
+    ] };
+    const html = calendarLegend(d);
+    expect(html).toContain('<span class="key c0"><span class="key-icon" aria-hidden="true">🏃</span>PE Health</span>');
+  });
+});

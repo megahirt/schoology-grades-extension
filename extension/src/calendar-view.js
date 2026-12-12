@@ -127,6 +127,8 @@ const PROJECT_FILL = '#bfdbfe';
 const CLASS_BORDERS = PALETTE.map((p) => p.bar);
 const TASK_BORDER = '#9ca3af';
 // classColors(courses, looks) -> Map course id -> 'c<N>' (N: palette index).
+// `courses` as Schoology names them: classLooks tidies them (only once, as
+// tidying again can drop more, e.g. a shared "PE").
 export function classColors(courses, looks = {}) {
   return new Map([...classLooks(courses, looks)].map(([id, l]) => [id, `c${l.color}`]));
 }
@@ -206,7 +208,7 @@ export function renderCalendar({ d, marks = {}, now = Date.now(), view = 'week',
   const all = calendarDays(view, anchor);
   const items = calendarItems(courses, marks, now, all, { tasks, done: taskDone });
   const days = view === 'month' ? monthWeeks(all, anchor, items) : all;
-  const colors = classColors(courses, looks);
+  const colors = classColors((d && d.courses) || [], looks); // raw: classLooks tidies the names once
   const today = dayKey(now);
   const month = new Date(anchor).getMonth();
   // Monday to Friday; Saturday and Sunday share a narrow Weekend strip
@@ -252,7 +254,7 @@ export function miniMonth({ d, marks = {}, now = Date.now(), anchor = now, tasks
   const all = calendarDays('month', anchor);
   const items = calendarItems(courses, marks, now, all, { tasks, done: taskDone });
   const days = monthWeeks(all, anchor, items, { weekends: false });
-  const colors = classColors(courses, looks);
+  const colors = classColors((d && d.courses) || [], looks); // raw: classLooks tidies the names once
   const today = dayKey(now);
   const month = new Date(anchor).getMonth();
   const dotColor = ({ course, state, task }) => {
@@ -301,7 +303,7 @@ export function calendarCounts(d, marks, now, view, anchor, own = {}) {
 // looks: classLook (colors and icons picked in Settings).
 export function calendarLegend(d, tasks = [], looks = {}) {
   const courses = shownCourses(d);
-  const byClass = classLooks(courses, looks);
+  const byClass = classLooks((d && d.courses) || [], looks); // raw: tidied once, as in Settings
   const key = (cls, text, icon = '') => `<span class="key ${cls}">${icon ? `<span class="key-icon" aria-hidden="true">${icon}</span>` : ''}${escapeHtml(text)}</span>`;
   return courses.map((c) => { const l = byClass.get(String(c.id ?? c.name)); return key(`c${l.color}`, c.name || 'Class', l.icon); }).join('') +
     ((tasks || []).length ? key('ctask', 'Custom tasks') : '') +
