@@ -218,10 +218,11 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   (`src/dashboard-view.js`). `settings.showPanel` turns the panel off.
 - Print page (`popup/print.html`, `src/print-view.js`): one child on one
   sheet of Letter paper; long lists are cut with "+N more", then the sheet
-  shrinks to fit. A parent with two or more children also gets "All N kids
-  on one sheet ✂" (`?family=1`): a strip per child, up to 3 a page (4 = 2 +
-  2, 5 = 3 + 2: `familyPages`), with a dotted cut line between strips, and a
-  box per child to leave one off (`?uids=`). A strip (`renderSlip`) has a
+  shrinks to fit. A parent with two or more children gets a box per child
+  in the bar instead, with the child they were looking at ticked, and the
+  page waits for the Print button. One ticked: that child's sheet. Two or
+  more (`?uids=`): a strip per child, up to 3 a page (4 = 2 +
+  2, 5 = 3 + 2: `familyPages`), with a dotted cut line between strips. A strip (`renderSlip`) has a
   one-line header (name, GO/NO-GO when shown, date) and Missing, Overdue, Due
   soon and Tests & projects, each with a box to tick; no class table. Hot off
   the press comes last when there's room: it's shortened first (to 2), then
