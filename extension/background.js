@@ -10,6 +10,7 @@
 // that names no site is about the last one used (settings.schoologyBase).
 
 import browser from 'webextension-polyfill';
+import { optionsPath } from './src/options-link.js';
 import { createClient, courseIdsOf } from './src/schoology.js';
 import { pageFetchVia, firstTabSender, readableTabs } from './src/page-fetch.js';
 import {
@@ -652,11 +653,10 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
     }
     case 'open-options': {
       // From the in-page panel: content scripts cannot open the options page.
-      // `section` opens it at one section (its id, e.g. "my-tasks"), and
-      // `kid` for one child (own tasks).
-      if (message.section && /^[a-z-]+$/.test(String(message.section))) {
-        const kid = /^[\w-]+$/.test(String(message.kid || '')) ? `?kid=${message.kid}` : '';
-        await browser.tabs.create({ url: browser.runtime.getURL(`options/options.html${kid}#${message.section}`) });
+      // `section` opens it at one section, `kid` for one child (options-link.js).
+      const at = optionsPath(message.section, message.kid);
+      if (at) {
+        await browser.tabs.create({ url: browser.runtime.getURL(at) });
         return { ok: true };
       }
       await browser.runtime.openOptionsPage();

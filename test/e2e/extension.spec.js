@@ -503,4 +503,36 @@ test.describe("Snoopy's Grades extension (mock Schoology)", () => {
       rmSync(userDataDir, { recursive: true, force: true });
     }
   });
+
+  test('custom tasks: the panel\'s + opens Settings at the card, for the child in view', async () => {
+    test.skip(isFirefox(), "Playwright's Firefox can't open moz-extension:// pages (the settings page).");
+    const userDataDir = freshUserDataDir();
+    const { context, extensionId, worker } = await launchWithExtension(userDataDir);
+    try {
+      await loginAs(context, 'parent');
+      await configureExtension(context, extensionId, worker);
+      const page = await context.newPage();
+      await page.goto(`${mockBase}/home`);
+      const panel = page.locator('#sgd-panel-host aside.sheet');
+      await expect(panel.getByRole('tab', { name: 'Jamie' })).toBeVisible({ timeout: 30000 });
+      // A task for Jamie, every day, kept as the settings page keeps it.
+      const jamie = await worker.evaluate(async () => {
+        const all = await chrome.storage.local.get(null);
+        const key = Object.keys(all).find((k) => k.startsWith('dashboards@'));
+        const uid = Object.keys(all[key]).find((u) => /^Jamie/.test(all[key][u].studentName));
+        await chrome.storage.local.set({ [key.replace(/^dashboards@/, 'myTasks@')]: { [uid]: [{ id: 't1', name: 'Read 20 minutes', days: [0, 1, 2, 3, 4, 5, 6] }] } });
+        return uid;
+      });
+      await panel.getByRole('tab', { name: 'Jamie' }).click();
+      await expect(panel.locator('.due-row', { hasText: 'Read 20 minutes' })).toBeVisible();
+      const [opts] = await Promise.all([context.waitForEvent('page'), panel.getByRole('button', { name: 'Add a task for Jamie' }).click()]);
+      await expect(opts).toHaveURL(`chrome-extension://${extensionId}/options/options.html?kid=${jamie}#my-tasks`);
+      await expect(opts.locator('#task-kids [aria-checked="true"]')).toHaveText('Jamie');
+      await expect(opts.locator('#task-list li[data-id="t1"]')).toContainText('Read 20 minutes');
+      await page.close();
+    } finally {
+      await context.close();
+      rmSync(userDataDir, { recursive: true, force: true });
+    }
+  });
 });
