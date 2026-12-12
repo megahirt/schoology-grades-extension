@@ -35,7 +35,7 @@ import { escapeHtml, safeUrl } from './html.js';
 import { familyDueDates, summarizeStudent, effectiveSettings, isStudentAccount } from './rules.js';
 import { holidayFor } from './holidays.js';
 import { weekRange } from './rewards.js';
-import { pruneMineMarks, tasksFor } from './my-tasks.js';
+import { tasksFor } from './my-tasks.js';
 
 export const DASHBOARD_CSS = css;
 
@@ -115,8 +115,7 @@ async function toggleMark(get, set, uid, aid, on) {
   const ids = new Set((all[uid] || []).map(String));
   if (on) ids.add(aid);
   else ids.delete(aid);
-  // Custom tasks' marks (a new one each day) are kept a week (my-tasks.js).
-  all[uid] = pruneMineMarks([...ids]);
+  all[uid] = [...ids];
   await set(all);
 }
 

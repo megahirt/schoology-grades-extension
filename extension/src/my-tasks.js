@@ -116,15 +116,3 @@ export function repeatLabel(task, now = Date.now()) {
   return parts.join(' · ');
 }
 
-// pruneMineMarks(ids, now) -> the done marks without those on custom tasks
-// from more than a week ago (each day of a task is its own mark, so they'd
-// pile up). Other marks are kept as they are.
-export function pruneMineMarks(ids, now = Date.now()) {
-  const cutoff = new Date(now);
-  cutoff.setDate(cutoff.getDate() - 7);
-  const oldest = ymd(cutoff);
-  return (ids || []).filter((id) => {
-    const m = /^mine:[^:]+:(\d{4}-\d{2}-\d{2})$/.exec(String(id));
-    return !m || m[1] >= oldest;
-  });
-}
