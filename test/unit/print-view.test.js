@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_SETTINGS } from '../../extension/src/rules.js';
-import { renderPrintSheet, balanceColumns, fitToOnePage, PAGE, PRINT_CSS } from '../../extension/src/print-view.js';
+import { renderPrintSheet, renderSlip, renderFamilyPages, familyPages, slipHeight, CUT_GAP, balanceColumns, fitToOnePage, PAGE, PRINT_CSS } from '../../extension/src/print-view.js';
 
 // The made-up demo family (anchored on 2026-11-06).
 const demo = JSON.parse(readFileSync(new URL('../../extension/popup/demo-data.json', import.meta.url), 'utf8')).dashboards;
@@ -77,7 +77,7 @@ function fakeSheet(counts, base = 100) {
     uls,
     style: {},
     ownerDocument: doc,
-    querySelectorAll: () => uls,
+    querySelectorAll: (sel) => (sel === '[data-optional]' ? [] : uls),
     get scrollHeight() { return base + 20 * uls.reduce((t, ul) => t + ul.items.length, 0); },
   };
 }
@@ -188,5 +188,66 @@ describe('Tests & projects on the print page', () => {
     expect(html).toContain('Unit 5 Test');
     expect(html).toContain('Chemistry · Tue');
     expect(html.indexOf('Due soon')).toBeLessThan(html.indexOf('Tests &amp; projects'));
+  });
+});
+
+describe('family print: up to 3 kids a page', () => {
+  it('splits kids into pages of at most 3, as evenly as it can', () => {
+    expect(familyPages(['a'])).toEqual([['a']]);
+    expect(familyPages(['a', 'b'])).toEqual([['a', 'b']]);
+    expect(familyPages(['a', 'b', 'c'])).toEqual([['a', 'b', 'c']]);
+    expect(familyPages(['a', 'b', 'c', 'd'])).toEqual([['a', 'b'], ['c', 'd']]);
+    expect(familyPages(['a', 'b', 'c', 'd', 'e'])).toEqual([['a', 'b', 'c'], ['d', 'e']]);
+    expect(familyPages(['a', 'b', 'c', 'd', 'e', 'f', 'g'])).toEqual([['a', 'b', 'c'], ['d', 'e'], ['f', 'g']]);
+    expect(familyPages([])).toEqual([]);
+  });
+
+  it('a strip is a third, a half or the whole page, less the cut lines', () => {
+    expect(slipHeight(1)).toBe(PAGE.height);
+    expect(slipHeight(2)).toBe(Math.floor((PAGE.height - CUT_GAP) / 2));
+    expect(slipHeight(3)).toBe(Math.floor((PAGE.height - 2 * CUT_GAP) / 3));
+  });
+
+  it('a slip has the to-do lists first, recent grades only if room, and no class table', () => {
+    const html = renderSlip({ d: demo['demo-sam'], settings, isParentView: true, now: NOW });
+    expect(html).toContain('<section class="slip">');
+    expect(html).toContain('Sam Rivera');
+    expect(html).toMatch(/class="p-verdict nogo">NO-GO</);
+    const order = ['p-sec missing', 'p-sec due', 'p-sec hot'].map((k) => html.indexOf(k));
+    expect(order.every((i) => i > -1)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(html).toMatch(/<section class="p-sec hot" data-optional="1">/);
+    expect(html).not.toContain('p-sec classes');
+    expect(html).not.toContain('p-foot');
+  });
+
+  it('a slip with nothing to do says so', () => {
+    const empty = { studentName: 'Alex Rivera', courses: [], updatedAt: new Date(NOW).toISOString() };
+    expect(renderSlip({ d: empty, settings, isParentView: true, now: NOW })).toContain('Nothing missing, overdue or due soon.');
+  });
+
+  it('lays out pages of slips with dotted cut lines between them', () => {
+    const html = renderFamilyPages([[{ html: '<section class="slip">A</section>' }, { html: '<section class="slip">B</section>' }]]);
+    expect(html).toContain('<div class="paper"><div class="sheet family" data-slips="2">');
+    expect(html.match(/class="cut"/g)).toHaveLength(1);
+    expect(html).toContain('✂');
+  });
+});
+
+describe('fitToOnePage with optional sections', () => {
+  it('drops optional sections before cutting lists', () => {
+    const sheet = fakeSheet([4, 4], 100);
+    let dropped = false;
+    sheet.querySelectorAll = (sel) => (sel === '[data-optional]' ? (dropped ? [] : [{ remove() { dropped = true; sheet.uls.pop(); } }]) : sheet.uls);
+    const r = fitToOnePage(sheet, 200, { minItems: 2 }); // 100 + 4 lines fit once the second list is gone
+    expect(dropped).toBe(true);
+    expect(r.trimmed).toBe(0);
+    expect(sheet.uls[0].items).toHaveLength(4);
+  });
+
+  it('cuts lists down to minItems', () => {
+    const sheet = fakeSheet([6, 6], 100);
+    fitToOnePage(sheet, 100, { minItems: 2 });
+    expect(sheet.uls.map((u) => u.items.filter((li) => li.className !== 'more').length)).toEqual([2, 2]);
   });
 });

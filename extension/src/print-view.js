@@ -19,6 +19,8 @@ import appLogo from '../icons/icon128.png';
 
 // Letter paper, with 0.4 in margins, in CSS pixels (96 per inch).
 export const PAGE = { width: Math.round(7.7 * 96), height: Math.round(10.2 * 96) };
+// Family print: the space a cut line takes between two strips.
+export const CUT_GAP = 26;
 
 export const PRINT_CSS = `
 @page { size: letter; margin: 0.4in; }
@@ -86,6 +88,25 @@ th { text-align: left; font-size: 11px; color: #5f6b7a; font-weight: 600; paddin
 td { padding: 3px 4px 3px 0; border-bottom: 1px dotted #e5e7eb; vertical-align: top; }
 td.n, th.n { text-align: right; white-space: nowrap; }
 td.low { color: #b42318; font-weight: 700; }
+.bar label { display: inline-flex; align-items: center; gap: 5px; }
+.bar a { color: #1d4ed8; font-weight: 600; }
+/* Family print: strips of one page, a dotted cut line between them. */
+.sheet.family { max-height: none; overflow: visible; display: flex; flex-direction: column; }
+.slip { overflow: hidden; }
+.slip-in { transform-origin: top left; }
+.cut { position: relative; height: ${CUT_GAP}px; display: flex; align-items: center; }
+.cut::before { content: ""; flex: 1 1 auto; border-top: 2px dashed #9aa3ad; }
+.cut span { position: absolute; left: -4px; padding-right: 6px; background: #fff; color: #6b7280; font-size: 17px; line-height: 1; }
+.s-head { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: #f6f7f9; }
+.s-head.go { background: #eef7f1; } .s-head.nogo { background: #fbefed; } .s-head.unknown { background: #fff4db; }
+.s-name { font-size: 18px; font-weight: 800; }
+.s-meta { color: #5f6b7a; }
+.s-brand { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: #5f6b7a; font-size: 11px; }
+.s-logo { display: block; width: 20px; height: 20px; border-radius: 5px; }
+.s-clear { margin: 10px 4px; font-size: 13px; }
+.sheet.family .p-cols { margin-top: 2px; gap: 14px; }
+.sheet.family .p-sec { margin-top: 8px; }
+@media print { .paper + .paper { break-before: page; } }
 .p-foot { margin-top: 14px; padding-top: 6px; border-top: 1px solid #d3d7dc; color: #5f6b7a; font-size: 10px; }
 .p-foot b { color: #1d4ed8; }
 `;
@@ -118,10 +139,10 @@ function list(title, items, key, { check = false, count = true } = {}) {
   return `<section class="p-sec ${key}">${heading(count ? `${title} · ${items.length}` : title, key)}${body}</section>`;
 }
 
-// renderPrintSheet({ d, settings, marks, isParentView, now }) -> HTML for one
-// child's sheet (put inside <div class="sheet">). d is one entry of
-// dashboards; marks = { turnedIn, done } for that child.
-export function renderPrintSheet({ d, settings, marks = {}, isParentView = false, now = Date.now() }) {
+// sheetData({ d, settings, marks, isParentView, now }) -> what one child's
+// sheet or slip shows: the summary, the verdict, and the items of each list
+// ({ title, sub, grade? }), worked out as the dashboard does.
+function sheetData({ d, settings, marks = {}, isParentView = false, now = Date.now() }) {
   const courses = cleanCourseNames(d.courses || []);
   const at = { ...settings, now };
   const full = summarizeStudent(courses, at, [], []);
@@ -141,21 +162,6 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
   const printed = new Date(now).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
   const updated = d.updatedAt ? updatedLabel(d.updatedAt).replace(/^Updated/, 'grades updated') : 'not updated yet';
 
-  const tone = verdict === 'GO' ? ' go' : verdict === 'NO-GO' ? ' nogo' : verdict ? ' unknown' : '';
-  let html = `<header class="p-head${tone}"><div class="grow">` +
-    `<div class="p-name">${escapeHtml(d.studentName || 'Student')}</div>` +
-    `<div class="p-meta">Printed ${escapeHtml(printed)} · ${escapeHtml(updated)}</div></div>` +
-    (verdict ? `<span class="p-verdict ${verdict === 'GO' ? 'go' : verdict === 'NO-GO' ? 'nogo' : 'unknown'}">${verdict}</span>` : '') +
-    `<div class="p-brand"><div><b>Snoopy&#39;s Grades</b><br>for Schoology</div><img class="p-logo" src="${appLogo}" alt="" width="40" height="40"></div></header>`;
-  if (partial) html += '<p class="p-none">Only part of the grades loaded. Refresh the dashboard and print again for the full picture.</p>';
-
-  const overdueCount = s.overdueItems.length;
-  const stat = (key, n, label, bad) => `<span class="p-stat ${key}${bad ? ' bad' : ''}"><span class="e" aria-hidden="true">${EMOJI[key]}</span><b>${n}</b>${label}</span>`;
-  html += '<div class="p-stats">' +
-    stat('missing', s.missingCount, 'Missing', s.missingCount >= settings.missingThreshold) +
-    stat('overdue', overdueCount, 'Overdue', overdueCount >= settings.overdueThreshold) +
-    stat('due', s.dueToday.length + s.dueTomorrow.length, 'Due soon', false) + '</div>';
-
   const missing = byPointsDesc(s.missingItems).map((a) => ({ title: a.title, sub: [a.courseName, dueLabel(a), ptsText(a)].filter(Boolean).join(' · ') }));
   const dueT = (a) => { const t = Date.parse(a.due || ''); return Number.isNaN(t) ? Infinity : t; };
   const overdue = [...s.overdueItems].sort((x, y) => dueT(x) - dueT(y)).map((a) => ({ title: a.title, sub: [a.courseName, dueLabel(a)].filter(Boolean).join(' · ') }));
@@ -166,6 +172,40 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
   // Tests & projects: past Due soon, through next week, by due date.
   const aheadDates = [...s.dueToday, ...s.dueTomorrow, ...(s.testsAhead || [])].map((a) => a.due);
   const ahead = (s.testsAhead || []).map((a) => ({ title: a.title, sub: [a.courseName, aheadLabel(a.due, aheadDates)].filter(Boolean).join(' · ') }));
+  // Hot off the press: the past 4 school days' grades (at most 10), most recent first,
+  // good grades' titles in green and the grade in full (🔥 after an A or
+  // A+, 😮 after a low grade), as on the dashboard.
+  const newest = (a) => { const t = Date.parse(a.due || ''); return Number.isNaN(t) ? -Infinity : t; };
+  const hot = showGrades
+    ? [...s.recentGrades].sort((x, y) => newest(y) - newest(x)).map((a) => {
+      const tier = gradeTier(a, settings);
+      return { title: a.title, sub: [a.courseName, dueLabel(a)].filter(Boolean).join(' · '), grade: fullGradeText(a, { low: tier === 'low' }), low: tier === 'low', good: tier === 'good' };
+    })
+    : [];
+  return { courses, s, showGrades, partial, verdict, printed, updated, missing, overdue, due, ahead, hot };
+}
+
+const verdictClass = (v) => (v === 'GO' ? 'go' : v === 'NO-GO' ? 'nogo' : 'unknown');
+
+// renderPrintSheet({ d, settings, marks, isParentView, now }) -> HTML for one
+// child's sheet (put inside <div class="sheet">). d is one entry of
+// dashboards; marks = { turnedIn, done } for that child.
+export function renderPrintSheet({ d, settings, marks = {}, isParentView = false, now = Date.now() }) {
+  const { courses, s, showGrades, partial, verdict, printed, updated, missing, overdue, due, ahead, hot } = sheetData({ d, settings, marks, isParentView, now });
+  const tone = verdict ? ` ${verdictClass(verdict)}` : '';
+  let html = `<header class="p-head${tone}"><div class="grow">` +
+    `<div class="p-name">${escapeHtml(d.studentName || 'Student')}</div>` +
+    `<div class="p-meta">Printed ${escapeHtml(printed)} · ${escapeHtml(updated)}</div></div>` +
+    (verdict ? `<span class="p-verdict ${verdictClass(verdict)}">${verdict}</span>` : '') +
+    `<div class="p-brand"><div><b>Snoopy&#39;s Grades</b><br>for Schoology</div><img class="p-logo" src="${appLogo}" alt="" width="40" height="40"></div></header>`;
+  if (partial) html += '<p class="p-none">Only part of the grades loaded. Refresh the dashboard and print again for the full picture.</p>';
+
+  const overdueCount = s.overdueItems.length;
+  const stat = (key, n, label, bad) => `<span class="p-stat ${key}${bad ? ' bad' : ''}"><span class="e" aria-hidden="true">${EMOJI[key]}</span><b>${n}</b>${label}</span>`;
+  html += '<div class="p-stats">' +
+    stat('missing', s.missingCount, 'Missing', s.missingCount >= settings.missingThreshold) +
+    stat('overdue', overdueCount, 'Overdue', overdueCount >= settings.overdueThreshold) +
+    stat('due', s.dueToday.length + s.dueTomorrow.length, 'Due soon', false) + '</div>';
 
   // Classes: every class with grade data; the quarter grade first when there
   // are quarters, then the semester or overall grade.
@@ -189,22 +229,66 @@ export function renderPrintSheet({ d, settings, marks = {}, isParentView = false
       `<th class="n">Missing</th></tr></thead><tbody>${rows.join('')}</tbody></table></section>`
     : '';
 
-  // Hot off the press: the past 4 school days' grades (at most 10), most recent first,
-  // good grades' titles in green and the grade in full (🔥 after an A or
-  // A+, 😮 after a low grade), as on the dashboard.
-  const newest = (a) => { const t = Date.parse(a.due || ''); return Number.isNaN(t) ? -Infinity : t; };
-  const hot = showGrades
-    ? [...s.recentGrades].sort((x, y) => newest(y) - newest(x)).map((a) => {
-      const tier = gradeTier(a, settings);
-      return { title: a.title, sub: [a.courseName, dueLabel(a)].filter(Boolean).join(' · '), grade: fullGradeText(a, { low: tier === 'low' }), low: tier === 'low', good: tier === 'good' };
-    })
-    : [];
-
   const box = { check: true };
   html += '<div class="p-cols"><div>' + list('Missing', missing, 'missing', box) + list('Overdue', overdue, 'overdue', box) + list('Due soon', due, 'due', box) + list('Tests & projects', ahead, 'tests', box) + '</div>' +
     `<div>${list('Hot off the press', hot, 'hot')}${classes}</div></div>`;
   html += `<footer class="p-foot">By <b>Snoopy&#39;s Grades for Schoology</b> · get it at <b>${escapeHtml(SITE_HOST)}</b></footer>`;
   return html;
+}
+
+// Family print (several children on one page, for a parent): each child gets
+// a strip of the page, with a dotted cut line between strips, so one sheet
+// can be cut into a slip per child. Up to 3 strips a page.
+export const SLIPS_PER_PAGE = 3;
+
+// familyPages(uids) -> [[uid, ...], ...]: at most SLIPS_PER_PAGE a page,
+// as even as possible (4 children: 2 + 2, 5: 3 + 2).
+export function familyPages(uids) {
+  const list = [...(uids || [])];
+  if (!list.length) return [];
+  const pages = Math.ceil(list.length / SLIPS_PER_PAGE);
+  const out = [];
+  for (let p = 0; p < pages; p++) {
+    const take = Math.ceil(list.length / (pages - p));
+    out.push(list.splice(0, take));
+  }
+  return out;
+}
+
+// The height of one strip on a page of `n` strips.
+export function slipHeight(n) {
+  return n <= 1 ? PAGE.height : Math.floor((PAGE.height - (n - 1) * CUT_GAP) / n);
+}
+
+// renderSlip(...) -> one child's strip: a one-line header (name, verdict,
+// printed date) and the work to do: Missing, Overdue, Due soon and Tests &
+// projects, each with a box to tick. Hot off the press comes last and is
+// marked optional: it is the first thing left out when the strip is full
+// (fitToOnePage). No class table and no footer: the slip is about the work.
+export function renderSlip({ d, settings, marks = {}, isParentView = true, now = Date.now() }) {
+  const { partial, verdict, printed, missing, overdue, due, ahead, hot } = sheetData({ d, settings, marks, isParentView, now });
+  const box = { check: true };
+  const todo = list('Missing', missing, 'missing', box) + list('Overdue', overdue, 'overdue', box) +
+    list('Due soon', due, 'due', box) + list('Tests & projects', ahead, 'tests', box);
+  const extra = list('Hot off the press', hot, 'hot').replace('<section class="p-sec hot">', '<section class="p-sec hot" data-optional="1">');
+  const tone = verdict ? ` ${verdictClass(verdict)}` : '';
+  return '<section class="slip"><div class="slip-in">' +
+    `<header class="s-head${tone}"><span class="s-name">${escapeHtml(d.studentName || 'Student')}</span>` +
+    (verdict ? `<span class="p-verdict ${verdictClass(verdict)}">${verdict}</span>` : '') +
+    `<span class="s-meta">${escapeHtml(printed)}</span>` +
+    `<span class="s-brand"><img class="s-logo" src="${appLogo}" alt="" width="20" height="20">Snoopy&#39;s Grades</span></header>` +
+    (partial ? '<p class="p-none">Only part of the grades loaded.</p>' : '') +
+    (todo ? '' : '<p class="p-none s-clear">Nothing missing, overdue or due soon. 🎉</p>') +
+    `<div class="p-cols"><div>${todo}</div><div>${extra}</div></div>` +
+    '</div></section>';
+}
+
+// renderFamilyPages(pages) -> the pages, each a sheet of strips with a cut
+// line between them. pages: [[{ html }, ...], ...] (renderSlip's HTML).
+export function renderFamilyPages(pages) {
+  const cut = '<div class="cut" aria-hidden="true"><span>✂</span></div>';
+  return pages.map((slips) => `<div class="paper"><div class="sheet family" data-slips="${slips.length}">` +
+    slips.map((x) => x.html).join(cut) + '</div></div>').join('');
 }
 
 // balanceColumns(sheet) — even out the two columns. The sections are laid
@@ -236,18 +320,25 @@ export function balanceColumns(sheet) {
   right.append(...secs.slice(split));
 }
 
-// fitToOnePage(sheet, height) — make the sheet fit one page: while it is too
-// tall, cut the longest list by one item (never below 3), keeping a
+// fitToOnePage(sheet, height, { minItems }) — make the sheet fit one page:
+// while it is too tall, drop sections marked data-optional (last first),
+// then cut the longest list by one item (never below minItems, 3), keeping a
 // "+N more" line; then, if it is still too tall, shrink it to fit. Returns
 // { trimmed, scale }.
-export function fitToOnePage(sheet, height = PAGE.height) {
+export function fitToOnePage(sheet, height = PAGE.height, { minItems = 3 } = {}) {
   const tall = () => sheet.scrollHeight > height + 1;
   sheet.style.maxHeight = 'none';
+  // Sections marked optional (a family slip's recent grades) go first.
+  while (tall()) {
+    const optional = [...sheet.querySelectorAll('[data-optional]')];
+    if (!optional.length) break;
+    optional.at(-1).remove();
+  }
   let trimmed = 0;
   const lists = [...sheet.querySelectorAll('ul[data-list]')];
   const items = (ul) => [...ul.querySelectorAll('li:not(.more)')];
   while (tall()) {
-    const longest = lists.filter((ul) => items(ul).length > 3).sort((a, b) => items(b).length - items(a).length)[0];
+    const longest = lists.filter((ul) => ul.isConnected !== false && items(ul).length > minItems).sort((a, b) => items(b).length - items(a).length)[0];
     if (!longest) break;
     items(longest).at(-1).remove();
     trimmed += 1;

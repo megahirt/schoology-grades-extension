@@ -1,12 +1,17 @@
 // print.js — the print page (popup/print.html?site=<origin>&uid=<child>):
 // one child's dashboard on one sheet of Letter paper (src/print-view.js).
+// With ?family=1 (a parent with two or more children): every child on
+// strips of one page, up to 3 a page, with a dotted cut line between them,
+// so the sheet can be cut into a slip per child; a box per child picks who
+// goes on it (?uids=a,b keeps that choice).
 // The dashboard's Print button opens it in a new tab; it opens the print
 // dialog by itself once it's laid out (?auto=0 leaves that to the Print
 // button, for tests). Nothing leaves the device: it reads the same local
 // storage as the dashboard.
 
 import browser from 'webextension-polyfill';
-import { renderPrintSheet, balanceColumns, fitToOnePage, PRINT_CSS } from '../src/print-view.js';
+import { renderPrintSheet, renderSlip, renderFamilyPages, familyPages, slipHeight, balanceColumns, fitToOnePage, PRINT_CSS } from '../src/print-view.js';
+import { escapeHtml } from '../src/html.js';
 import { setSite, getSettings, getDashboards, getTurnedIn, getMarkedDone, storageGet } from '../src/storage.js';
 import { effectiveSettings, isStudentAccount, familyDueDates } from '../src/rules.js';
 
@@ -36,16 +41,99 @@ async function main() {
   const settings = effectiveSettings(await getSettings(), { isStudent: isStudentAccount(account, dashboards) });
   const isParentView = uids.length > 1 || uid !== 'self';
   const marks = { turnedIn: ((await getTurnedIn()) || {})[uid], done: ((await getMarkedDone()) || {})[uid] };
+  const schoolDueDates = familyDueDates(dashboards);
+  if (params.get('family') === '1' && uids.length > 1) {
+    await familyPrint({ params, dashboards, uids, settings: { ...settings, schoolDueDates } });
+    return;
+  }
+  if (uids.length > 1) {
+    // A parent with several children: offer the whole family on one sheet.
+    const to = new URL(window.location.href);
+    to.searchParams.set('family', '1');
+    to.searchParams.set('auto', '0');
+    to.searchParams.delete('uid');
+    const link = document.createElement('a');
+    link.href = to.href;
+    link.textContent = `All ${uids.length} kids on one sheet ✂`;
+    document.getElementById('bar-extra').append(link);
+  }
   const d = dashboards[uid];
   // School breaks are found from every child's due dates (rules.js).
   // eslint-disable-next-line no-unsanitized/property -- renderPrintSheet escapes every value from Schoology
-  sheet.innerHTML = renderPrintSheet({ d, settings: { ...settings, schoolDueDates: familyDueDates(dashboards) }, marks, isParentView });
+  sheet.innerHTML = renderPrintSheet({ d, settings: { ...settings, schoolDueDates }, marks, isParentView });
   document.title = `${d.studentName || 'Grades'} – Snoopy's Grades`;
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   balanceColumns(sheet);
   const { trimmed, scale } = fitToOnePage(sheet);
   document.body.dataset.fit = JSON.stringify({ trimmed, scale });
   if (trimmed) document.getElementById('bar-text').textContent = 'One page, Letter size. Some long lists are cut short to fit.';
+  if (params.get('auto') !== '0') setTimeout(() => window.print(), 300);
+}
+
+// Family print: a slip per child (renderSlip), up to 3 a page. Each slip
+// is cut to its strip like the one-child sheet is cut to its page, except
+// that recent grades go first and lists keep at least 2 items.
+async function familyPrint({ params, dashboards, uids, settings }) {
+  const turnedIn = (await getTurnedIn()) || {};
+  const pagesEl = document.getElementById('pages');
+  const extra = document.getElementById('bar-extra');
+  const wanted = (params.get('uids') || '').split(',').filter((u) => uids.includes(u));
+  const picked = new Set(wanted.length ? wanted : uids);
+  // eslint-disable-next-line no-unsanitized/property -- names are escaped
+  extra.innerHTML = uids.map((u) => `<label><input type="checkbox" value="${escapeHtml(u)}"${picked.has(u) ? ' checked' : ''}> ${escapeHtml((dashboards[u].studentName || 'Student').split(' ')[0])}</label>`).join('');
+  const draw = async () => {
+    const chosen = uids.filter((u) => picked.has(u));
+    const pages = familyPages(chosen);
+    // eslint-disable-next-line no-unsanitized/property -- renderSlip escapes every value from Schoology
+    pagesEl.innerHTML = renderFamilyPages(pages.map((page) => page.map((u) => ({
+      html: renderSlip({ d: dashboards[u], settings, marks: { turnedIn: turnedIn[u] }, isParentView: true }),
+    }))));
+    document.getElementById('bar-text').textContent = chosen.length
+      ? `${chosen.length} ${chosen.length === 1 ? 'kid' : 'kids'} on ${pages.length} ${pages.length === 1 ? 'page' : 'pages'}. Cut along the dotted lines.`
+      : 'Pick who to print.';
+    document.getElementById('print-btn').disabled = !chosen.length;
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const fits = [];
+    for (const sheet of pagesEl.querySelectorAll('.sheet.family')) {
+      const h = slipHeight(Number(sheet.dataset.slips));
+      for (const slip of sheet.querySelectorAll('.slip')) {
+        slip.style.height = `${h}px`;
+        const inner = slip.querySelector('.slip-in');
+        balanceColumns(inner);
+        // Too tall: recent grades give way first. Their list is shortened
+        // (down to 2, with a "+N more" line), the columns evened out again
+        // each time; if that's not enough they go altogether. Then the to-do
+        // lists are cut (fitToOnePage).
+        const tall = () => inner.scrollHeight > h + 1;
+        const optional = inner.querySelector('[data-optional]');
+        if (tall() && optional) {
+          const ul = optional.querySelector('ul[data-list]');
+          const rows = () => [...ul.querySelectorAll('li:not(.more)')];
+          while (tall() && rows().length > 2) {
+            rows().at(-1).remove();
+            let more = ul.querySelector('li.more');
+            if (!more) { more = document.createElement('li'); more.className = 'more'; ul.append(more); }
+            more.textContent = `+${Number(ul.dataset.total) - rows().length} more (see the dashboard)`;
+            balanceColumns(inner);
+          }
+          if (tall()) { optional.remove(); balanceColumns(inner); }
+        }
+        fits.push(fitToOnePage(inner, h, { minItems: 2 }));
+      }
+    }
+    document.body.dataset.fit = JSON.stringify(fits);
+  };
+  extra.addEventListener('change', (e) => {
+    const box = e.target;
+    if (!box || box.type !== 'checkbox') return;
+    if (box.checked) picked.add(box.value); else picked.delete(box.value);
+    const url = new URL(window.location.href);
+    url.searchParams.set('uids', uids.filter((u) => picked.has(u)).join(','));
+    window.history.replaceState(null, '', url.href);
+    draw().catch(() => {});
+  });
+  document.title = "Family – Snoopy's Grades";
+  await draw();
   if (params.get('auto') !== '0') setTimeout(() => window.print(), 300);
 }
 

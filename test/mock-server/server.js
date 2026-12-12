@@ -145,8 +145,8 @@ const parentHref = (child, c) => (item) => `/course/${c.id}/preview/${child.uid}
 // now: the showcase's "today" (ms); defaults to the real time.
 // webExt: absolute path of a built dist-web/ (npm run build:web); served at
 // /__ext/ and loaded into every page (see test/web-harness/).
-export function createServer({ delayMs = 0, dataset = 'test', now = Date.now(), webExt = null } = {}) {
-  const showcase = dataset === 'showcase' ? buildShowcase(now) : null;
+export function createServer({ delayMs = 0, dataset = 'test', now = Date.now(), webExt = null, kids = 2 } = {}) {
+  const showcase = dataset === 'showcase' ? buildShowcase(now, { kids }) : null;
   const STUDENT_DATA_ALL = showcase ? showcase.student : STUDENT;
   const PARENT_DATA = showcase ? showcase.parent : PARENT;
   const adminsOf = showcase ? showcase.admins : courseAdmins;
@@ -368,8 +368,8 @@ export function createServer({ delayMs = 0, dataset = 'test', now = Date.now(), 
   });
 }
 
-export function startServer(port = DEFAULT_PORT, { delayMs = 0, dataset = 'test', now, webExt = null } = {}) {
-  const server = createServer({ delayMs, dataset, webExt, ...(now === undefined ? {} : { now }) });
+export function startServer(port = DEFAULT_PORT, { delayMs = 0, dataset = 'test', now, webExt = null, kids = 2 } = {}) {
+  const server = createServer({ delayMs, dataset, webExt, kids, ...(now === undefined ? {} : { now }) });
   return new Promise((resolve) => {
     server.listen(port, '127.0.0.1', () => {
       const address = server.address();
