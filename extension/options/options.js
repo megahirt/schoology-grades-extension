@@ -299,7 +299,3 @@ async function init() {
 }
 
 init();
-
-// Close: go back to Schoology and close this tab. If a Schoology tab is
-// open in this window, bring the one used last to the front first; the
-// browser picks the tab to show otherwise.

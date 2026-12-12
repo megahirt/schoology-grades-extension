@@ -1,5 +1,7 @@
 // close-tab.js — close an extension page that was opened in its own tab
-// (Settings, the print page) and go back to the Schoology tab used last.
+// (Settings, the print page) and go back to Schoology: if a Schoology tab is
+// open in this window, the one used last comes to the front first; the
+// browser picks the tab to show otherwise.
 import browser from 'webextension-polyfill';
 
 export async function closeThisTab() {

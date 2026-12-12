@@ -92,7 +92,6 @@ td { padding: 3px 4px 3px 0; border-bottom: 1px dotted #e5e7eb; vertical-align: 
 td.n, th.n { text-align: right; white-space: nowrap; }
 td.low { color: #b42318; font-weight: 700; }
 .bar label { display: inline-flex; align-items: center; gap: 6px; margin-right: 10px; cursor: pointer; }
-.bar a { color: #1d4ed8; font-weight: 600; }
 /* Family print: strips of one page, a dotted cut line between them. */
 .sheet.family { max-height: none; overflow: visible; display: flex; flex-direction: column; }
 .slip { overflow: hidden; }
