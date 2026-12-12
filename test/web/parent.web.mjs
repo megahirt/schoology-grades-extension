@@ -51,8 +51,10 @@ async function twoChildren({ browser, base, mock }) {
   // Compact metrics: only non-zero counts; no class chips.
   await see(text, /^1\s*Missing$/, 'Sam Missing stat', '.card .stat', 'Missing');
   await see(count, 0, 'no class chip', '.card .stat', 'American Literature');
-  // Parent class links open that child's class grades via Schoology's preview link.
-  await clickDashboard(browser, 'button.class-toggle', { within: '.class', withinText: 'American Literature' });
+  // Parent class links open that child's class grades via Schoology's preview
+  // link. American Literature, the first class, is already open: the
+  // session's first dashboard opens it.
+  await see(attrIn, 'true', 'the first class open', '.class', 'American Literature', 'button.class-toggle', 'aria-expanded');
   await see(attrIn, /\/course\/\d+\/preview\/2000001\/parent\?url=course\/\d+\/student_grades$/, 'parent chart link',
     '.class', 'American Literature', 'a.chart-link', 'href');
   // Earlier Missing work since submitted shows checked off in its class.

@@ -38,9 +38,10 @@ test('student persona: 1 Missing, no verdict shown to students, quarter grades',
     // Down on Quarter 1 (80% -> 68%): no "vs Q1" pill.
     await see(countIn, 0, 'no up-pill on Algebra 2', '.class', 'Algebra 2', '.up-pill');
 
-    // The class name opens its grade chart; clicking again closes it.
-    await clickDashboard(browser, 'button.class-toggle', { within: '.class', withinText: 'Algebra 2' });
-    await see(attrIn, 'true', 'Algebra 2 expanded', '.class', 'Algebra 2', 'button.class-toggle', 'aria-expanded');
+    // The first dashboard of a browser session opens the first class, so
+    // people see that a class opens: Algebra 2, with its grade chart.
+    await see(attrIn, 'true', 'Algebra 2 (the first class) open on the session\'s first dashboard', '.class', 'Algebra 2', 'button.class-toggle', 'aria-expanded');
+    await see(countIn, 0, 'only the first class opens', '.class', 'American Literature', '.week-list');
     await see(shownIn, 1, 'Algebra 2 chart shown', '.class', 'Algebra 2', 'svg.gchart');
     await see(countIn, 2, 'two graded Algebra 2 items', '.class', 'Algebra 2', 'svg.gchart .gc-dot');
     await see(countIn, 1, 'dashed passing line', '.class', 'Algebra 2', 'svg.gchart .gc-pass');
@@ -52,6 +53,14 @@ test('student persona: 1 Missing, no verdict shown to students, quarter grades',
     await see(textIn, /^[A-Z][a-z]{2} \d{1,2} · Factoring Worksheet · 70%$/, 'hover tip', '.class', 'Algebra 2', 'svg.gchart .gc-tip');
     await clickDashboard(browser, '.class-row .week-row', { within: '.class', withinText: 'Algebra 2' }); // anywhere on the row toggles too
     await see(countIn, 0, 'Algebra 2 chart closed', '.class', 'Algebra 2', 'svg.gchart');
+    // Not again this session: the next page keeps every class closed.
+    await browser.refresh();
+    await see(attrIn, 'false', 'Algebra 2 stays closed on the next page', '.class', 'Algebra 2', 'button.class-toggle', 'aria-expanded');
+    // The class name opens its grade chart too.
+    await clickDashboard(browser, 'button.class-toggle', { within: '.class', withinText: 'Algebra 2' });
+    await see(shownIn, 1, 'the class name opens the chart', '.class', 'Algebra 2', 'svg.gchart');
+    await clickDashboard(browser, 'button.class-toggle', { within: '.class', withinText: 'Algebra 2' });
+    await see(countIn, 0, 'and closes it', '.class', 'Algebra 2', 'svg.gchart');
     // Assignment titles link to Schoology.
     await see(attr, /\/assignment\/5101$/, 'essay link', '.missing-card a.item-title', 'Persuasive Essay Draft', 'href');
     await see(textIn, '68', 'Algebra 2 quarter grade', '.class', 'Algebra 2', '.class-grade');

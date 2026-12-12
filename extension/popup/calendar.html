@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snoopy's Grades – calendar</title>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img id="logo" alt="" width="32" height="32"><h1 id="who">Calendar</h1></div>
+  <div id="kids" class="kids" role="group" aria-label="Child"></div>
+  <div class="views" role="group" aria-label="View">
+    <button type="button" data-view="week" aria-pressed="true">Week</button><button type="button" data-view="month" aria-pressed="false">Month</button>
+  </div>
+  <button type="button" id="print" title="Print this week or month on one page">🖨️ Print</button>
+  <button type="button" id="close-btn" title="Close the calendar and go back to Schoology"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Close</button>
+</header>
+<nav class="nav">
+  <button type="button" id="prev" aria-label="Earlier">‹</button>
+  <button type="button" id="today">Today</button>
+  <button type="button" id="next" aria-label="Later">›</button>
+  <h2 id="title"></h2>
+  <div id="counts" class="counts"></div>
+</nav>
+<main id="cal"></main>
+<p class="legend" id="legend"></p>
+<script src="calendar.js"></script>
+</body>
+</html>

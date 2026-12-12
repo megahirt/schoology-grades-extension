@@ -44,6 +44,7 @@ import {
   scopeOf,
   originOf,
 } from './src/storage.js';
+import { firstClassOnce } from './src/first-class.js';
 import { isLoginPath, safeUrl } from './src/html.js';
 import { fromExtensionPage as isExtensionSender, requestedSite as siteForSender } from './src/senders.js';
 
@@ -616,6 +617,9 @@ async function teacherComposeUrl({ uid, courseId, site }) {
 // so the dashboard shows no error.
 const READS_SCHOOLOGY = new Set(['refresh-now', 'page-user', 'schoology-page-loaded', 'run-live-probe', 'grades-scraped', 'grades-page-url', 'teacher-compose-url', 'view-child']);
 
+// The first class opens on the first dashboard of each browser session (src/first-class.js).
+const takeFirstClass = firstClassOnce(browser.storage && browser.storage.session);
+
 browser.runtime.onMessage.addListener(async (message, sender) => {
   if (!message || typeof message.type !== 'string') return undefined;
   if (READS_SCHOOLOGY.has(message.type) && await isDemoMode()) {
@@ -647,6 +651,20 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
       const site = await siteOf(requestedSite(message.site, sender));
       const q = new URLSearchParams({ site, uid: String(message.uid || '') });
       const opts = { url: browser.runtime.getURL(`popup/print.html?${q}`) };
+      if (sender && sender.tab && typeof sender.tab.index === 'number') opts.index = sender.tab.index + 1;
+      await browser.tabs.create(opts);
+      return { ok: true };
+    }
+    case 'first-class': {
+      // Yes once per browser session: that dashboard opens its first class.
+      return { open: await takeFirstClass() };
+    }
+    case 'open-calendar': {
+      // The dashboard's calendar button: the child's work by due date
+      // (popup/calendar.html), in a new tab next to this one.
+      const site = await siteOf(requestedSite(message.site, sender));
+      const q = new URLSearchParams({ site, uid: String(message.uid || '') });
+      const opts = { url: browser.runtime.getURL(`popup/calendar.html?${q}`) };
       if (sender && sender.tab && typeof sender.tab.index === 'number') opts.index = sender.tab.index + 1;
       await browser.tabs.create(opts);
       return { ok: true };

@@ -11,8 +11,10 @@ import { VIA, ICON, aheadLabel, byPointsDesc, daysAgoLabel, dueDayLabel, dueLabe
 import { ICON_SCALE } from './holidays.js';
 import { WEEK_DONE, classHighScore, classWeek, dueThisWeek, isNewRecord, quarterChange, weekRange } from './rewards.js';
 import { cleanCourseNames } from './names.js';
-import { dueSoonEnd, hasGradeData, isBonus, summarizeStudent } from './rules.js';
+import { dueSoonEnd, isBonus, summarizeStudent } from './rules.js';
 import { withMyTasks } from './my-tasks.js';
+import { miniMonth } from './calendar-view.js';
+import { classLooks, visibleCourses } from './class-look.js';
 import { escapeHtml, safeUrl } from './html.js';
 import { gradeHistory } from './grade-history.js';
 import { linePoints, renderGradeChart, smoothPath } from './grade-chart.js';
@@ -33,6 +35,7 @@ export const SECTION_EMOJI = {
   hot: '🌶️🏋️',
   waiting: '📬',
   records: '🏆',
+  calendar: '📅',
 };
 
 // Demo mode's banner, at the very bottom of every dashboard.
@@ -224,8 +227,13 @@ export function renderTestsAhead(full) {
 
 // Classes: only real classes, i.e. ones with grade data. Sections with no
 // grades posted (advisory, house group) are left out.
-export function visibleCourses(courses) {
-  return (courses || []).filter((c) => hasGradeData(c));
+export { visibleCourses }; // from class-look.js: the calendar shows the same classes
+// The key of the first class the Classes section shows (the key its toggle
+// uses), or null. The first dashboard of a browser session opens it, so
+// people see that a class opens (dashboard-view.js, firstClassShown).
+export function firstClassKey(courses, uid) {
+  const c = visibleCourses(courses)[0];
+  return c ? `${uid}:${c.id || c.name}` : null;
 }
 
 // Grade histories of the charts currently drawn, for hover:
@@ -360,7 +368,27 @@ export function isCarried(a) {
   return a.status === 'missing' || a.status === 'incomplete';
 }
 
-export function renderClasses(courses, settings, showGrades, uid, openClass = null, { marks = {}, summary = null, full = null, now = Date.now(), canMark = true } = {}) {
+// The small calendar just above Classes: a month with a dot for each item
+// (calendar-view.js, miniMonth), this month unless ‹ › flipped it
+// (`anchor`, kept by dashboard-view.js). Nothing to hover. The Open
+// calendar button opens the full calendar in its own tab (the only way
+// to it from the dashboard). Marks as on the calendar page: a parent's view
+// counts only what's marked turned in. looks: classLook.
+export function renderMiniCalendar(d, { isParentView, marks = {}, now = Date.now(), anchor = now, myTasks = [], looks = {} }) {
+  const done = marks.done || [];
+  const shown = isParentView ? { turnedIn: marks.turnedIn || [] } : { turnedIn: marks.turnedIn || [], done };
+  const month = new Date(anchor).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  return '<section class="sec mini-sec"><div class="mini-head">' + sectionHeading('Calendar', SECTION_EMOJI.calendar) +
+    '<div class="mini-nav">' +
+    '<button type="button" class="btn mini-flip" data-act="mini-prev" aria-label="Earlier month">‹</button>' +
+    '<button type="button" class="btn mini-flip" data-act="mini-next" aria-label="Later month">›</button>' +
+    '<button type="button" class="btn mini-open" data-act="calendar">Open calendar</button></div></div>' +
+    `<div class="mini-month">${escapeHtml(month)}</div>` +
+    miniMonth({ d, marks: shown, now, anchor, tasks: myTasks, taskDone: done.filter((id) => String(id).startsWith('mine:')), looks }) +
+    '</section>';
+}
+
+export function renderClasses(courses, settings, showGrades, uid, openClass = null, { marks = {}, summary = null, full = null, now = Date.now(), canMark = true, byClass = classLooks(courses) } = {}) {
   const list = visibleCourses(courses);
   if (!list.length) return '';
   const t = settings.gradeThreshold;
@@ -425,7 +453,11 @@ export function renderClasses(courses, settings, showGrades, uid, openClass = nu
         `${missingTag}<span class="week-label">${escapeHtml(weekLabel)}</span></div>`
       : `<div class="week-row none"><div class="seg-bar" role="img" aria-label="${escapeHtml(`${c.name}: nothing due this week`)}"><i class="seg"></i></div>` +
         `${missingTag}<span class="week-label">No HW</span></div>`;
-    const name = toggle(`<span class="chev${open ? ' open' : ''}">${CHEVRON}</span><span class="class-name">${escapeHtml(c.name)}</span>`, 'class-toggle');
+    // Its icon before its name, its color in the bar beside it: as on the
+    // calendar (class-look.js; picked in Settings, or a best guess).
+    const look = byClass.get(String(c.id ?? c.name));
+    const icon = look ? `<span class="class-icon" aria-hidden="true">${look.icon}</span>` : '';
+    const name = toggle(`<span class="chev${open ? ' open' : ''}">${CHEVRON}</span>${icon}<span class="class-name">${escapeHtml(c.name)}</span>`, 'class-toggle');
 
     let chart = '';
     if (open && showGrades) {
@@ -444,7 +476,7 @@ export function renderClasses(courses, settings, showGrades, uid, openClass = nu
     const row = `<div class="class-head"><span class="grow">${name}</span>${grades}</div>${bar}`;
     // The opened list: this week's work, with earlier Missing work carried in.
     const week = open ? weekListHtml(wk, uid, settings, showGrades, now, canMark) : '';
-    return `<div class="class${open ? ' open' : ''}">` +
+    return `<div class="class${open ? ' open' : ''}"${look ? ` style="--bar:${look.bar}"` : ''}>` +
       `<div class="class-row" data-act="toggle-chart" data-key="${escapeHtml(key)}">${row}</div>` +
       `${week}${chart}</div>`;
   });
@@ -648,7 +680,7 @@ export function avatarHtml(d) {
 }
 
 // One child's (or the student's own) dashboard body.
-export function renderStudentBody(d, uid, settings, marks, { isParentView, openClass = null, records = null, now = Date.now(), myTasks = [] }) {
+export function renderStudentBody(d, uid, settings, marks, { isParentView, openClass = null, records = null, now = Date.now(), myTasks = [], miniAnchor = now, looks = {} }) {
   // Tidy class names ("07 English" -> "English") for everything below.
   const courses = cleanCourseNames(d.courses || []);
   // Marks are a student's own, with one exception: a parent can mark Overdue
@@ -742,7 +774,8 @@ export function renderStudentBody(d, uid, settings, marks, { isParentView, openC
     html += renderDue(withMyTasks(full, myTasks, now, dueSoonEnd(now)), uid, { isParentView, marked, now, name: d.studentName });
     html += renderTestsAhead(full);
     html += renderHot(summary.recentGrades, settings, showGrades, now);
-    html += renderClasses(courses, settings, showGrades, uid, openClass, { marks: own, summary, full, now, canMark });
+    html += renderMiniCalendar(d, { isParentView, marks, now, anchor: miniAnchor, myTasks, looks });
+    html += renderClasses(courses, settings, showGrades, uid, openClass, { marks: own, summary, full, now, canMark, byClass: classLooks(d.courses || [], looks) });
     html += renderRecords(records, showGrades, now);
     html += renderWaiting(summary, uid, visibleCourses(courses), now);
   }

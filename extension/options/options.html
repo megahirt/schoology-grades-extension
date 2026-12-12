@@ -30,6 +30,7 @@
     <a href="#account">Account</a>
     <a href="#rules" id="rules-link" hidden>Family rules</a>
     <a href="#my-tasks" id="my-tasks-link" hidden>Custom tasks</a>
+    <a href="#class-looks" id="class-looks-link" hidden>Classes</a>
     <a href="#display">Display</a>
     <a href="#privacy">Privacy &amp; data</a>
     <a href="#about">About</a>
@@ -94,6 +95,15 @@
         <button id="task-add" type="submit" class="btn primary">Add</button>
         <button id="task-cancel" type="button" class="btn" hidden>Cancel</button>
       </form>
+    </section>
+
+    <section id="class-looks" class="card" hidden>
+      <div class="card-h">
+        <h2>Classes</h2>
+        <div class="muted">A color and an icon for each class. They show on the calendar and its key, and beside each class on the dashboard.</div>
+      </div>
+      <div id="look-kids" class="seg tasks-kids" role="radiogroup" aria-label="Whose classes" hidden></div>
+      <ul id="look-list" class="look-list"></ul>
     </section>
 
     <section id="display" class="card">
