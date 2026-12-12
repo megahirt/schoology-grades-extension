@@ -12,6 +12,7 @@
 import browser from 'webextension-polyfill';
 import { renderPrintSheet, renderSlip, renderFamilyPages, familyPages, slipHeight, balanceColumns, fitToOnePage, PRINT_CSS } from '../src/print-view.js';
 import { escapeHtml } from '../src/html.js';
+import { closeThisTab } from '../src/close-tab.js';
 import { setSite, getSettings, getDashboards, getTurnedIn, getMarkedDone, storageGet } from '../src/storage.js';
 import { effectiveSettings, isStudentAccount, familyDueDates } from '../src/rules.js';
 
@@ -32,6 +33,7 @@ async function main() {
   const sheet = document.getElementById('sheet');
   const btn = document.getElementById('print-btn');
   btn.addEventListener('click', () => window.print());
+  document.getElementById('close-btn').addEventListener('click', () => { closeThisTab(); });
   if (!uid) {
     sheet.innerHTML = '<p>No grades to print yet. Open Schoology, let the dashboard refresh, then press Print again.</p>';
     btn.disabled = true;

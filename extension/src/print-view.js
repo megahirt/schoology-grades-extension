@@ -29,6 +29,9 @@ html, body { margin: 0; background: #eef0f3; color: #111827; }
 body { font: 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .bar { display: flex; align-items: center; gap: 12px; justify-content: center; padding: 14px 16px; font-size: 14px; color: #3b4652; }
 .bar button { height: 36px; padding: 0 18px; border: none; border-radius: 8px; background: #1d4ed8; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+/* Close: solid grey, like Settings' close button. */
+.bar button.close-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; background: #6b7785; }
+.bar button.close-btn:hover { background: #4b5563; }
 .paper { margin: 0 auto 24px; width: 8.5in; min-height: 11in; padding: 0.4in; background: #fff; box-shadow: 0 2px 12px rgba(15, 23, 42, 0.18); }
 .sheet { width: ${PAGE.width}px; max-height: ${PAGE.height}px; overflow: hidden; transform-origin: top left; }
 @media print {
