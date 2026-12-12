@@ -767,10 +767,11 @@ describe('own tasks in Due soon', () => {
   const render = (isParentView, done = [], myTasks = tasks) => renderStudentBody({ studentName: 'Sam Rivera', courses: [] }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done },
     { isParentView, now: WED, myTasks }).html;
 
-  it('shows each on its days, tagged "mine", with a mark button', () => {
+  it('shows each on its days, with no tag, and a mark button', () => {
     const html = render(false);
     expect(html).toContain('Due soon · 2'); // once each, on its next day
-    expect(html).toMatch(/Band practice<\/span><span class="big-tag mine">mine<\/span>/);
+    expect(html).toContain('Band practice');
+    expect(html).not.toContain('big-tag mine');
     expect(html).toContain('data-aid="mine:b:2026-12-09"');
   });
 

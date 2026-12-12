@@ -199,10 +199,8 @@ export function renderDue(full, uid, { isParentView = false, marked = new Set(),
   return `<section class="sec"><h2 class="sec-h sec-h-add"><span class="sec-emoji" aria-hidden="true">${SECTION_EMOJI.due}</span>${escapeHtml(`Due soon · ${left}`)}${add}</h2>${rows.join('')}</section>`;
 }
 
-// The small "test" / "project" / "review" tag on Due soon's big work, and
-// "mine" on an own task (my-tasks.js).
+// The small "test" / "project" / "review" tag on Due soon's big work.
 function bigTag(a) {
-  if (a && a.mine) return '<span class="big-tag mine">mine</span>';
   const kind = a && a.bigKind;
   return kind === 'test' || kind === 'project' || kind === 'review' ? `<span class="big-tag ${kind}">${kind}</span>` : '';
 }

@@ -166,7 +166,7 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   review), each on chosen days of the week, with an optional time and end
   date. A student keeps their own; a parent keeps a list per child (a box
   per child on the card). Each shows in Due soon once, on its next day in
-  Due soon's span, tagged "mine", and is ticked off like other work by
+  Due soon's span (no tag), and is ticked off like other work by
   whoever is looking, a parent too (id `mine:<task>:<date>`). A missed day
   just goes away: never Missing or Overdue, and never part of GO/NO-GO, the
   week's bar or records. On the card each task can be edited, turned off
