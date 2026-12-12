@@ -170,7 +170,7 @@ export function tickDueSoon(root, now = Date.now()) {
 // Due soon: one tight line each, like Overdue: the title, the class in
 // small muted text (cut short with … first, then the title), then when it's
 // due. The points move to the title's tooltip.
-export function renderDue(full, uid, { isParentView = false, marked = new Set(), now = Date.now() } = {}) {
+export function renderDue(full, uid, { isParentView = false, marked = new Set(), now = Date.now(), name = '' } = {}) {
   const items = [
     // Within a day: online work first, then largest point value first.
     ...dueSoonOrder(full.dueToday).map((a) => ({ a, cls: 'today' })),
@@ -179,7 +179,9 @@ export function renderDue(full, uid, { isParentView = false, marked = new Set(),
   if (!items.length) return '';
   let left = 0;
   const rows = items.map(({ a, cls }) => {
-    const isMarked = !isParentView && marked.has(String(a.id));
+    // A parent ticks off only the child's own tasks (my-tasks.js), not school work.
+    const canTick = !isParentView || Boolean(a.mine);
+    const isMarked = canTick && marked.has(String(a.id));
     if (!isMarked) left += 1;
     const when = dueSoonWhen(a, cls, now);
     const soon = /min|hour/.test(when) ? ' soon' : '';
@@ -188,15 +190,17 @@ export function renderDue(full, uid, { isParentView = false, marked = new Set(),
       `<div class="grow due-line">${titleLink(a, 'row-title due-title')}` + bigTag(a) +
       (a.courseName ? `<span class="due-class">${escapeHtml(a.courseName)}</span>` : '') + '</div>' +
       viaSlot(a) + `<span class="chip ${cls}${soon}"${timed(a) ? ` data-due="${escapeHtml(a.due)}" data-day="${cls}"` : ''}>${escapeHtml(when)}</span>` +
-      (isParentView ? '' : markButton(a, uid, { marked: isMarked, act: 'done', verb: 'done' })) + '</div>';
+      (canTick ? markButton(a, uid, { marked: isMarked, act: 'done', verb: 'done' }) : '') + '</div>';
   });
-  // A student can add their own repeating tasks (settings page, my-tasks.js).
-  const add = isParentView ? '' : '<div class="mine-add"><button type="button" class="link-btn" data-act="my-tasks">＋ Add your own task</button></div>';
-  return section(`Due soon · ${left}`, rows.join('') + add, SECTION_EMOJI.due);
+  // A + by the heading adds an own task (the settings page, my-tasks.js).
+  const first = String(name || '').trim().split(/\s+/)[0] || 'this child';
+  const addTip = isParentView ? `Add a task for ${first}` : 'Add your own task';
+  const add = `<button type="button" class="sec-add" data-act="my-tasks" data-uid="${escapeHtml(uid)}" aria-label="${escapeHtml(addTip)}" title="${escapeHtml(addTip)}">${ICON.plus}</button>`;
+  return `<section class="sec"><h2 class="sec-h sec-h-add"><span class="sec-emoji" aria-hidden="true">${SECTION_EMOJI.due}</span>${escapeHtml(`Due soon · ${left}`)}${add}</h2>${rows.join('')}</section>`;
 }
 
 // The small "test" / "project" / "review" tag on Due soon's big work, and
-// "mine" on a student's own task (my-tasks.js).
+// "mine" on an own task (my-tasks.js).
 function bigTag(a) {
   if (a && a.mine) return '<span class="big-tag mine">mine</span>';
   const kind = a && a.bigKind;
@@ -661,7 +665,9 @@ export function renderStudentBody(d, uid, settings, marks, { isParentView, openC
     ? { turnedIn: marks.turnedIn || [], done: marks.done || [] }
     : { turnedIn: (marks.turnedIn || []).filter((id) => overdueIds.has(String(id))), done: [] };
   const summary = summarizeStudent(courses, at, own.turnedIn, own.done);
-  const marked = new Set([...own.turnedIn, ...own.done].map(String));
+  // Own tasks (my-tasks.js) are ticked off by whoever is looking, parent too.
+  const mineDone = canMark ? [] : (marks.done || []).filter((id) => String(id).startsWith('mine:'));
+  const marked = new Set([...own.turnedIn, ...own.done, ...mineDone].map(String));
   const showGrades = settings.gradeVisibility === 'both'
     || (settings.gradeVisibility === 'parent' && isParentView)
     || (settings.gradeVisibility === 'student' && !isParentView);
@@ -734,9 +740,8 @@ export function renderStudentBody(d, uid, settings, marks, { isParentView, openC
   if (!failed) {
     html += renderMissing(full, uid, { isParentView, marked });
     html += renderOverdue(full, uid, { marked, now });
-    // A student's own tasks join Due soon only (my-tasks.js): never the verdict, bar or records.
-    const dueFull = isParentView ? full : withMyTasks(full, myTasks, now, dueSoonEnd(now));
-    html += renderDue(dueFull, uid, { isParentView, marked, now });
+    // Own tasks join Due soon only (my-tasks.js): never the verdict, bar or records.
+    html += renderDue(withMyTasks(full, myTasks, now, dueSoonEnd(now)), uid, { isParentView, marked, now, name: d.studentName });
     html += renderTestsAhead(full);
     html += renderHot(summary.recentGrades, settings, showGrades, now);
     html += renderClasses(courses, settings, showGrades, uid, openClass, { marks: own, summary, full, now, canMark });

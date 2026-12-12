@@ -1,9 +1,12 @@
-// my-tasks.js — a student's own repeating tasks (band practice, vocabulary
-// review, reading minutes): things Schoology doesn't track. Pure: no
-// browser APIs. Kept on the device, per signed-in student (storage key
-// myTasks); the settings page adds and removes them (options.js).
+// my-tasks.js — own repeating tasks (band practice, vocabulary review,
+// reading minutes): things Schoology doesn't track. Pure: no browser APIs.
+// Kept on the device (storage key myTasks: { [childUid]: [task, ...] }, a
+// student's own list under 'self'); a student, or a parent for each child,
+// adds, edits, turns off and orders them on the settings page (options.js).
 //
-// A task: { id, name, days: [0..6] (0 = Sunday), time?: 'HH:MM', until?: 'YYYY-MM-DD' }.
+// A task: { id, name, days: [0..6] (0 = Sunday), time?: 'HH:MM',
+// until?: 'YYYY-MM-DD', off?: true }. Past its end date a task is expired:
+// it stays in the list, and can be turned on again (which clears the date).
 // Each one shows in Due soon on its days with a "mine" tag, and is checked
 // off like other work (the same done marks, id "mine:<task>:<date>"). A
 // missed day quietly goes away: never Overdue or Missing. Tasks don't count
@@ -25,7 +28,29 @@ export function normalizeTask(input, id) {
   const task = { id: String(id), name, days };
   if (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(input.time || ''))) task.time = input.time;
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(input.until || ''))) task.until = input.until;
+  if (input.off === true) task.off = true;
   return task;
+}
+
+// tasksFor(all, uid) -> one child's list ('self' for a student's own).
+export function tasksFor(all, uid) {
+  const list = all && typeof all === 'object' && !Array.isArray(all) ? all[uid] : null;
+  return Array.isArray(list) ? list : [];
+}
+
+// isExpired(task, now): past its end date (the end date itself still counts).
+export function isExpired(task, now = Date.now()) {
+  return Boolean(task && task.until && task.until < ymd(new Date(now)));
+}
+
+// moveTask(list, id, delta) -> a copy with that task moved up (-1) or down (1).
+export function moveTask(list, id, delta) {
+  const out = [...(list || [])];
+  const i = out.findIndex((t) => t && t.id === id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= out.length) return out;
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
 }
 
 // occurrences(tasks, now, until) -> Due-soon-shaped items, one per task per
@@ -39,7 +64,7 @@ export function occurrences(tasks, now, until) {
   for (; day.getTime() < end; day.setDate(day.getDate() + 1)) {
     const date = ymd(day);
     for (const t of tasks || []) {
-      if (!t || !Array.isArray(t.days) || !t.days.includes(day.getDay())) continue;
+      if (!t || t.off || !Array.isArray(t.days) || !t.days.includes(day.getDay())) continue;
       if (t.until && date > t.until) continue;
       out.push({ id: `mine:${t.id}:${date}`, title: t.name, due: `${date}T${t.time || '23:59'}:00`, mine: true, status: 'pending', courseName: '' });
     }
@@ -73,8 +98,8 @@ export function withMyTasks(full, tasks, now, until) {
 }
 
 // repeatLabel(task) -> "School days", "Every day" or "Mon, Wed, Fri", with
-// the time and end date when set.
-export function repeatLabel(task) {
+// the time and end date when set ("ended Dec 8" once past it).
+export function repeatLabel(task, now = Date.now()) {
   const days = (task && task.days) || [];
   const same = (list) => list.length === days.length && list.every((d, i) => days[i] === d);
   const names = days.map((d) => new Date(2026, 10, 1 + d).toLocaleDateString(undefined, { weekday: 'short' })); // Nov 1 2026 is a Sunday
@@ -85,7 +110,8 @@ export function repeatLabel(task) {
   }
   if (task.until) {
     const [y, mo, d] = task.until.split('-').map(Number);
-    parts.push(`until ${new Date(y, mo - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`);
+    const date = new Date(y, mo - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    parts.push(isExpired(task, now) ? `ended ${date}` : `until ${date}`);
   }
   return parts.join(' · ');
 }

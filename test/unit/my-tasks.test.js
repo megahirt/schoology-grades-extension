@@ -1,6 +1,6 @@
-// my-tasks.test.js — a student's own repeating tasks (src/my-tasks.js).
+// my-tasks.test.js — own repeating tasks (src/my-tasks.js).
 import { describe, it, expect } from 'vitest';
-import { normalizeTask, occurrences, withMyTasks, repeatLabel, SCHOOL_DAYS } from '../../extension/src/my-tasks.js';
+import { normalizeTask, occurrences, withMyTasks, repeatLabel, tasksFor, isExpired, moveTask, SCHOOL_DAYS } from '../../extension/src/my-tasks.js';
 
 const at = (d, h = 12, m = 0) => new Date(2026, 11, d, h, m); // December 2026: 7 Mon … 13 Sun
 
@@ -16,6 +16,10 @@ describe('normalizeTask', () => {
   it('refuses a task with no name or no days', () => {
     expect(normalizeTask({ name: ' ', days: [1] }, 'a')).toBeNull();
     expect(normalizeTask({ name: 'Read', days: [] }, 'a')).toBeNull();
+  });
+  it('keeps a task turned off', () => {
+    expect(normalizeTask({ name: 'Read', days: [1], off: true }, 'a')).toEqual({ id: 'a', name: 'Read', days: [1], off: true });
+    expect(normalizeTask({ name: 'Read', days: [1], off: false }, 'a')).toEqual({ id: 'a', name: 'Read', days: [1] });
   });
   it('cuts a long name', () => {
     expect(normalizeTask({ name: 'x'.repeat(200), days: [1] }, 'a').name).toHaveLength(60);
@@ -37,6 +41,9 @@ describe('occurrences', () => {
   });
   it('stops after the end date', () => {
     expect(occurrences([{ ...vocab, until: '2026-12-09' }], at(9), at(11, 0)).map((o) => o.due)).toEqual(['2026-12-09T23:59:00']);
+  });
+  it('none for a task turned off', () => {
+    expect(occurrences([{ ...vocab, off: true }], at(9), at(11, 0))).toEqual([]);
   });
   it('none on a weekend for school days only', () => {
     expect(occurrences([vocab], at(12), at(13, 23))).toEqual([]);
@@ -63,6 +70,44 @@ describe('repeatLabel', () => {
     expect(repeatLabel({ days: [1, 2, 3, 4, 5] })).toBe('School days');
     expect(repeatLabel({ days: [0, 1, 2, 3, 4, 5, 6] })).toBe('Every day');
     expect(repeatLabel({ days: [1, 3, 5], time: '18:30' })).toBe('Mon, Wed, Fri · 6:30 PM');
-    expect(repeatLabel({ days: [6], until: '2027-01-31' })).toBe('Sat · until Jan 31');
+    expect(repeatLabel({ days: [6], until: '2027-01-31' }, at(9))).toBe('Sat · until Jan 31');
+  });
+});
+
+describe('tasksFor', () => {
+  it('is one child\'s list (a student is "self")', () => {
+    const all = { self: [{ id: 'a' }], 2000001: [{ id: 'b' }] };
+    expect(tasksFor(all, 'self')).toEqual([{ id: 'a' }]);
+    expect(tasksFor(all, '2000001')).toEqual([{ id: 'b' }]);
+    expect(tasksFor(all, 'other')).toEqual([]);
+    expect(tasksFor(null, 'self')).toEqual([]);
+  });
+});
+
+describe('isExpired', () => {
+  it('is past its end date, not on it', () => {
+    expect(isExpired({ until: '2026-12-08' }, at(9))).toBe(true);
+    expect(isExpired({ until: '2026-12-09' }, at(9, 23))).toBe(false);
+    expect(isExpired({}, at(9))).toBe(false);
+  });
+});
+
+describe('moveTask', () => {
+  const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  it('moves a task up or down one place', () => {
+    expect(moveTask(list, 'b', -1).map((t) => t.id)).toEqual(['b', 'a', 'c']);
+    expect(moveTask(list, 'b', 1).map((t) => t.id)).toEqual(['a', 'c', 'b']);
+    expect(list.map((t) => t.id)).toEqual(['a', 'b', 'c']);
+  });
+  it('stays put at either end, or for an unknown id', () => {
+    expect(moveTask(list, 'a', -1).map((t) => t.id)).toEqual(['a', 'b', 'c']);
+    expect(moveTask(list, 'c', 1).map((t) => t.id)).toEqual(['a', 'b', 'c']);
+    expect(moveTask(list, 'z', 1).map((t) => t.id)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('repeatLabel when ended', () => {
+  it('says when it ended', () => {
+    expect(repeatLabel({ days: [1], until: '2026-12-08' }, at(9))).toBe('Mon · ended Dec 8');
   });
 });

@@ -29,7 +29,7 @@
   <nav class="side" aria-label="Settings sections">
     <a href="#account">Account</a>
     <a href="#rules" id="rules-link" hidden>Family rules</a>
-    <a href="#my-tasks" id="my-tasks-link" hidden>My own tasks</a>
+    <a href="#my-tasks" id="my-tasks-link" hidden>Own tasks</a>
     <a href="#display">Display</a>
     <a href="#privacy">Privacy &amp; data</a>
     <a href="#about">About</a>
@@ -82,9 +82,10 @@
 
     <section id="my-tasks" class="card" hidden>
       <div class="card-h">
-        <h2>My own tasks</h2>
-        <p class="muted">Things to do that Schoology doesn't track, like band practice or vocabulary review. Each shows in Due soon on its days, marked <span class="mine-tag">mine</span>, and you tick it off like other work. A missed day just goes away: it never counts as Missing or Overdue, and parents don't see these.</p>
+        <h2 id="tasks-title">My own tasks</h2>
+        <p class="muted" id="tasks-intro"></p>
       </div>
+      <div id="task-kids" class="seg tasks-kids" role="radiogroup" aria-label="Whose tasks" hidden></div>
       <ul id="task-list" class="task-list"></ul>
       <form id="task-form" class="task-form" autocomplete="off">
         <input id="task-name" type="text" maxlength="60" placeholder="e.g. Band practice, 20 minutes" aria-label="Task">
@@ -94,6 +95,7 @@
         <label class="opt">By <input id="task-time" type="time"></label>
         <label class="opt">Until <input id="task-until" type="date"></label>
         <button id="task-add" type="submit" class="btn primary">Add</button>
+        <button id="task-cancel" type="button" class="btn" hidden>Cancel</button>
       </form>
     </section>
 

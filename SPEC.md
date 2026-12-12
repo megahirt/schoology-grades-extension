@@ -162,15 +162,19 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
     here until graded, even after its due date. If the teacher marks it
     Missing it counts as Missing again (a "done" mark never hides Missing).
   Stored as `turnedIn` and `markedDone`: `{ [studentUid]: [assignmentId] }`.
-- A student's own tasks (`src/my-tasks.js`, settings page "My own tasks",
-  students only): things Schoology doesn't track (band practice, vocabulary
+- Own tasks (`src/my-tasks.js`, settings page "Own tasks" / "My own
+  tasks"): things Schoology doesn't track (band practice, vocabulary
   review), each on chosen days of the week, with an optional time and end
-  date. Each shows in Due soon once, on its next day in Due soon's span,
-  tagged "mine", and is marked done like other work (id
-  `mine:<task>:<date>`). A missed day just goes away: never Missing or
-  Overdue, and never part of GO/NO-GO, the week's bar, records or a parent's
-  view. Due soon ends with "+ Add your own task" (opens the settings page at
-  `#my-tasks`).
+  date. A student keeps their own; a parent keeps a list per child (a box
+  per child on the card). Each shows in Due soon once, on its next day in
+  Due soon's span, tagged "mine", and is ticked off like other work by
+  whoever is looking, a parent too (id `mine:<task>:<date>`). A missed day
+  just goes away: never Missing or Overdue, and never part of GO/NO-GO, the
+  week's bar or records. On the card each task can be edited, turned off
+  and on, moved up or down, and removed (trash icon). Past its end date a
+  task stays in the list, turned off; turning it on clears the end date. A
+  + by the Due soon heading ("Add your own task", or "Add a task for Sam")
+  opens the card for that child (`options.html?kid=<uid>#my-tasks`).
 - Refresh: one at a time (`startRefresh` in background.js; a second request
   joins the running one; gives up after 2 minutes). Progress is stored as
   `refreshState` `{ running, startedAt, done, total, label, finishedAt, ok,
@@ -347,7 +351,7 @@ User keys (one person's account on one site):
 - `dailyLog` — one entry a day (daily-log.js), for streaks and records.
 - `turnedIn` — `{ [studentUid]: [assignmentId, ...] }` marked turned in.
 - `markedDone` — `{ [studentUid]: [assignmentId, ...] }` (Due soon) marked done.
-- `myTasks` — a student's own repeating tasks (`src/my-tasks.js`): `[{ id, name, days: [0-6], time?: 'HH:MM', until?: 'YYYY-MM-DD' }]`. Per signed-in student.
+- `myTasks` — own repeating tasks (`src/my-tasks.js`): `{ [childUid]: [{ id, name, days: [0-6], time?: 'HH:MM', until?: 'YYYY-MM-DD', off?: true }] }`, in the person's order; a student's own under `self`.
 - `classAdmins` — `{ [courseId]: { uids, at } }`, each class's admins, kept a
   month (Email the teacher).
 - `classTeacher` — `{ [courseId]: uid }`, the teacher last emailed per class.
@@ -396,7 +400,7 @@ message; extension pages (popup, options, dashboard) may name a `site`.
   the class's teachers (same origin as the site only).
 - `view-child` — `{ uid }`: make the parent's session view that child.
 - `open-print` — open the print sheet for a child.
-- `open-options` — open the settings page (content scripts can't).
+- `open-options` — open the settings page (content scripts can't); with `section` (and `kid`), at that section for that child.
 - `run-live-probe` — dev builds, extension pages only.
 - `grades-page-url` — dev builds only: remember the last Grades URL.
 

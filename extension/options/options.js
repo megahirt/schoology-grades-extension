@@ -6,7 +6,7 @@
 import browser from 'webextension-polyfill';
 import { DEFAULT_SETTINGS, hasGradeData } from '../src/rules.js';
 import { getSettings, setSettings, getDashboards, getAccount, getLiveTest, setSite, changedFor, getMyTasks, setMyTasks } from '../src/storage.js';
-import { normalizeTask, repeatLabel } from '../src/my-tasks.js';
+import { normalizeTask, repeatLabel, tasksFor, isExpired, moveTask } from '../src/my-tasks.js';
 import { loadDemo, initials, feedbackHref, ABOUT_URL, REAL_SCHOOLOGY, MOCK_SCHOOLOGY } from '../src/dashboard-view.js';
 import { holidayFor } from '../src/holidays.js';
 import { escapeHtml } from '../src/html.js';
@@ -109,11 +109,12 @@ async function renderAccount() {
   const isParent = account ? account.type === 'parent' : uids.length > 0 && !(uids.length === 1 && uids[0] === 'self');
   $('rules').hidden = !isParent;
   $('rules-link').hidden = !isParent;
-  // My own tasks are a student's (my-tasks.js).
+  // Own tasks (my-tasks.js): a student's own, or a parent's for each child.
   const isStudent = Boolean(account && account.type === 'student');
-  $('my-tasks').hidden = !isStudent;
-  $('my-tasks-link').hidden = !isStudent;
-  if (isStudent) renderMyTasks();
+  const taskKids = isStudent ? [['self', 'me']] : isParent ? kids.map(([uid, d]) => [uid, (d.studentName || 'Student').split(' ')[0]]) : [];
+  $('my-tasks').hidden = !taskKids.length;
+  $('my-tasks-link').hidden = !taskKids.length;
+  if (taskKids.length) await renderMyTasks(taskKids, isStudent);
   const known = account && (account.type === 'parent' || account.type === 'student');
   $('account-status').classList.toggle('ok', Boolean(known));
   $('account-title').textContent = !account
@@ -241,40 +242,121 @@ function setupDev() {
   });
 }
 
-// --- My own tasks (students) -------------------------------------------------------
+// --- Own tasks (my-tasks.js) ------------------------------------------------------
 
-async function renderMyTasks() {
-  const tasks = (await getMyTasks()) || [];
+// Whose tasks are shown: 'self' for a student; for a parent, the child
+// picked (?kid= from the dashboard's +, else the first).
+let taskKid = null;
+let editingId = null;
+const ICONS = {
+  up: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
+  down: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  edit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
+  trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+};
+
+const readTasks = async () => tasksFor(await getMyTasks(), taskKid);
+async function writeTasks(list) {
+  const all = await getMyTasks();
+  const base = all && typeof all === 'object' && !Array.isArray(all) ? all : {};
+  await setMyTasks({ ...base, [taskKid]: list });
+}
+
+async function renderMyTasks(kids, isStudent) {
+  const wanted = new URLSearchParams(location.search).get('kid');
+  if (!kids.some(([uid]) => uid === taskKid)) taskKid = kids.some(([uid]) => uid === wanted) ? wanted : kids[0][0];
+  $('tasks-title').textContent = isStudent ? 'My own tasks' : 'Own tasks';
+  $('tasks-intro').textContent = isStudent
+    ? "Things to do that Schoology doesn't track, like band practice or vocabulary review. Each shows in Due soon on its days, and you tick it off like other work. A missed day just goes away: it never counts as Missing or Overdue."
+    : "Things to do that Schoology doesn't track, like band practice or reading minutes. Each shows in the child's Due soon on its days, and you tick it off there. A missed day just goes away: it never counts as Missing or Overdue, or toward GO/NO-GO.";
+  const picker = $('task-kids');
+  picker.hidden = isStudent || kids.length < 2;
+  // eslint-disable-next-line no-unsanitized/property -- names go through escapeHtml
+  picker.innerHTML = kids.map(([uid, n]) => `<button type="button" role="radio" data-kid="${escapeHtml(uid)}" aria-checked="${uid === taskKid}">${escapeHtml(n)}</button>`).join('');
+  const tasks = await readTasks();
+  const now = Date.now();
   // eslint-disable-next-line no-unsanitized/property -- task names go through escapeHtml
   $('task-list').innerHTML = tasks.length
-    ? tasks.map((t) => `<li><div class="grow"><div class="strong">${escapeHtml(t.name)}</div><div class="muted">${escapeHtml(repeatLabel(t))}</div></div>` +
-      `<button type="button" class="btn small" data-remove="${escapeHtml(t.id)}">Remove</button></li>`).join('')
+    ? tasks.map((t, i) => {
+      const on = !t.off && !isExpired(t, now);
+      return `<li class="${on ? '' : 'off'}${t.id === editingId ? ' editing' : ''}" data-id="${escapeHtml(t.id)}">` +
+        `<div class="order"><button type="button" data-move="-1" aria-label="Move up" title="Move up"${i === 0 ? ' disabled' : ''}>${ICONS.up}</button>` +
+        `<button type="button" data-move="1" aria-label="Move down" title="Move down"${i === tasks.length - 1 ? ' disabled' : ''}>${ICONS.down}</button></div>` +
+        `<div class="grow"><div class="strong">${escapeHtml(t.name)}</div><div class="muted">${escapeHtml(repeatLabel(t, now))}${t.off ? ' · off' : ''}</div></div>` +
+        `<button type="button" class="switch" role="switch" data-toggle aria-checked="${on}" aria-label="${escapeHtml(t.name)} on"><span></span></button>` +
+        `<button type="button" class="icon-only" data-edit aria-label="Edit ${escapeHtml(t.name)}" title="Edit">${ICONS.edit}</button>` +
+        `<button type="button" class="icon-only trash" data-remove aria-label="Remove ${escapeHtml(t.name)}" title="Remove">${ICONS.trash}</button></li>`;
+    }).join('')
     : '<li class="empty">No tasks yet. Add one below.</li>';
 }
 
 function setupMyTasks() {
   const days = [...document.querySelectorAll('#task-form .days button')];
   for (const b of days) b.addEventListener('click', () => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')));
+  const fillForm = (t) => {
+    $('task-name').value = t ? t.name : '';
+    $('task-time').value = (t && t.time) || '';
+    $('task-until').value = (t && t.until) || '';
+    const on = t ? t.days : [1, 2, 3, 4, 5];
+    for (const b of days) b.setAttribute('aria-pressed', String(on.includes(Number(b.dataset.day))));
+    $('task-add').textContent = t ? 'Save' : 'Add';
+    $('task-cancel').hidden = !t;
+  };
+  const stopEditing = () => { editingId = null; fillForm(null); };
   $('task-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const list = await readTasks();
+    const old = editingId && list.find((t) => t.id === editingId);
     const task = normalizeTask({
       name: $('task-name').value,
       days: days.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => Number(b.dataset.day)),
       time: $('task-time').value,
       until: $('task-until').value,
-    }, `t${Date.now().toString(36)}`);
+      off: Boolean(old && old.off),
+    }, old ? old.id : `t${Date.now().toString(36)}`);
     if (!task) { $('task-name').focus(); return; }
-    await setMyTasks([...((await getMyTasks()) || []), task]);
-    $('task-name').value = '';
-    $('task-time').value = '';
-    $('task-until').value = '';
-    renderMyTasks();
+    await writeTasks(old ? list.map((t) => (t.id === old.id ? task : t)) : [...list, task]);
+    stopEditing();
+    renderAccount();
+  });
+  $('task-cancel').addEventListener('click', () => { stopEditing(); renderAccount(); });
+  $('task-kids').addEventListener('click', (e) => {
+    const kid = e.target.closest('[data-kid]')?.dataset.kid;
+    if (!kid || kid === taskKid) return;
+    taskKid = kid;
+    stopEditing();
+    renderAccount();
   });
   $('task-list').addEventListener('click', async (e) => {
-    const id = e.target.closest('[data-remove]')?.dataset.remove;
+    const btn = e.target.closest('button');
+    const id = btn && btn.closest('li[data-id]')?.dataset.id;
     if (!id) return;
-    await setMyTasks(((await getMyTasks()) || []).filter((t) => t.id !== id));
-    renderMyTasks();
+    let list = await readTasks();
+    const task = list.find((t) => t.id === id);
+    if (!task) return;
+    if (btn.dataset.move) {
+      list = moveTask(list, id, Number(btn.dataset.move));
+    } else if (btn.hasAttribute('data-toggle')) {
+      const on = btn.getAttribute('aria-checked') === 'true';
+      // Turning on an expired task clears its end date.
+      const next = { ...task };
+      if (on) next.off = true;
+      else { delete next.off; if (isExpired(task)) delete next.until; }
+      list = list.map((t) => (t.id === id ? next : t));
+    } else if (btn.hasAttribute('data-edit')) {
+      editingId = id;
+      fillForm(task);
+      $('task-name').focus();
+      renderAccount();
+      return;
+    } else if (btn.hasAttribute('data-remove')) {
+      list = list.filter((t) => t.id !== id);
+      if (editingId === id) stopEditing();
+    } else {
+      return;
+    }
+    await writeTasks(list);
+    renderAccount();
   });
 }
 

@@ -218,8 +218,8 @@ export const setTurnedIn = (v, site = currentSite) => storageSet('turnedIn', v, 
 // (usually Due soon) marked done. See summarizeStudent in rules.js.
 export const getMarkedDone = (site = currentSite) => storageGet('markedDone', {}, site);
 export const setMarkedDone = (v, site = currentSite) => storageSet('markedDone', v, site);
-// A student's own repeating tasks (my-tasks.js): [task, ...].
-export const getMyTasks = (site = currentSite) => storageGet('myTasks', [], site);
+// Own repeating tasks (my-tasks.js): { [childUid]: [task, ...] }, a student's under 'self'.
+export const getMyTasks = (site = currentSite) => storageGet('myTasks', {}, site);
 export const setMyTasks = (v, site = currentSite) => storageSet('myTasks', v, site);
 // Who is signed in on a site (see PER SITE AND PER USER above).
 export const getUser = (site = currentSite) => storageGet('user', null, originOf(site));
