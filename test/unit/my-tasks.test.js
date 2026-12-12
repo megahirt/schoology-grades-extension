@@ -1,6 +1,6 @@
 // my-tasks.test.js — own repeating tasks (src/my-tasks.js).
 import { describe, it, expect } from 'vitest';
-import { normalizeTask, occurrences, withMyTasks, repeatLabel, tasksFor, isExpired, moveTask, SCHOOL_DAYS } from '../../extension/src/my-tasks.js';
+import { normalizeTask, occurrences, withMyTasks, repeatLabel, tasksFor, isExpired, moveTask, pruneMineMarks, SCHOOL_DAYS } from '../../extension/src/my-tasks.js';
 
 const at = (d, h = 12, m = 0) => new Date(2026, 11, d, h, m); // December 2026: 7 Mon … 13 Sun
 
@@ -109,5 +109,12 @@ describe('moveTask', () => {
 describe('repeatLabel when ended', () => {
   it('says when it ended', () => {
     expect(repeatLabel({ days: [1], until: '2026-12-08' }, at(9))).toBe('Mon · ended Dec 8');
+  });
+});
+
+describe('pruneMineMarks', () => {
+  it('forgets done marks on custom tasks older than a week, keeps the rest', () => {
+    const ids = ['123', 'mine:v:2026-12-01', 'mine:v:2026-12-02', 'mine:b:2026-12-09', 456];
+    expect(pruneMineMarks(ids, at(9))).toEqual(['123', 'mine:v:2026-12-02', 'mine:b:2026-12-09', 456]);
   });
 });
