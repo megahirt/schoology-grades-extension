@@ -503,4 +503,28 @@ test.describe("Snoopy's Grades extension (mock Schoology)", () => {
       rmSync(userDataDir, { recursive: true, force: true });
     }
   });
+
+  test('calendar: the panel\'s calendar button opens the calendar for the child in view', async () => {
+    test.skip(isFirefox(), "Playwright's Firefox can't open moz-extension:// pages (the calendar page).");
+    const userDataDir = freshUserDataDir();
+    const { context, extensionId, worker } = await launchWithExtension(userDataDir);
+    try {
+      await loginAs(context, 'parent');
+      await configureExtension(context, extensionId, worker);
+      const page = await context.newPage();
+      await page.goto(`${mockBase}/home`);
+      const panel = page.locator('#sgd-panel-host aside.sheet');
+      await panel.getByRole('tab', { name: 'Jamie' }).click({ timeout: 30000 });
+      const [cal] = await Promise.all([context.waitForEvent('page'), panel.getByRole('button', { name: 'Calendar' }).click()]);
+      await expect(cal).toHaveURL(new RegExp(`^chrome-extension://${extensionId}/popup/calendar\\.html\\?`));
+      await expect(cal.locator('#who')).toHaveText("Jamie's calendar");
+      const url = new URL(cal.url());
+      expect(url.searchParams.get('site')).toBe(new URL(mockBase).origin);
+      await expect(cal.locator('.cal.week .day')).toHaveCount(7);
+      await page.close();
+    } finally {
+      await context.close();
+      rmSync(userDataDir, { recursive: true, force: true });
+    }
+  });
 });

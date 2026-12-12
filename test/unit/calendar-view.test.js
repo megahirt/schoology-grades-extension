@@ -1,6 +1,6 @@
 // calendar-view.test.js — the calendar page's week and month (src/calendar-view.js).
 import { describe, it, expect } from 'vitest';
-import { calendarDays, calendarItems, renderCalendar, shiftAnchor, dayKey } from '../../extension/src/calendar-view.js';
+import { calendarDays, calendarItems, calendarCounts, renderCalendar, shiftAnchor, dayKey } from '../../extension/src/calendar-view.js';
 
 const at = (m, d, h = 12) => new Date(2026, m, d, h).getTime(); // 2026: Dec 7 is a Monday
 const NOW = at(11, 9); // Wed Dec 9, noon
@@ -73,5 +73,54 @@ describe('renderCalendar', () => {
     expect(html).toContain('class="cal month"');
     expect(html).toContain('+2 more');
     expect((html.match(/class="day[" ]/g) || []).length).toBe(35);
+  });
+});
+
+describe('custom tasks on the calendar', () => {
+  const MADE = new Date(2026, 11, 1).getTime(); // the task was added Tue Dec 1
+  const vocab = { id: `t${MADE.toString(36)}`, name: 'Vocab review', days: [1, 2, 3, 4, 5] };
+  const days = calendarDays('week', NOW); // Dec 7–13; today Wed Dec 9
+  const pick = (map) => [...map.entries()].map(([k, list]) => [k, list.map((i) => [i.a.title, i.state])]).filter(([, l]) => l.length);
+  const doneOn = (k) => `mine:${vocab.id}:${k}`;
+
+  it('shows each day the task falls on: ticked-off days done, past days not ticked off, the rest coming up', () => {
+    const map = calendarItems([], {}, NOW, days, { tasks: [vocab], done: [doneOn('2026-12-07')] });
+    expect(pick(map)).toEqual([
+      ['2026-12-07', [['Vocab review', 'done']]],
+      ['2026-12-08', [['Vocab review', 'skipped']]],
+      ['2026-12-09', [['Vocab review', 'open']]],
+      ['2026-12-10', [['Vocab review', 'open']]],
+      ['2026-12-11', [['Vocab review', 'open']]],
+    ]);
+  });
+
+  it('nothing before the day it was added', () => {
+    const late = { ...vocab, id: `t${new Date(2026, 11, 9, 8).getTime().toString(36)}` };
+    const map = calendarItems([], {}, NOW, days, { tasks: [late] });
+    expect(pick(map).map(([k]) => k)).toEqual(['2026-12-09', '2026-12-10', '2026-12-11']);
+  });
+
+  it('a task turned off or ended shows only the days it was ticked off', () => {
+    const off = { ...vocab, off: true };
+    expect(pick(calendarItems([], {}, NOW, days, { tasks: [off], done: [doneOn('2026-12-08')] }))).toEqual([['2026-12-08', [['Vocab review', 'done']]]]);
+    const ended = { ...vocab, until: '2026-12-08' };
+    expect(pick(calendarItems([], {}, NOW, days, { tasks: [ended], done: [] })).map(([k]) => k)).toEqual(['2026-12-07', '2026-12-08']);
+  });
+
+  it('a ticked-off day stays done even if the task no longer falls on that day', () => {
+    const moved = { ...vocab, days: [3] }; // now Wednesdays only
+    const map = calendarItems([], {}, NOW, days, { tasks: [moved], done: [doneOn('2026-12-07')] });
+    expect(pick(map)).toEqual([['2026-12-07', [['Vocab review', 'done']]], ['2026-12-09', [['Vocab review', 'open']]]]);
+  });
+
+  it('draws a custom task with its own look, escaped, and counts only what was done or is coming', () => {
+    const odd = { ...vocab, name: 'Read <b>20</b> min' };
+    const d = { studentName: 'Sam', courses: [] };
+    const html = renderCalendar({ d, now: NOW, view: 'week', anchor: NOW, tasks: [odd], taskDone: [doneOn('2026-12-07')] });
+    expect(html).toContain('Read &lt;b&gt;20&lt;/b&gt; min');
+    expect(html).toMatch(/class="ev done task"/);
+    expect(html).toMatch(/class="ev skipped task"/);
+    expect(html).toContain('Custom task');
+    expect(calendarCounts(d, {}, NOW, 'week', NOW, { tasks: [odd], done: [doneOn('2026-12-07')] })).toEqual({ done: 1, missing: 0, overdue: 0, open: 3 });
   });
 });

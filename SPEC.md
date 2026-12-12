@@ -239,6 +239,11 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   or month at a time (arrow keys too); a parent switches children; the
   choice stays in the address (`?uid=&view=&date=`). Excused work is left
   out. On a phone the week is a list and the month shows colored dots.
+  Custom tasks show on their days too (`calendarItems` with `{ tasks, done }`):
+  done on each day ticked off (`mine:<task>:<date>` in `markedDone`, kept
+  even if the task was later changed, turned off or ended), faint on past
+  days that weren't ("skipped", not counted), coming up ahead; never before
+  the day the task was added (from its id) or after its end date.
 - Print page (`popup/print.html`, `src/print-view.js`): one child on one
   sheet of Letter paper; long lists are cut with "+N more", then the sheet
   shrinks to fit. A grey Close button closes the tab and goes back to

@@ -3,6 +3,8 @@
 // done and what's coming. Pure: builds HTML from the saved dashboard data,
 // no browser APIs. Each item's state comes from rewards.js weekState (the
 // same as the week's bar), and tests and projects are tagged (big-work.js).
+// Custom tasks (my-tasks.js) show on their days too: done on the days they
+// were ticked off, faint on past days that weren't, and coming up ahead.
 
 import { escapeHtml, safeUrl } from './html.js';
 import { assignmentPercent } from './rules.js';
@@ -45,10 +47,41 @@ export function shiftAnchor(view, anchor, step) {
   return new Date(a.getFullYear(), a.getMonth() + step, Math.min(a.getDate(), last), 12).getTime();
 }
 
-// calendarItems(courses, marks, now, days) -> Map dayKey -> [{ a, course,
-// state, kind }]: work due on those days (excused work left out), each
-// day's by due time, then title.
-export function calendarItems(courses, marks, now, days) {
+// The day a custom task was added, from its id ('t' + the time in base 36),
+// or null for an id made some other way.
+function addedDay(task) {
+  const m = /^t([0-9a-z]+)$/.exec(String(task.id || ''));
+  const t = m ? parseInt(m[1], 36) : NaN;
+  return Number.isFinite(t) && t > 0 ? dayKey(t) : null;
+}
+
+// A custom task's items on the days shown: every day it was ticked off
+// (done), and the days it falls on now (not turned off, not past its end
+// date, not before it was added): past ones 'skipped', the rest 'open'.
+function taskItems(tasks, done, now, days) {
+  const ticked = new Set((done || []).map(String));
+  const today = dayKey(now);
+  const out = [];
+  for (const task of tasks || []) {
+    if (!task || !task.id) continue;
+    const added = addedDay(task);
+    for (const t of days) {
+      const k = dayKey(t);
+      const marked = ticked.has(`mine:${task.id}:${k}`);
+      const due = !task.off && Array.isArray(task.days) && task.days.includes(new Date(t).getDay())
+        && (!task.until || k <= task.until) && (!added || k >= added);
+      if (!marked && !due) continue;
+      const state = marked ? 'done' : k < today ? 'skipped' : 'open';
+      out.push([k, { a: { id: `mine:${task.id}:${k}`, title: task.name, due: `${k}T${task.time || '23:59'}:00` }, course: { name: '' }, state, kind: null, task: true }]);
+    }
+  }
+  return out;
+}
+
+// calendarItems(courses, marks, now, days, { tasks, done }) -> Map dayKey ->
+// [{ a, course, state, kind, task? }]: work due on those days (excused work
+// left out) and custom tasks (taskItems), each day's by due time, then title.
+export function calendarItems(courses, marks, now, days, { tasks = [], done = [] } = {}) {
   const keys = new Set(days.map(dayKey));
   const map = new Map();
   for (const course of courses || []) {
@@ -63,6 +96,10 @@ export function calendarItems(courses, marks, now, days) {
       map.get(k).push(item);
     }
   }
+  for (const [k, item] of taskItems(tasks, done, now, days)) {
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push(item);
+  }
   for (const list of map.values()) {
     list.sort((x, y) => (Date.parse(x.a.due) - Date.parse(y.a.due)) || String(x.a.title).localeCompare(String(y.a.title)));
   }
@@ -71,23 +108,26 @@ export function calendarItems(courses, marks, now, days) {
 
 // The color an item is drawn in: done (graded, turned in, marked done, or
 // paper work whose day has passed), missing, overdue, or still to come.
-const TONE = { graded: 'done', submitted: 'done', turnedIn: 'done', done: 'done', passed: 'done', missing: 'missing', overdue: 'overdue', open: 'open' };
-const MARK = { done: '✓', missing: '!', overdue: '•', open: '' };
-const STATE_TEXT = { graded: 'Graded', submitted: 'Turned in', turnedIn: 'Marked turned in', done: 'Marked done', passed: 'Done (nothing to turn in online)', missing: 'Missing', overdue: 'Overdue', open: 'Coming up' };
+// A custom task's past day that wasn't ticked off is 'skipped': faint, and
+// not counted.
+const TONE = { graded: 'done', submitted: 'done', turnedIn: 'done', done: 'done', passed: 'done', missing: 'missing', overdue: 'overdue', open: 'open', skipped: 'skipped' };
+const MARK = { done: '✓', missing: '!', overdue: '•', open: '', skipped: '' };
+const STATE_TEXT = { graded: 'Graded', submitted: 'Turned in', turnedIn: 'Marked turned in', done: 'Marked done', passed: 'Done (nothing to turn in online)', missing: 'Missing', overdue: 'Overdue', open: 'Coming up', skipped: 'Not ticked off' };
 
-function eventHtml({ a, course, state, kind }, { showGrades, compact }) {
+function eventHtml({ a, course, state, kind, task }, { showGrades, compact }) {
   const tone = TONE[state] || 'open';
+  const cls = `ev ${tone}${kind ? ' big' : ''}${task ? ' task' : ''}`;
   const pct = showGrades && state === 'graded' ? assignmentPercent(a) : null;
-  const tip = [a.title, course.name, STATE_TEXT[state], pct !== null ? `${Math.round(pct)}%` : ''].filter(Boolean).join(' · ');
+  const tip = [a.title, task ? 'Custom task' : course.name, STATE_TEXT[state], pct !== null ? `${Math.round(pct)}%` : ''].filter(Boolean).join(' · ');
   const url = safeUrl(a.url);
   const title = `<span class="ev-title">${escapeHtml(a.title)}</span>`;
   const tag = kind && kind !== 'review' ? `<span class="tag ${kind}">${kind}</span>` : '';
   const inner = `<span class="ev-mark" aria-hidden="true">${MARK[tone]}</span>${title}${tag}` +
-    (compact ? '' : `<span class="ev-sub">${escapeHtml(course.name || '')}</span>`) +
+    (compact ? '' : `<span class="ev-sub">${escapeHtml(task ? 'Custom task' : course.name || '')}</span>`) +
     (pct !== null ? `<span class="ev-pct">${Math.round(pct)}%</span>` : '');
   return url
-    ? `<a class="ev ${tone}${kind ? ' big' : ''}" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(tip)}">${inner}</a>`
-    : `<div class="ev ${tone}${kind ? ' big' : ''}" title="${escapeHtml(tip)}">${inner}</div>`;
+    ? `<a class="${cls}" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(tip)}">${inner}</a>`
+    : `<div class="${cls}" title="${escapeHtml(tip)}">${inner}</div>`;
 }
 
 // The heading: "Dec 7 – 13, 2026" for a week, "December 2026" for a month.
@@ -102,11 +142,13 @@ export function calendarTitle(view, anchor) {
   return `${left} – ${right}, ${b.getFullYear()}`;
 }
 
-// renderCalendar({ d, marks, now, view, anchor, showGrades }) -> the grid's HTML.
-export function renderCalendar({ d, marks = {}, now = Date.now(), view = 'week', anchor = now, showGrades = true }) {
+// renderCalendar({ d, marks, now, view, anchor, showGrades, tasks, taskDone })
+// -> the grid's HTML. tasks: the child's custom tasks; taskDone: the done
+// marks that tick them off ('mine:<task>:<date>').
+export function renderCalendar({ d, marks = {}, now = Date.now(), view = 'week', anchor = now, showGrades = true, tasks = [], taskDone = [] }) {
   const courses = cleanCourseNames((d && d.courses) || []);
   const days = calendarDays(view, anchor);
-  const items = calendarItems(courses, marks, now, days);
+  const items = calendarItems(courses, marks, now, days, { tasks, done: taskDone });
   const today = dayKey(now);
   const month = new Date(anchor).getMonth();
   const heads = days.slice(0, 7).map((t) => `<div class="dow">${new Date(t).toLocaleDateString(undefined, { weekday: 'short' })}</div>`).join('');
@@ -128,10 +170,15 @@ export function renderCalendar({ d, marks = {}, now = Date.now(), view = 'week',
 
 // The counts under the heading: what's done, missing, overdue and coming in
 // the days shown.
-export function calendarCounts(d, marks, now, view, anchor) {
-  const map = calendarItems(cleanCourseNames((d && d.courses) || []), marks, now, calendarDays(view, anchor));
+export function calendarCounts(d, marks, now, view, anchor, own = {}) {
+  const map = calendarItems(cleanCourseNames((d && d.courses) || []), marks, now, calendarDays(view, anchor), own);
   const out = { done: 0, missing: 0, overdue: 0, open: 0 };
-  for (const list of map.values()) for (const i of list) out[TONE[i.state] || 'open'] += 1;
+  for (const list of map.values()) {
+    for (const i of list) {
+      const tone = TONE[i.state] || 'open';
+      if (tone in out) out[tone] += 1;
+    }
+  }
   return out;
 }
 
@@ -180,6 +227,8 @@ a.ev:hover .ev-title { text-decoration: underline; }
 .ev.missing { background: #fef2f2; border-color: #dc2626; }
 .ev.overdue { background: #fffbeb; border-color: #d97706; }
 .ev.open { background: #eff6ff; border-color: #3b82f6; }
+.ev.skipped { background: #f6f7f9; border-color: #d3d7dc; }
+.ev.skipped .ev-title { color: var(--muted); font-weight: 500; }
 .ev.big .ev-title { font-weight: 700; }
 .ev-mark { position: absolute; left: 6px; top: 5px; font-weight: 800; width: 10px; text-align: center; }
 .month .ev-mark { top: 2px; }
@@ -205,6 +254,7 @@ a.ev:hover .ev-title { text-decoration: underline; }
   .month .ev { padding: 0; border-left-width: 0; background: none; }
   .month .ev-mark { position: static; width: 8px; height: 8px; border-radius: 50%; font-size: 0; background: currentColor; }
   .month .ev.open .ev-mark { color: #3b82f6; }
+  .month .ev.skipped .ev-mark { color: #c9ced5; }
   .month .day { flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 4px; }
   .month .day-num { flex-basis: 100%; }
   .month .day > .ev { display: inline-flex; }
