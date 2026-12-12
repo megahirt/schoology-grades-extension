@@ -323,6 +323,36 @@ export function balanceColumns(sheet) {
   right.append(...secs.slice(split));
 }
 
+// A family slip that's too tall: its optional section (recent grades)
+// gives way first. Its list is shortened, down to `keep` rows and a
+// "+N more" line, with `rebalance` (to even the columns out) after each cut;
+// if that's still too tall, the section goes altogether. Then fitToOnePage
+// cuts the to-do lists.
+export function shortenOptional(sheet, height, { keep = 2, rebalance = () => {} } = {}) {
+  const tall = () => sheet.scrollHeight > height + 1;
+  const optional = sheet.querySelector('[data-optional]');
+  if (!optional || !tall()) return { cut: 0, dropped: false };
+  const ul = optional.querySelector('ul[data-list]');
+  const rows = () => [...ul.querySelectorAll('li:not(.more)')];
+  let cut = 0;
+  while (tall() && rows().length > keep) {
+    rows().at(-1).remove();
+    cut += 1;
+    let more = ul.querySelector('li.more');
+    if (!more) {
+      more = sheet.ownerDocument.createElement('li');
+      more.className = 'more';
+      ul.append(more);
+    }
+    more.textContent = `+${Number(ul.dataset.total) - rows().length} more (see the dashboard)`;
+    rebalance();
+  }
+  if (!tall()) return { cut, dropped: false };
+  optional.remove();
+  rebalance();
+  return { cut, dropped: true };
+}
+
 // fitToOnePage(sheet, height, { minItems }) — make the sheet fit one page:
 // while it is too tall, drop sections marked data-optional (last first),
 // then cut the longest list by one item (never below minItems, 3), keeping a

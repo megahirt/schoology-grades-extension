@@ -227,7 +227,7 @@ Defaults (the shipped default rules — defaults, NOT hard-coded for everyone):
   2, 5 = 3 + 2: `familyPages`), with a dotted cut line between strips. A strip (`renderSlip`) has a
   one-line header (name, GO/NO-GO when shown, date) and Missing, Overdue, Due
   soon and Tests & projects, each with a box to tick; no class table. Hot off
-  the press comes last when there's room: it's shortened first (to 2), then
+  the press comes last when there's room: it's shortened first (to 2, `shortenOptional`), then
   left out, before the to-do lists are cut (to 2 each).
 
 `extension/src/rules.js` (pure JS, no chrome APIs, importable by node tests):

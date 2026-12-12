@@ -10,7 +10,7 @@
 // storage as the dashboard.
 
 import browser from 'webextension-polyfill';
-import { renderPrintSheet, renderSlip, renderFamilyPages, familyPages, slipHeight, balanceColumns, fitToOnePage, PRINT_CSS } from '../src/print-view.js';
+import { renderPrintSheet, renderSlip, renderFamilyPages, familyPages, slipHeight, balanceColumns, fitToOnePage, shortenOptional, PRINT_CSS } from '../src/print-view.js';
 import { escapeHtml } from '../src/html.js';
 import { closeThisTab } from '../src/close-tab.js';
 import { setSite, getSettings, getDashboards, getTurnedIn, getMarkedDone, storageGet } from '../src/storage.js';
@@ -109,24 +109,8 @@ async function parentPrint({ params, dashboards, uids, uid, settings }) {
         slip.style.height = `${h}px`;
         const inner = slip.querySelector('.slip-in');
         balanceColumns(inner);
-        // Too tall: recent grades give way first. Their list is shortened
-        // (down to 2, with a "+N more" line), the columns evened out again
-        // each time; if that's not enough they go altogether. Then the to-do
-        // lists are cut (fitToOnePage).
-        const tall = () => inner.scrollHeight > h + 1;
-        const optional = inner.querySelector('[data-optional]');
-        if (tall() && optional) {
-          const ul = optional.querySelector('ul[data-list]');
-          const rows = () => [...ul.querySelectorAll('li:not(.more)')];
-          while (tall() && rows().length > 2) {
-            rows().at(-1).remove();
-            let more = ul.querySelector('li.more');
-            if (!more) { more = document.createElement('li'); more.className = 'more'; ul.append(more); }
-            more.textContent = `+${Number(ul.dataset.total) - rows().length} more (see the dashboard)`;
-            balanceColumns(inner);
-          }
-          if (tall()) { optional.remove(); balanceColumns(inner); }
-        }
+        // Too tall: recent grades give way first, then the to-do lists.
+        shortenOptional(inner, h, { rebalance: () => balanceColumns(inner) });
         fits.push(fitToOnePage(inner, h, { minItems: 2 }));
       }
     }

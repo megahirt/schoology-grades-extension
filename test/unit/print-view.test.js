@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_SETTINGS } from '../../extension/src/rules.js';
-import { renderPrintSheet, renderSlip, renderFamilyPages, familyPages, slipHeight, CUT_GAP, balanceColumns, fitToOnePage, PAGE, PRINT_CSS } from '../../extension/src/print-view.js';
+import { renderPrintSheet, renderSlip, renderFamilyPages, familyPages, slipHeight, CUT_GAP, balanceColumns, fitToOnePage, shortenOptional, PAGE, PRINT_CSS } from '../../extension/src/print-view.js';
 
 // The made-up demo family (anchored on 2026-11-06).
 const demo = JSON.parse(readFileSync(new URL('../../extension/popup/demo-data.json', import.meta.url), 'utf8')).dashboards;
@@ -249,5 +249,45 @@ describe('fitToOnePage with optional sections', () => {
     const sheet = fakeSheet([6, 6], 100);
     fitToOnePage(sheet, 100, { minItems: 2 });
     expect(sheet.uls.map((u) => u.items.filter((li) => li.className !== 'more').length)).toEqual([2, 2]);
+  });
+});
+
+// A slip with an optional section (Hot off the press) of n rows, 20 px each.
+function fakeSlip(n, base = 100) {
+  const list = fakeSheet([n], 0).uls[0];
+  let present = true;
+  const optional = { querySelector: () => list, remove() { present = false; } };
+  return {
+    list,
+    get present() { return present; },
+    ownerDocument: { createElement: () => ({ className: '', textContent: '', remove() { list.items.splice(list.items.indexOf(this), 1); } }) },
+    querySelector: (sel) => (sel === '[data-optional]' && present ? optional : null),
+    get scrollHeight() { return base + (present ? 20 * list.items.length : 0); },
+  };
+}
+
+describe('shortenOptional: recent grades give way on a slip', () => {
+  it('shortens the list with a "+N more" line, evening the columns out after each cut', () => {
+    const slip = fakeSlip(8);
+    let rebalanced = 0;
+    const r = shortenOptional(slip, 200, { rebalance: () => { rebalanced += 1; } }); // room for 5 lines
+    expect(r).toEqual({ cut: 4, dropped: false });
+    expect(slip.scrollHeight).toBeLessThanOrEqual(200);
+    expect(slip.list.items.at(-1).textContent).toBe('+4 more (see the dashboard)');
+    expect(rebalanced).toBe(4);
+  });
+
+  it('keeps at least 2 rows, and drops the section when that is still too tall', () => {
+    const slip = fakeSlip(8);
+    const r = shortenOptional(slip, 140); // 2 rows and the "+N more" line don't fit
+    expect(r.dropped).toBe(true);
+    expect(slip.present).toBe(false);
+    expect(slip.scrollHeight).toBe(100);
+  });
+
+  it('leaves a slip that fits alone', () => {
+    const slip = fakeSlip(3);
+    expect(shortenOptional(slip, 500)).toEqual({ cut: 0, dropped: false });
+    expect(slip.list.items).toHaveLength(3);
   });
 });
