@@ -223,7 +223,8 @@ async function studentCalendar({ browser, base }) {
   await see((root, q) => {
     const evs = q('.cal.month .weekend-strip .ev');
     if (!evs.length || !q('.cal.month .weekend-strip .more').length) return null;
-    return evs.every((e) => e.getBoundingClientRect().height + 1 >= e.scrollHeight && e.getBoundingClientRect().height >= 14);
+    // Never shorter than its own content (on a phone, a month's items are 9 px dots).
+    return evs.every((e) => e.getBoundingClientRect().height + 1 >= e.scrollHeight);
   }, true, 'weekend items in a month at full height');
 
   await browser.closeWindow();
