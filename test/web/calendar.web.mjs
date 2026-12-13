@@ -39,13 +39,13 @@ const dayFromToday = (browser, delta) => browser.execute((n) => {
 
 // Gives the student one custom task, every day, added `addedDaysAgo` days
 // ago; `doneOn`: days it was ticked off.
-async function putTask(browser, name, addedDaysAgo, doneOn = []) {
+async function putTask(browser, name, addedDaysAgo, doneOn = [], copies = 1) {
   const id = await browser.execute((n) => { const d = new Date(); d.setDate(d.getDate() - n); return `t${d.getTime().toString(36)}`; }, addedDaysAgo);
-  await browser.execute((taskId, taskName, days) => {
+  await browser.execute((taskId, taskName, days, n) => {
     const key = (p) => Object.keys(localStorage).find((k) => k.startsWith(`sgd:${p}@`)) || Object.keys(localStorage).find((k) => k.startsWith('sgd:dashboards@')).replace('dashboards@', `${p}@`);
-    localStorage.setItem(key('myTasks'), JSON.stringify({ self: [{ id: taskId, name: taskName, days: [0, 1, 2, 3, 4, 5, 6] }] }));
+    localStorage.setItem(key('myTasks'), JSON.stringify({ self: Array.from({ length: n }, (_, i) => ({ id: i ? `t${(parseInt(taskId.slice(1), 36) - i).toString(36)}` : taskId, name: i ? `${taskName} ${i + 1}` : taskName, days: [0, 1, 2, 3, 4, 5, 6] })) }));
     localStorage.setItem(key('markedDone'), JSON.stringify({ self: days.map((y) => `mine:${taskId}:${y}`) }));
-  }, id, name, doneOn);
+  }, id, name, doneOn, copies);
 }
 
 async function openCalendar(browser, base, button = '.mini-open') {
@@ -215,6 +215,17 @@ async function studentCalendar({ browser, base }) {
     const s = getComputedStyle(e);
     return [s.borderLeftWidth, s.borderLeftStyle, s.paddingLeft];
   }, ['4px', 'solid', weekendToday ? '4px' : '6px'], 'a left border, no indent', today);
+
+  // Three tasks a day: a month's weekend cells (half height) show one item
+  // and "+2", and the item is never squashed.
+  await putTask(browser, 'Piano, 15 min', 3, [], 3);
+  await goTo(browser, base, { uid: 'self', view: 'month', date: today });
+  await see((root, q) => {
+    const evs = q('.cal.month .weekend-strip .ev');
+    if (!evs.length || !q('.cal.month .weekend-strip .more').length) return null;
+    // Never shorter than its own content (on a phone, a month's items are 9 px dots).
+    return evs.every((e) => e.getBoundingClientRect().height + 1 >= e.scrollHeight);
+  }, true, 'weekend items in a month at full height');
 
   await browser.closeWindow();
   await browser.switchToWindow(main);

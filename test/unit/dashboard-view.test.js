@@ -828,7 +828,12 @@ describe('own tasks in Due soon', () => {
 
 describe('the small calendar above Classes', () => {
   it('a Calendar section just above Classes: this month, an Open calendar button, and the dots', () => {
-    const html = body();
+    // The quiz on a weekday of this month: the small month shows Monday to
+    // Friday only, and "yesterday" is a Sunday on a Monday (or last month).
+    const day = new Date(now.getFullYear(), now.getMonth(), 1, 12);
+    while (day.getDay() === 0 || day.getDay() === 6) day.setDate(day.getDate() + 1);
+    const quizOnWeekday = [{ ...courses[0], assignments: courses[0].assignments.map((a) => (a.id === 'g1' ? { ...a, due: day.toISOString() } : a)) }];
+    const html = renderStudentBody({ studentName: 'Sam Rivera', courses: quizOnWeekday }, 'u1', { ...DEFAULT_SETTINGS }, { turnedIn: [], done: [] }, { isParentView: true }).html;
     const cal = html.indexOf('class="sec mini-sec"');
     expect(cal).toBeGreaterThan(html.indexOf('Hot off the press'));
     expect(cal).toBeLessThan(html.indexOf('>Classes<'));
